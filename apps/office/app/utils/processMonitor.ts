@@ -83,3 +83,21 @@ export function processLabel(row: Pick<ProcessInstanceRow, 'name' | 'key'>): str
 export function pageInfo(offset: number, total: number, size = PAGE_SIZE): { page: number; pages: number } {
   return { page: Math.floor(offset / size) + 1, pages: Math.max(1, Math.ceil(total / size)) }
 }
+
+/** Một lượt đọc hiện hành: polling không gửi trùng, lựa chọn mới thay ngay lượt đang chờ. */
+export function createRequestSlot() {
+  let version = 0
+  let busy = false
+  return {
+    begin(replace = false) {
+      if (busy && !replace) return null
+      const mine = ++version
+      busy = true
+      return {
+        isCurrent: () => mine === version,
+        finish() { if (mine === version) busy = false },
+      }
+    },
+    invalidate() { version++; busy = false },
+  }
+}
