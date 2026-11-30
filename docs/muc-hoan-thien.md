@@ -45,7 +45,7 @@ job); từ 3b6b290 tới ac0b4a6 chỉ đổi tài liệu.
 | svc-files | `services/svc-files/tests/` | `grep -rhoE '^\s*(async )?def test_'` | 1 112 hàm | 2 023 đạt, 9 bỏ qua | `unit` (`make test`) |
 | svc-workflow | `services/svc-workflow/tests/` | như trên | 559 hàm | 1 435 đạt | `unit` (`make test`) |
 | Lệnh vận hành, demo | `scripts/tests/` | như trên (phương thức `unittest`) | 781 hàm | 781 chạy, 778 đạt, 3 bỏ qua | `unit` (`make test`) |
-| Giao diện Văn phòng điện tử | `apps/office/tests/` | `grep -hE '^\s*(test\|it)\('` | 284 lời gọi | 430 đạt | `unit` (`make test`) |
+| Giao diện Văn phòng điện tử | `apps/office/tests/` | `grep -hE '^\s*(test\|it)\('` | 288 lời gọi (thêm 4 ở #631) | 430 đạt | `unit` (`make test`) |
 | Không gian cá nhân P.A.R.A | `apps/ca-nhan/tests/` | như trên | 20 lời gọi | 20 đạt | `unit` (`make test`) |
 | Bảng tin đơn vị | `apps/bang-tin/tests/` | như trên; `def test_` cho tệp Python | 14 lời gọi + 15 hàm | 14 + 15 đạt | `unit` (`make test`) |
 | Đơn nghỉ phép (#301) | `apps/nghi-phep/tests/` | như trên | 39 lời gọi + 13 hàm | 135 + 13 đạt | `unit` (`make test`) |
@@ -53,11 +53,12 @@ job); từ 3b6b290 tới ac0b4a6 chỉ đổi tài liệu.
 | Trang tài liệu API (#357) | `apps/tai-lieu-api/tests/` | `def test_` | 15 hàm | 15 đạt | `unit` (`make test`) |
 | Ứng dụng sinh từ bảng (#560) | `apps/sinh/tests/` | như Bảng tin | 30 lời gọi + 6 hàm | 30 + 6 đạt | `unit` (`make test`) |
 | CSDL + Hasura thật | `db/tests/` | `grep -rhoE '^\s*(async )?def test_'` | 370 hàm | 638 đạt | `db` (`MOC_IT=1`) |
-| Trình duyệt thật (Playwright) | `tests/e2e/` | `grep -hE '^test\('` | 46 test trong 30 tệp `*.spec.ts` | 52 đạt | `chay-thu`, phần `e2e`, bước `make e2e` |
+| Trình duyệt thật (Playwright) | `tests/e2e/` | `grep -hE '^test\('` | 48 test trong 31 tệp `*.spec.ts` (thêm 2 ở #631) | 52 đạt | `chay-thu`, phần `e2e`, bước `make e2e` |
 | Smoke qua cổng APISIX | `scripts/smoke.py` | `grep -cE '^\s*ok\('` | 105 kiểm | 103 kiểm đạt | `chay-thu`, phần `luong-chinh`, bước `make smoke` |
 
-**Tổng đếm tĩnh (ac0b4a6, 01/12): 3 349 test** (1 112 + 559 + 781 + 284 + 20 + 14 + 15 + 39 + 13 + 33 + 12 + 15 + 30 +
-6 + 370 + 46), cộng 105 kiểm của smoke; **lúc chạy trong CI (lần 46620971017, 01/12): 5 748 test đạt** (2 023 + 1 435 +
+**Tổng đếm tĩnh (ac0b4a6 và phần bổ sung #631, 01/12): 3 355 test** (1 112 + 559 + 781 + 288 + 20 + 14 + 15 + 39 + 13 + 33 + 12 + 15 + 30 +
+6 + 370 + 48), cộng 105 kiểm của smoke. Số CI bên dưới là mốc trước #631; không bao gồm 4 test đơn vị và 2 test trình duyệt mới.
+**Lúc chạy trong CI (lần 46620971017, 01/12): 5 748 test đạt** (2 023 + 1 435 +
 778 + 430 + 20 + 14 + 15 + 135 + 13 + 132 + 12 + 15 + 30 + 6 + 638 + 52 — `scripts` tính 778 vì 3 test bỏ qua), cộng
 103 kiểm smoke. Trên cùng cây mã, số
 lúc chạy lớn hơn số đếm tĩnh vì `pytest.mark.parametrize` và test sinh trong vòng lặp nhân một hàm thành nhiều ca; smoke

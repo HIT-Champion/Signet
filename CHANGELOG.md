@@ -8,7 +8,7 @@ Mỗi thay đổi một dòng, kèm số issue hoặc PR trên GitHub; chi tiế
 
 ## [Chưa phát hành]
 
-### Đã sửa
+### Đã sửa lỗi
 - Giám sát quy trình: bỏ phản hồi cũ khi đổi bộ lọc, trang hoặc phiên; tải ngay chi tiết vừa chọn (#631).
 
 ## [1.5.0] - 2026-12-03
