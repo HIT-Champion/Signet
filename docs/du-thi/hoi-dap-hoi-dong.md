@@ -30,6 +30,7 @@
 | 19 | [Hasura cũng sinh API từ bảng, sao còn thêm PostgREST?](#19-hasura-cũng-sinh-api-từ-bảng-sao-còn-thêm-postgrest) | Tiêu chí 7, 10 |
 | 20 | [Vậy lõi dựng trên Supabase à? Phần của đội ở đâu?](#20-vậy-lõi-dựng-trên-supabase-à-phần-của-đội-ở-đâu) | Tiêu chí 7 |
 | 21 | [Báo cáo, mẫu in có phải viết mã không?](#21-báo-cáo-mẫu-in-có-phải-viết-mã-không) | Tiêu chí 7, 10 |
+| 22 | [Gửi một văn bản, một đơn thì quy trình chạy thế nào, xem được không?](#22-gửi-một-văn-bản-một-đơn-thì-quy-trình-chạy-thế-nào-xem-được-không) | R1–R7, tiêu chí 7 |
 
 ## 1. Open-Core nằm ở đâu, ứng dụng khác dùng lại lõi thế nào?
 
@@ -431,3 +432,21 @@ mới có một cột nhóm, một phép tính, chưa lọc theo khoảng ngày,
 `services/svc-files/tests/test_sinh_print.py` (thoát HTML, bộ tải từ chối `file:`, `http:`); `scripts/kiem_sinh.py`
 trong job "Chạy thử: e2e" (hai đơn vị chỉ thấy số của mình, in ra PDF, đơn vị khác nhận `404`); lý do văn bản thuần ở
 #586; màn "Ngoài 4 nguyên lý: ứng dụng sinh từ bảng" của [`../demo-script.md`](../demo-script.md).
+
+## 22. Gửi một văn bản, một đơn thì quy trình chạy thế nào, xem được không?
+
+Mỗi văn bản vào sổ, mỗi văn bản đi trình duyệt, mỗi đơn của ứng dụng cắm thêm là một phiên quy trình trong Flowable của
+lõi, chạy theo tệp BPMN đã deploy. Lãnh đạo đơn vị mở trang **Giám sát quy trình** (`/quy-trinh`) thấy mọi phiên của
+đơn vị: quy trình nào, bản deploy mấy, ai gửi, đang chờ bước nào, ai đang giữ bước. Bấm một phiên thì có sơ đồ BPMN tô
+bước đã qua, đang chờ, nhánh đã đi, cùng các bước theo thời gian; trang tự làm mới nên người duyệt bấm ở máy khác thì
+vài giây sau sơ đồ đổi bước. Sơ đồ vẽ từ BPMN của đúng bản deploy của phiên, nên ứng dụng vừa cài có sơ đồ ngay mà
+không ai vẽ thêm. Đổi quy trình không cần dừng hệ thống: cài lại ứng dụng với BPMN mới thì Flowable tạo bản deploy
+mới; đơn gửi sau chạy bản mới, đơn đang dở chạy bản cũ tới hết. Trang chỉ đọc khung quy trình và tên người, không biến
+thô hay nội dung đơn; chỉ lãnh đạo đơn vị gọi được, phiên của đơn vị khác trả `404`. Giới hạn: chưa hủy, giao lại hay
+chuyển phiên cũ sang bản mới trên giao diện; chưa có trình sửa quy trình (câu 15).
+
+**Bằng chứng:** `services/svc-workflow/src/svc_workflow/giam_sat.py` và `tests/test_giam_sat.py` (lọc theo đơn vị,
+`404`, `503`, sơ đồ từ BPMN đã deploy); `apps/office/app/pages/quy-trinh.vue`; e2e `tests/e2e/van-ban-den.spec.ts`
+(bước giám sát quy trình); bản 2 để demo `apps/nghi-phep/demo/don-nghi-phep.v2.bpmn20.xml` và test của nó trong
+`services/svc-workflow/tests/test_app_bpmn.py`; màn "Ngoài 4 nguyên lý: giám sát quy trình" của
+[`../demo-script.md`](../demo-script.md).

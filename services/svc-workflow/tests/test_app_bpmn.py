@@ -418,3 +418,27 @@ def test_sample_app_bpmn_passes_and_a_script_task_in_it_is_named():
         poison = text[:flow] + '<scriptTask id="chayMa" scriptFormat="groovy"><script>"id".execute()</script>' \
                                "</scriptTask>\n    " + text[flow:]
         assert any("<scriptTask> không được phép" in e for e in app_errors_of(poison))
+
+
+DEMO_V2 = ROOT / "apps" / APP / "demo" / "don-nghi-phep.v2.bpmn20.xml"
+
+
+@pytest.mark.skipif(not APP_BPMN or not DEMO_V2.is_file(), reason="chưa có bản 2 để demo (apps/nghi-phep/demo)")
+def test_demo_v2_installs_as_a_new_version_of_the_same_process():
+    """Bản 2 của buổi demo Giám sát quy trình (docs/demo-script.md): lõi nhận như lúc cài, cùng process id nên Flowable
+    tạo bản deploy mới; thêm đúng bước kiểm tra của văn thư, cổng và kết thúc trả lại; sơ đồ vẽ đủ mọi nút."""
+    import xml.etree.ElementTree as ET
+
+    from svc_workflow.so_do import layout_xml
+
+    v1, v2 = APP_BPMN[0].read_text(encoding="utf-8"), DEMO_V2.read_text(encoding="utf-8")
+    assert app_errors_of(v2) == []
+    model = "{http://www.omg.org/spec/BPMN/20100524/MODEL}"
+    procs = [ET.fromstring(t.encode()).find(f"{model}process") for t in (v1, v2)]
+    assert procs[0].get("id") == procs[1].get("id") == f"{APP}.don"
+    ids = [{el.get("id") for el in p if el.tag != f"{model}sequenceFlow"} for p in procs]
+    assert ids[1] - ids[0] == {"kiemTra", "hopLe", "traLai"} and ids[0] <= ids[1]
+    task = procs[1].find(f"{model}userTask[@id='kiemTra']")
+    assert task.get("{http://flowable.org/bpmn}candidateGroups") == "t:${tenantId}:clerk"
+    drawn = layout_xml(v2.encode())
+    assert drawn is not None and set(drawn["nodes"]) == ids[1]
