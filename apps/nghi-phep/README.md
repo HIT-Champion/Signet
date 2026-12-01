@@ -19,7 +19,7 @@ hình tin cậy: [`docs/them-ung-dung.md`](../../docs/them-ung-dung.md).
 | `app.yaml` | Manifest: đường `/nghi-phep`, image dựng từ thư mục này, 64 MiB; `database` chỉ vì manifest bắt buộc (schema trống `nghi_phep`, không migration); `workflow`: một quy trình, hai form |
 | `workflow/don-nghi-phep.bpmn20.xml` | Quy trình `nghi-phep.don`: gửi đơn (`nghi-phep.don`) → "Trưởng phòng duyệt" (`nghi-phep.duyet`, nhóm `t:${tenantId}:d:${departmentId}:manager` như bước duyệt cấp phòng của văn bản đi) → cổng rẽ theo `quyetDinh` và `soNgayLam` (đồng ý, quá 3 ngày → "Hiệu trưởng duyệt", nhóm `t:${tenantId}:director`) → "Đã duyệt" / "Bị từ chối"; timer `P2D` trên bước trưởng phòng chuyển đơn lên Hiệu trưởng (#325). Chỉ sự kiện, việc người làm, cổng rẽ, timer: không có mã chạy trên máy chủ; có sơ đồ BPMN DI |
 | `demo/don-nghi-phep.v2.bpmn20.xml` | Bản 2 chỉ để demo Giám sát quy trình: thêm "Văn thư kiểm tra đơn" (nhóm `t:${tenantId}:clerk`) trước bước trưởng phòng, cùng process id nên cài vào thì thành bản deploy 2; manifest không trỏ tới, image không chép. Cách dùng: [`docs/demo-script.md`](../../docs/demo-script.md) |
-| `forms/don.json`, `forms/duyet.json` | Mẫu đơn (loại nghỉ, từ ngày, đến ngày, số ngày làm việc nghỉ, lý do) và mẫu duyệt (quyết định, ghi chú); ca thử dùng chung `*.cases.json` |
+| `forms/don.json`, `forms/duyet.json` | Mẫu đơn (loại nghỉ, từ ngày, đến ngày, số ngày làm việc nghỉ, lý do, giấy tờ kèm theo `giayTo`: PDF, JPEG, PNG tới 10 MB, không bắt buộc) và mẫu duyệt (quyết định, ghi chú); ca thử dùng chung `*.cases.json` |
 | `server.py` | Python thư viện chuẩn, không root, hệ tệp gốc chỉ đọc: chỉ trang tĩnh ở `:8080` (CSP `script-src 'self'`, nhật ký không ghi chuỗi truy vấn), `config.json`, `healthz`. Không bí mật, không client dịch vụ |
 | `public/` | Trang duy nhất: `auth.js` đăng nhập Authorization Code + PKCE (oidc-client-ts, `response_mode=fragment`, client `app-nghi-phep`); `schema-form.js` dựng form từ JSON Schema; `don.js` đường API, đọc câu trả lời, trạng thái đơn — phần không đụng trình duyệt; `app.js` vẽ ba phần; `i18n.js` bảng dịch vi/en (#398; ngôn ngữ lưu chung khóa `moc.locale` với Văn phòng điện tử) |
 | `Dockerfile` | `node:24.20.0-slim` lấy bản cho trình duyệt của oidc-client-ts theo `package-lock.json`; `python:3.13.16-slim` ghim digest, user 10001 |
@@ -31,9 +31,9 @@ Ba phần, chuyển bằng thanh trên cùng (tiêu điểm về tiêu đề ph�
 
 - **Gửi đơn** — form dựng từ `forms/don.json` lấy qua API của lõi; kiểm ngay trên trình duyệt bằng chính tệp đó
   (vd đến ngày trước từ ngày), lõi kiểm lại khi nhận. Lỗi `422` của lõi hiện dưới đúng ô, tiêu điểm về ô sai đầu
-  tiên.
+  tiên. Ô "Giấy tờ kèm theo" kiểm loại, cỡ rồi tải tệp lên `/api/files` ngay khi chọn; đơn gửi id tệp.
 - **Đơn của tôi** — mỗi đơn một thẻ: trạng thái (đang chờ duyệt, đã duyệt, bị từ chối), nội dung đơn, số
-  ngày nghỉ, quyết định và ghi chú của người duyệt cuối.
+  ngày nghỉ, quyết định và ghi chú của người duyệt cuối; đơn có giấy tờ thì có nút tải tệp (cả ở Việc cần duyệt).
 - **Việc cần duyệt** — chỉ hiện khi có việc: đơn của nhân viên trong phòng, form quyết định từ `forms/duyet.json`.
   Mỗi thẻ ghi "Người gửi: …" theo `initiatorName` của API (#506); không có tên thì bỏ dòng đó. Danh sách tự làm mới
   mỗi 30 giây mà không xóa ghi chú đang gõ.

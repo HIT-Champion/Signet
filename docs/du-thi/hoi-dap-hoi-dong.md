@@ -272,7 +272,8 @@ chính tệp đó, không viết mã giao diện (`apps/nghi-phep/public/schema-
 của Văn phòng điện tử vẫn viết trong mã (#303). Form của ứng dụng cắm thêm có trang Dựng form cho quản trị đơn vị
 (`/ung-dung/dung-form`, #403): khai trường, xem trước, tải tệp JSON Schema để đặt vào gói ứng dụng. Chưa có trình
 thiết kế quy trình trên giao diện (bpmn-js bị loại vì giấy phép). Quy trình của ứng dụng cắm thêm mới là quy trình
-duyệt: chưa có timer, bước tự động, gọi API ra ngoài; form chưa có tệp đính kèm (#325).
+duyệt: timer chỉ là thời hạn hằng trên việc người làm; chưa có bước tự động, gọi API ra ngoài, quy trình con. Form có
+trường tệp đính kèm, mỗi trường một tệp (#325).
 Ứng dụng sinh từ bảng (Studio, PostgREST, trang `/sinh`) chưa có quy trình duyệt, tệp đính kèm hay thông báo; bảng tạo
 trong Studio chưa nằm trong git ([`them-ung-dung.md`](../them-ung-dung.md) mục 8.5). Thông báo gửi trong ứng dụng qua
 WebSocket (Centrifugo) và, khi cấu hình, qua email, webhook chat, SMS, Zalo; SMS, Zalo do từng người tự bật, email chưa

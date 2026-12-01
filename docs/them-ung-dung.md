@@ -389,8 +389,11 @@ ghi thành biến, giữ kiểu (chuỗi, long, double, boolean).
 ["application/pdf"]}}`. `mime` khác rỗng, chỉ `application/pdf`, `image/jpeg`, `image/png` (không HTML, SVG, tệp
 Office có macro); `maxMB` số nguyên 1–20, mặc định 10; tối đa 5 trường tệp một form, mỗi trường một tệp. Một tên trường
 là tệp ở form này thì phải là tệp ở mọi form của gói, và không dùng được trong điều kiện rẽ nhánh. Trang của ứng dụng
-tải tệp lên `POST /api/files` của svc-files (quét ClamAV, như Không gian cá nhân) rồi gửi id tệp trong `data`. Lúc gửi
-form, lõi kiểm tệp có trong đơn vị, do chính người gửi tải lên, không mã hóa, đúng loại và cỡ; sai điều nào cũng chỉ
+tải tệp lên `POST /api/files` của svc-files (quét ClamAV, như Không gian cá nhân) rồi gửi id tệp trong `data`;
+`schema-form.js` của các ứng dụng mẫu làm sẵn việc này: trường có `x-moc-file` thành ô chọn tệp, kiểm loại và cỡ
+trước khi tải, gửi form thì chờ tệp đang tải xong. Danh sách đơn, việc trả thêm `files` (tên, loại, cỡ của từng tệp)
+để trang hiện tên tệp thay cho id. Lúc gửi form, lõi kiểm tệp có trong đơn vị, do chính người gửi tải lên (dùng lại
+cho đơn khác cũng được), không mã hóa, đúng loại và cỡ; sai điều nào cũng chỉ
 `{"<trường>": "x-moc-file"}`, không nói vì sao. Flowable chỉ giữ id tệp. Người gửi đơn và người có, hoặc đã có, việc
 trong đơn tải được tệp; tệp ở lại khi đơn bị từ chối hay bị hủy. svc-workflow lấy tệp qua đường nội bộ
 `GET /internal/app-files/<id>` của svc-files bằng token dịch vụ; tệp mã hóa hay đang gắn văn bản hạn chế không đi đường
@@ -462,7 +465,7 @@ Giới hạn:
 - Chỉ quy trình duyệt: timer chỉ là `timeDuration` hằng gắn vào việc người làm (quá hạn thì chuyển bước hay thêm việc,
   không gửi thông báo); không bước tự động, không gửi thư hay gọi API ra ngoài, không quy trình con (#325, để sau khi
   nộp). Điều kiện chỉ so một trường bắt buộc của form với hằng: chuỗi bằng, khác; số, ngày so lớn nhỏ.
-- Form không có tệp đính kèm, không trường nhiều giá trị.
+- Không trường nhiều giá trị; trường tệp mỗi trường một tệp, tối đa 5 trường tệp một form.
 - Đơn vị tách bằng biến `tenantId` và nhóm ứng viên `t:<đơn vị>:…` như quy trình Văn phòng điện tử, không dùng tenant
   của Flowable.
 - "Đơn của tôi" đọc lịch sử theo các `processKey` trong bản cài mới nhất, từng trang (`limit` tới 100, `offset` tới
@@ -593,9 +596,9 @@ manifest, kiểm BPMN và mở API chung là phần lõi của #301 trong tài l
 |---|---|
 | Manifest | [`apps/nghi-phep/app.yaml`](../apps/nghi-phep/app.yaml): `/nghi-phep`, cổng 8080, 64 MiB; `database` chỉ vì manifest bắt buộc (schema trống `nghi_phep`, không migration); `workflow`: một quy trình, hai form |
 | Quy trình | [`workflow/don-nghi-phep.bpmn20.xml`](../apps/nghi-phep/workflow/don-nghi-phep.bpmn20.xml), id `nghi-phep.don`: gửi đơn → "Trưởng phòng duyệt" (nhóm `t:${tenantId}:d:${departmentId}:manager`, như bước duyệt cấp phòng của văn bản đi) → cổng rẽ theo `quyetDinh` và `soNgayLam` (đồng ý, quá 3 ngày làm việc → "Hiệu trưởng duyệt", nhóm `t:${tenantId}:director`) → "Đã duyệt" / "Bị từ chối"; timer `P2D` trên bước trưởng phòng chuyển đơn lên Hiệu trưởng (#325). Chỉ sự kiện, việc người làm, cổng rẽ, timer; có sơ đồ BPMN DI |
-| Form | `forms/don.json` (loại nghỉ, từ ngày, đến ngày, số ngày làm việc nghỉ, lý do) và `forms/duyet.json` (quyết định, ghi chú): JSON Schema, kiểm ở trình duyệt bằng `public/schema-form.js` và ở lõi khi nhận |
+| Form | `forms/don.json` (loại nghỉ, từ ngày, đến ngày, số ngày làm việc nghỉ, lý do, giấy tờ kèm theo: PDF, JPEG, PNG tới 10 MB, không bắt buộc) và `forms/duyet.json` (quyết định, ghi chú): JSON Schema, kiểm ở trình duyệt bằng `public/schema-form.js` và ở lõi khi nhận |
 | Image | Python thư viện chuẩn trên `python:3.13.16-slim` ghim digest (như Bảng tin), không root (10001), chỉ trang tĩnh; bản dựng cho trình duyệt của `oidc-client-ts` lấy từ npm lúc dựng |
-| Trang | Đăng nhập Authorization Code + PKCE (client `app-nghi-phep`, `response_mode=fragment`). Ba phần: Gửi đơn; Đơn của tôi (trạng thái, nội dung, quyết định; 50 đơn mỗi lần, nút "Xem thêm đơn cũ hơn"; đơn đang chờ có nút "Hủy đơn", hỏi lại trước khi hủy, #325); Việc cần duyệt (chỉ hiện khi có việc, tự làm mới mỗi 30 giây). Lỗi `422` của lõi hiện dưới đúng ô |
+| Trang | Đăng nhập Authorization Code + PKCE (client `app-nghi-phep`, `response_mode=fragment`). Ba phần: Gửi đơn (có ô chọn giấy tờ kèm theo); Đơn của tôi (trạng thái, nội dung, quyết định, nút tải giấy tờ; 50 đơn mỗi lần, nút "Xem thêm đơn cũ hơn"; đơn đang chờ có nút "Hủy đơn", hỏi lại trước khi hủy, #325); Việc cần duyệt (chỉ hiện khi có việc, tự làm mới mỗi 30 giây). Lỗi `422` của lõi hiện dưới đúng ô |
 
 Trang gọi `/api/workflow/nghi-phep/…` bằng token của người dùng: lấy form, gửi đơn, xem đơn của mình, xem và làm việc
 duyệt của mình. Ai thấy việc nào, dữ liệu có hợp form không, đơn lưu ở đâu là việc của lõi; trang không quyết định
