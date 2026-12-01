@@ -580,14 +580,14 @@ def test_key_name_and_signer_cn():
     assert signer_cn("Khoa Công nghệ thông tin", "Trường Đại học Thử") == SIGNER          # 58 byte
     assert signer_cn("Phòng Đào tạo", None) == "Phòng Đào tạo"
     # 52 ký tự nhưng 67 byte UTF-8: chỉ tên đơn vị
-    assert signer_cn("Khoa Công nghệ thông tin", "Trường Đại học Công nghiệp") == "Khoa Công nghệ thông tin"
+    assert signer_cn("Khoa Công nghệ thông tin", "Đại học Công nghiệp Hà Nội") == "Khoa Công nghệ thông tin"
     cut = signer_cn("Trung tâm " + "Nghiên cứu ứng dụng " * 5, None)
     assert cut.endswith("…") and 60 <= len(cut.encode()) <= 64 and cut.startswith("Trung tâm Nghiên cứu")
     assert signer_cn("Khoa Co\u0302ng nghe\u0323\u0302", None) == "Khoa Công nghệ"         # NFD (macOS) → NFC
 
 
 def test_long_names_fit_the_certificate(signer):
-    _, record = asyncio.run(sign_one(signer, one_page_pdf(), parent="Trường Đại học Công nghiệp"))
+    _, record = asyncio.run(sign_one(signer, one_page_pdf(), parent="Đại học Công nghiệp Hà Nội"))
     assert record.signer_name == "Khoa Công nghệ thông tin"
 
 

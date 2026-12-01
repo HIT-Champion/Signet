@@ -48,7 +48,7 @@ test('văn bản hạn chế trên giao diện', async ({ browser }) => {
   await expect(clerk.getByTestId('restricted')).toBeDisabled()
   await clerk.getByLabel('Số, ký hiệu').fill(`89/ĐHCN-TCCB${tag}`)
   await clerk.getByLabel('Ngày ban hành').fill(new Date().toISOString().slice(0, 10))
-  await clerk.getByLabel('Cơ quan ban hành').fill('Trường Đại học Công nghiệp')
+  await clerk.getByLabel('Cơ quan ban hành').fill('Đại học Công nghiệp Hà Nội')
   await clerk.getByLabel('Trích yếu nội dung').fill(summary)
   await shot(clerk, '20-tiep-nhan-han-che')
   await clerk.getByRole('button', { name: 'Lưu và vào sổ' }).click()

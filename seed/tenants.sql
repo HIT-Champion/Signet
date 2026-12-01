@@ -23,8 +23,8 @@ set local moc.actor = 'seed';
 -- make do-so-lieu-sau ghi rõ số tính trên dữ liệu mẫu (F4.6)
 -- short_name: tên ngắn cho chỗ hẹp của giao diện, NULL là dùng name (#466)
 insert into core.tenants (id, code, name, short_name, parent_name, place_name, head_title, sample_data) values
-  ('c300d5bb-028f-44cc-ba10-7b5277a4225d', 'CNTT', 'Trường Công nghệ thông tin và Truyền thông', 'Trường CNTT & TT', 'Trường Đại học Công nghiệp', 'Hà Nội', 'Hiệu trưởng', true),
-  ('318da474-60d6-4a90-aa7f-928b31b8fc59', 'KT',   'Trường Kinh tế',                             null,               'Trường Đại học Công nghiệp', 'Hà Nội', 'Hiệu trưởng', true)
+  ('c300d5bb-028f-44cc-ba10-7b5277a4225d', 'CNTT', 'Trường Công nghệ thông tin và Truyền thông', 'Trường CNTT & TT', 'Đại học Công nghiệp Hà Nội', 'Hà Nội', 'Hiệu trưởng', true),
+  ('318da474-60d6-4a90-aa7f-928b31b8fc59', 'KT',   'Trường Kinh tế',                             null,               'Đại học Công nghiệp Hà Nội', 'Hà Nội', 'Hiệu trưởng', true)
 on conflict (id) do update set code = excluded.code, name = excluded.name, short_name = excluded.short_name,
   parent_name = excluded.parent_name, place_name = excluded.place_name, head_title = excluded.head_title,
   sample_data = true;

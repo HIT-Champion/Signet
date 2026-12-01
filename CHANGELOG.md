@@ -123,6 +123,7 @@ của đội lên GHCR kèm SBOM, provenance. Vá các lỗ hổng phụ thuộc
   `svc-files` một lượt thu trước khi dừng trang; smoke chỉ so chuỗi vừa thu (#576).
 - Tải tệp không còn trả 503 trên máy ít đĩa: SeaweedFS mở mỗi collection 1 volume thay vì 7, nên kho lưu lạnh không
   lấy hết ô của kho tệp (#579).
+- Dữ liệu mẫu, tài liệu ghi đúng tên cơ quan chủ quản "Đại học Công nghiệp Hà Nội" (#635).
 
 ### Bảo mật
 - Nâng opentelemetry 1.45.2 trong `svc-files`, `svc-workflow` (GHSA-mf5v-w3w3-f6cg); nâng nuxt 4.6.4, node-forge
