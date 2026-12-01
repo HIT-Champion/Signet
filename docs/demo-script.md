@@ -46,7 +46,9 @@ gửi mô hình và trong nhật ký (`make demo-che-pii`, F4.4) là bằng ch�
 [mục cuối](#ngoài-4-nguyên-lý-cảnh-báo-vận-hành-ra-chuông--make-demo-canh-bao).
 Màn ứng dụng sinh từ bảng (Supabase Studio, PostgREST, trang `/sinh`) chạy trên giao diện, chưa có lệnh `make` —
 xem [mục này](#ngoài-4-nguyên-lý-ứng-dụng-sinh-từ-bảng--thêm-trường-trước-hội-đồng). Màn xem quy trình BPMN của một
-văn bản cũng chạy trên giao diện — xem [mục này](#ngoài-4-nguyên-lý-xem-quy-trình-bpmn-của-một-văn-bản).
+văn bản cũng chạy trên giao diện — xem [mục này](#ngoài-4-nguyên-lý-xem-quy-trình-bpmn-của-một-văn-bản). Màn
+giám sát quy trình (mọi phiên Flowable của đơn vị, đổi bước theo thời gian thực, đơn cũ v1 và đơn mới v2 cùng lúc)
+cũng vậy — xem [mục này](#ngoài-4-nguyên-lý-giám-sát-quy-trình--một-đơn-một-phiên-hai-bản-deploy).
 
 ## (i) Nóng → lạnh — `make demo-nong-lanh`
 
@@ -1062,6 +1064,84 @@ cột), #608 (trạng thái timer). Muốn thấy timer quá hạn bắn trong b
 **Còn gì chưa làm?** Chỉ hai quy trình lõi; quy trình của ứng dụng cắm thêm (nghỉ phép, lịch giảng) chưa có sơ đồ.
 Tên bước lấy từ BPMN nên vẫn là tiếng Việt khi giao diện tiếng Anh. Không có trình sửa quy trình.
 
+## Ngoài 4 nguyên lý: giám sát quy trình — một đơn, một phiên, hai bản deploy
+
+**Điều muốn chứng minh:**
+
+- Mỗi văn bản, mỗi đơn gửi lên là một phiên quy trình trong Flowable. Lãnh đạo đơn vị thấy mọi phiên của đơn vị trên
+  trang **Giám sát quy trình** (`/quy-trinh`): văn bản đến, văn bản đi và đơn của ứng dụng cắm thêm, mỗi phiên kèm bản
+  deploy, người gửi, bước đang chờ và người đang giữ bước.
+- Phiên chạy thật, không phải ảnh: người duyệt bấm ở tab khác thì sơ đồ của phiên đổi bước sau vài giây (danh sách tự
+  làm mới 15 giây, phiên đang mở 5 giây), không tải lại trang.
+- Quy trình mở: ứng dụng vừa cài có sơ đồ ngay, vì sơ đồ vẽ từ chính tệp BPMN đã deploy của phiên đó.
+- Quy trình đổi được khi hệ thống đang chạy: cài lại ứng dụng với BPMN thêm một bước thì Flowable tạo bản deploy 2; đơn
+  gửi sau chạy bản 2, đơn đang dở vẫn chạy bản 1 tới hết, cả hai trên cùng một màn.
+- Chỉ đọc khung quy trình: không biến thô, không trích yếu văn bản, không dữ liệu form. Hai Action chỉ cho vai trò
+  `director`; phiên của đơn vị khác trả 404 như phiên không có.
+
+**Chuẩn bị** (trước buổi, xem checklist): bản sẽ trình bày đã có #619, #620; Đơn nghỉ phép đã cài bằng tệp gốc
+(`python3 scripts/moc.py app install apps/nghi-phep/app.yaml`). Bước 4 đổi quy trình của ứng dụng cho mọi người dùng
+của bản đó, nên làm trên máy dự phòng; trên bản online chỉ làm khi Nam chọn giờ, và cài lại tệp gốc ngay sau buổi
+(mục Dọn dẹp). Mỗi tài khoản một hồ sơ trình duyệt: `truongkhoa` mở sẵn `/quy-trinh`; `giangvienktpm` và
+`truongbmktpm` (cùng Bộ môn KTPM) mở sẵn `/nghi-phep/`; `vanthu` mở `/nghi-phep/` nếu định làm bước 5. Terminal ở
+thư mục mã nguồn.
+
+**Trên giao diện** (khoảng 3 phút):
+
+1. `truongkhoa` mở **Giám sát quy trình**, lọc **Đang chạy**: các phiên văn bản đến, văn bản đi của đơn vị; mỗi dòng
+   có bản (v1, v2…), người gửi, bước đang chờ và người giữ bước (hoặc "chưa ai nhận").
+2. `giangvienktpm` gửi một đơn nghỉ phép 2 ngày làm việc. Trong 15 giây (hoặc bấm Làm mới) trang giám sát có dòng
+   "Đơn nghỉ phép", chip "ứng dụng nghi-phep", v1, đang chờ "Trưởng phòng duyệt". Bấm vào: sơ đồ của ứng dụng, không
+   ai vẽ riêng cho trang này; "Nhân viên gửi đơn" đã qua, "Trưởng phòng duyệt" đang chờ; dưới là mã phiên Flowable và
+   các bước theo thời gian.
+3. `truongbmktpm` mở **Việc cần duyệt**, chọn Đồng ý, gửi. Trên tab lãnh đạo, trong 5 giây: "Trưởng phòng duyệt" đã
+   qua, đường "Đồng ý, tới 3 ngày" đổi màu, phiên tới "Đã duyệt" và hiện "Đã xử lý". Lọc **Đã xong** để thấy lại nó.
+4. `giangvienktpm` gửi thêm một đơn (đơn B), chưa ai duyệt. Ở terminal, thay BPMN của ứng dụng bằng bản 2 (thêm bước
+   "Văn thư kiểm tra đơn" trước bước trưởng phòng) rồi cài lại:
+
+   ```bash
+   cp apps/nghi-phep/demo/don-nghi-phep.v2.bpmn20.xml apps/nghi-phep/workflow/don-nghi-phep.bpmn20.xml
+   python3 scripts/moc.py app install apps/nghi-phep/app.yaml --dry-run   # bước quy trình: "sẽ triển khai …"
+   python3 scripts/moc.py app install apps/nghi-phep/app.yaml
+   ```
+
+   `giangvienktpm` gửi đơn C. Trang giám sát: đơn C là **v2**, đang chờ "Văn thư kiểm tra đơn"; đơn B vẫn **v1**, vẫn
+   chờ "Trưởng phòng duyệt". Bấm đơn C: sơ đồ có thêm bước, cổng "Đơn hợp lệ?" và kết thúc "Văn thư trả lại"; bấm
+   đơn B: sơ đồ bản 1. Không khởi động lại dịch vụ nào, không đơn nào hỏng.
+
+**Còn giờ, hoặc khi giám khảo hỏi:**
+
+5. `vanthu` mở **Việc cần duyệt** ở `/nghi-phep/`, đồng ý đơn C: trang giám sát chuyển đơn C sang "Trưởng phòng
+   duyệt". `truongbmktpm` duyệt đơn B: đơn B đi hết bản 1, không qua văn thư.
+6. Tài khoản không phải lãnh đạo đơn vị (vd `truongbmktpm`) không có mục **Giám sát quy trình**; gõ thẳng
+   `/quy-trinh` thì trang báo chỉ lãnh đạo đơn vị xem được, Hasura từ chối hai Action của vai trò đó.
+
+**Dọn dẹp sau buổi** (trên máy đã làm bước 4):
+
+```bash
+git checkout -- apps/nghi-phep/workflow/don-nghi-phep.bpmn20.xml
+python3 scripts/moc.py app install apps/nghi-phep/app.yaml
+```
+
+Tệp gốc thành bản mới nhất (bản 3, cùng nội dung bản 1); đơn mới lại đi thẳng tới trưởng phòng. Đơn còn dở trên bản 2
+vẫn chờ văn thư: `vanthu` duyệt nốt.
+
+**Nếu giám khảo hỏi:**
+
+- *"Đây có phải giao diện của Flowable?"* Không. Flowable REST không có giao diện, cổng chặn `/flowable-rest/*`. Trang
+  gọi hai Hasura Action `processInstances`, `processInstance`; svc-workflow đọc lịch sử Flowable, lọc theo biến
+  `tenantId` của phiên, đọc BPMN của đúng bản deploy qua bộ kiểm XML như lúc cài.
+- *"Sao đơn cũ không chạy bản mới?"* Flowable gắn mỗi phiên với định nghĩa lúc khởi chạy, nên đổi quy trình không làm
+  hỏng đơn đang dở. Chuyển phiên cũ sang bản mới (process migration) chưa làm.
+- *"Ai viết bản 2?"* Người làm ứng dụng, bằng trình vẽ BPMN bất kỳ hay sửa XML; lõi kiểm danh sách trắng lúc cài
+  ([`du-thi/hoi-dap-hoi-dong.md`](du-thi/hoi-dap-hoi-dong.md) câu 15, 22). Bản 2 của buổi demo có test chạy đúng bộ
+  kiểm đó (`services/svc-workflow/tests/test_app_bpmn.py`).
+- *"Có lộ dữ liệu đơn không?"* Không: trang chỉ có khung quy trình và tên người theo danh bạ; nội dung đơn, văn bản vẫn
+  theo quyền của từng ứng dụng.
+
+**Còn gì chưa làm?** Trang chỉ xem: chưa hủy, chuyển hay giao lại phiên; chưa lọc theo ứng dụng hay người gửi; chưa
+chuyển phiên cũ sang bản mới; tên bước lấy từ BPMN nên vẫn là tiếng Việt khi giao diện tiếng Anh.
+
 ## Phương án dự phòng
 
 Bản trình diễn chính là bản online <https://signet.htechcs.com>: từ 31/10/2026 là bản cài `/opt/moc` trên một máy
@@ -1191,6 +1271,9 @@ repo ([`git_flow.md`](git_flow.md)).
       đặt `MOC_SLA_DURATION=PT1M` trong `.env` của máy đó, `docker compose up -d svc-workflow`, rồi mới tạo văn bản demo
       (giá trị chỉ áp cho quy trình khởi chạy sau khi đổi). Mỗi bước của văn bản tạo trong lúc này nhắc sau 1 phút, báo
       lãnh đạo sau 2 phút; xong buổi thì trả về giá trị cũ. Trên bản online, Nam chọn giờ đổi.
+- [ ] Màn giám sát quy trình: bản sẽ trình bày đã có #619, #620; Đơn nghỉ phép cài bằng tệp gốc (`app list`), trang
+      `/quy-trinh` mở được bằng `truongkhoa`. Lần tập trước đã cài bản 2 thì làm mục Dọn dẹp của màn đó. Bước cài bản 2
+      chỉ làm trên máy dự phòng, hoặc trên bản online vào giờ Nam chọn.
 
 ### T-1 giờ
 
