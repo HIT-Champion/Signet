@@ -320,7 +320,7 @@ def han_che() -> None:
     say(2, "Văn thư tiếp nhận văn bản hạn chế; quy trình giao lãnh đạo khoa cho ý kiến chỉ đạo")
     symbol = f"88/ĐHCN-TCCB{tag}"
     doc_id = clerk.gql("mutation ($d: jsonb!) { receiveIncoming(data: $d) { document_id } }", {"d": {
-        "type_code": "CV", "symbol": symbol, "issuer_name": "Trường Đại học Công nghiệp",
+        "type_code": "CV", "symbol": symbol, "issuer_name": "Đại học Công nghiệp Hà Nội",
         "issued_on": datetime.now(timezone(timedelta(hours=7))).date().isoformat(), "urgency": "normal",  # giờ VN
         "restricted": True, "summary": f"Về việc nâng lương trước hạn năm 2026 (demo {tag})", "file_ids": [pdf["id"]],
     }})["receiveIncoming"]["document_id"]

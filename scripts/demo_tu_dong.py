@@ -357,7 +357,7 @@ def run() -> None:
     today, due = now.strftime("%Y-%m-%d"), (now + timedelta(days=1)).strftime("%Y-%m-%d")
     symbol = f"{tag[:4]}/HT-ĐHCN"
     doc_id = clerk.gql("mutation ($d: jsonb!) { receiveIncoming(data: $d) { document_id } }", {"d": {
-        "type_code": "CV", "symbol": symbol, "issuer_name": "Trường Đại học Công nghiệp", "issued_on": today,
+        "type_code": "CV", "symbol": symbol, "issuer_name": "Đại học Công nghiệp Hà Nội", "issued_on": today,
         "urgency": "hoa_toc", "due_on": due, "summary": f"Về việc nộp báo cáo kiểm định gấp (demo #366, {tag})",
     }})["receiveIncoming"]["document_id"]
     clerk.gql("mutation ($id: uuid!) { registerIncoming(documentId: $id) { register_number } }", {"id": doc_id})

@@ -628,7 +628,7 @@ def main(argv: list[str] | None = None) -> None:
                                                         f"Ma kiem tra noi dung NOIDUNG{tag}"))
     ok(f"văn thư tải công văn lên, quét sạch ({file['sha256'][:12]}…)")
     incoming = {
-        "type_code": "CV", "symbol": f"123/ĐHCN-ĐT{tag}", "issuer_name": "Trường Đại học Công nghiệp",
+        "type_code": "CV", "symbol": f"123/ĐHCN-ĐT{tag}", "issuer_name": "Đại học Công nghiệp Hà Nội",
         "issued_on": datetime.now(timezone(timedelta(hours=7))).date().isoformat(), "urgency": "khan",   # giờ Việt Nam
         "summary": f"Về việc rà soát chương trình đào tạo năm học 2026–2027 (kiểm tra {tag})", "file_ids": [file["id"]],
     }

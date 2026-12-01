@@ -773,8 +773,8 @@ của Signet cấp (CN "CA nội bộ Signet - MẪU, chỉ minh họa"), CA nà
   lần ký. Policy của svc-files không có `transit/export`, `transit/backup`.
 - **Chứng thư.** CA gốc một tầng dựng trong `setup()` của `platform/openbao/start.sh`. Phiên bản khóa chưa có chứng thư thì:
   CSR do chính transit ký (`transit/keys/<khóa>/csr`) → `pki/sign/moc-van-thu` với CN "<đơn vị>, <cơ quan chủ quản>"
-  (quá 64 byte UTF-8 thì chỉ tên đơn vị: chữ có dấu tốn 2–3 byte, "Trường Công nghệ thông tin và Truyền thông, Trường
-  Đại học Công nghiệp" là 92 byte, "Trường Kinh tế, Trường Đại học Công nghiệp" là 58 byte nên giữ cả hai) → kiểm
+  (quá 64 byte UTF-8 thì chỉ tên đơn vị: chữ có dấu tốn 2–3 byte, "Trường Công nghệ thông tin và Truyền thông, Đại
+  học Công nghiệp Hà Nội" là 92 byte, "Trường Kinh tế, Đại học Công nghiệp Hà Nội" là 58 byte nên giữ cả hai) → kiểm
   chứng thư mang đúng khóa công khai của transit → gắn chuỗi lá + CA vào
   phiên bản khóa (`set-certificate`). Chứng thư lá sống 1 năm, KU DigitalSignature + ContentCommitment, EKU Document
   Signing. Hai lần phát hành đầu của một đơn vị chạy song song vẫn chỉ tạo một khóa, xin một chứng thư. CN lấy tên
