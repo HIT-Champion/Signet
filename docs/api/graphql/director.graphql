@@ -43,6 +43,13 @@ type CompleteTaskOutput {
   task_id: String!
 }
 
+type CurrentStep {
+  "Tên người đã nhận việc; null: chưa ai nhận"
+  assignee: String
+  name: String!
+  since: String!
+}
+
 type DocumentProcess {
   edges: [ProcessEdge!]!
   height: Float!
@@ -119,6 +126,39 @@ type ProcessEdge {
   state: String!
 }
 
+type ProcessInstanceDetail {
+  diagram: DocumentProcess
+  instance: ProcessInstanceRow!
+  "Theo thời gian bắt đầu; không có đường đi, gateway, boundary chưa bắn"
+  steps: [ProcessStep!]!
+}
+
+type ProcessInstancePage {
+  items: [ProcessInstanceRow!]!
+  total: Int!
+}
+
+type ProcessInstanceRow {
+  "Tên ứng dụng (phần trước dấu chấm của key); null với quy trình Văn phòng"
+  app: String
+  "Đã xong vì bị hủy, không phải tới sự kiện kết thúc"
+  cancelled: Boolean!
+  "Bước đang chờ; rỗng khi đã xong"
+  current: [CurrentStep!]!
+  "null: đang chạy"
+  endedAt: String
+  "id phiên Flowable"
+  id: String!
+  "van-ban-den, van-ban-di hoặc <ứng dụng>.<khóa>"
+  key: String!
+  name: String
+  startedAt: String!
+  "Tên người gửi theo danh bạ; null khi quy trình không ghi (văn bản đến) hay danh bạ không có"
+  startedBy: String
+  "Bản deploy của định nghĩa quy trình: 1, 2, …"
+  version: Int!
+}
+
 type ProcessNode {
   h: Float!
   id: String!
@@ -129,6 +169,17 @@ type ProcessNode {
   w: Float!
   x: Float!
   y: Float!
+}
+
+type ProcessStep {
+  assignee: String
+  endedAt: String
+  "id phần tử BPMN, lặp lại khi một bước chạy lại"
+  id: String!
+  "Loại phần tử theo Flowable: startEvent, userTask, serviceTask, boundaryEvent, endEvent…"
+  kind: String!
+  name: String
+  startedAt: String!
 }
 
 "Boolean expression to compare columns of type \"String\". All fields are combined with logical 'AND'."
@@ -5560,6 +5611,8 @@ type query_root {
   ): [personal_items!]!
   "fetch data from the table: \"personal.items\" using primary key columns"
   personal_items_by_pk(file_id: uuid!): personal_items
+  processInstance(id: String!): ProcessInstanceDetail!
+  processInstances(limit: Int, offset: Int, state: String): ProcessInstancePage!
 }
 
 type subscription_root {
