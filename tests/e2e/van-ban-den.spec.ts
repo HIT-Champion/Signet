@@ -93,6 +93,18 @@ test('luồng văn bản đến trên giao diện', async ({ browser }) => {
   expect(box!.x + box!.width).toBeLessThanOrEqual(side!.x)
   await shot(director, '4b-so-do-quy-trinh')
 
+  // Giám sát quy trình (#603): phiên của văn bản vừa vào sổ là phiên van-ban-den mới nhất đang chạy, chờ bước phân
+  // công; bấm vào thì có sơ đồ của đúng bản đã deploy và dòng thời gian, bước chỉ đạo đã qua
+  await director.goto('/quy-trinh')
+  const instance = director.locator('[data-testid^="instance-"][data-key="van-ban-den"]').first()
+  await expect(instance).toContainText('Phân công xử lý')
+  await instance.getByRole('button').click()
+  const monitor = director.getByTestId('monitor-detail')
+  await expect(monitor).toHaveAttribute('data-state', 'ready')
+  await expect(monitor.getByTestId('node-phanCong')).toHaveAttribute('data-state', 'active')
+  await expect(monitor.getByTestId('monitor-step-chiDao')).toHaveAttribute('data-state', 'done')
+  await shot(director, '4c-giam-sat-quy-trinh')
+
   // 3. Tổ trưởng Đào tạo phân công chuyên viên
   const manager = await signIn(browser, 'totruongdt', { otp: true })
   await openTask(manager)
