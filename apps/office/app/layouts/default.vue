@@ -162,6 +162,11 @@ const nav = computed(() => {
   // Hỏi đáp trên kho văn bản (F4.2): vai trò nghiệp vụ; quản trị đơn vị không đọc văn bản nên không hỏi được
   if (role === 'clerk' || role === 'staff' || role === 'manager' || role === 'director') items.push({ to: '/hoi-dap', label: t('nav.ask'), icon: 'M8 10h8M8 14h5M21 12a9 9 0 01-13.2 8L3 21l1.1-4.6A9 9 0 1121 12z' })
   if (role === 'director') items.push({ to: '/dieu-hanh', label: t('nav.board'), icon: 'M3 3v18h18M8 17v-4m4 4V8m4 9v-6' })
+  // Giám sát quy trình (#603): mọi phiên Flowable của đơn vị; Action processInstances chỉ cho lãnh đạo đơn vị
+  if (role === 'director') {
+    items.push({ to: '/quy-trinh', label: t('nav.monitor'),
+                 icon: 'M4 6h4v4H4zM16 4h4v4h-4zM16 16h4v4h-4zM8 8h4v8h4M12 6h4' })
+  }
   // Số đo "sau" theo đặc tả §8 (F4.6): khung nhìn số đo chỉ cho lãnh đạo đơn vị đọc, như dashboard điều hành
   if (role === 'director') items.push({ to: '/so-do', label: t('nav.metrics'), icon: 'M12 9v4l2.5 2.5M9 3h6M12 21a8 8 0 110-16 8 8 0 010 16z' })
   // Phả hệ số liệu (F3.9): biểu đồ của trang Điều hành ← khung nhìn ← bảng, lượt nộp lưu; cùng quyền với dashboard

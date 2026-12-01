@@ -12,7 +12,7 @@ Ngoài ra Hasura còn lọc theo dòng (cùng đơn vị, cùng phòng, văn b�
 | `clerk` (văn thư) | `vanthu` | 46 | 16 | [`graphql/clerk.graphql`](graphql/clerk.graphql) |
 | `staff` (chuyên viên) | `chuyenviendt` | 39 | 31 | [`graphql/staff.graphql`](graphql/staff.graphql) |
 | `manager` (lãnh đạo phòng) | `totruongdt` | 39 | 21 | [`graphql/manager.graphql`](graphql/manager.graphql) |
-| `director` (lãnh đạo đơn vị) | `truongkhoa` | 72 | 17 | [`graphql/director.graphql`](graphql/director.graphql) |
+| `director` (lãnh đạo đơn vị) | `truongkhoa` | 74 | 17 | [`graphql/director.graphql`](graphql/director.graphql) |
 | `tenant_admin` (quản trị đơn vị) | `quantri` | 29 | 14 | [`graphql/tenant_admin.graphql`](graphql/tenant_admin.graphql) |
 
 ## Truy vấn (`query`)
@@ -91,6 +91,8 @@ Ngoài ra Hasura còn lọc theo dòng (cùng đơn vị, cùng phòng, văn b�
 | `otSensorMap` | ✓ | ✓ | ✓ | ✓ |  |
 | `personal_items` | ✓ | ✓ | ✓ | ✓ |  |
 | `personal_items_by_pk` | ✓ | ✓ | ✓ | ✓ |  |
+| `processInstance` |  |  |  | ✓ |  |
+| `processInstances` |  |  |  | ✓ |  |
 
 ## Thao tác ghi (`mutation`)
 

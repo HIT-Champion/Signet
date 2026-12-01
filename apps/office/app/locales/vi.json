@@ -31,7 +31,8 @@
     "metrics": "Số đo",
     "feedback": "Góp ý",
     "selfCheck": "Tự chẩn đoán",
-    "sensors": "Sơ đồ cảm biến"
+    "sensors": "Sơ đồ cảm biến",
+    "monitor": "Giám sát quy trình"
   },
   "role": {
     "clerk": "Văn thư",
@@ -1453,6 +1454,47 @@
     "feedback": "Góp ý của người dùng",
     "feedbackValue": "Điểm trung bình {avg}/5 trên {n} góp ý",
     "feedbackLink": "Xem góp ý"
+  },
+  "monitor": {
+    "title": "Giám sát quy trình",
+    "subtitle": "Mọi phiên quy trình Flowable của đơn vị: văn bản và đơn của các ứng dụng",
+    "forbidden": "Chỉ lãnh đạo đơn vị xem được trang này.",
+    "hint": "Mỗi văn bản, mỗi đơn gửi lên là một phiên quy trình. Danh sách tự làm mới 15 giây, phiên đang mở 5 giây.",
+    "filter": "Lọc theo trạng thái",
+    "state": {
+      "running": "Đang chạy",
+      "finished": "Đã xong",
+      "all": "Tất cả"
+    },
+    "total": "{n} phiên",
+    "empty": "Không có phiên quy trình nào.",
+    "list": "Các phiên quy trình",
+    "col": {
+      "process": "Quy trình",
+      "version": "Bản",
+      "startedBy": "Người gửi",
+      "startedAt": "Bắt đầu",
+      "current": "Bước đang chờ",
+      "status": "Trạng thái"
+    },
+    "app": "ứng dụng {app}",
+    "unclaimed": "chưa ai nhận",
+    "prev": "Trang trước",
+    "next": "Trang sau",
+    "page": "Trang {page} / {pages}",
+    "detail": "Chi tiết phiên",
+    "instanceId": "Mã phiên",
+    "deployed": "quy trình {key}, bản deploy {version}",
+    "noDiagram": "Bản BPMN đã deploy không có bố cục (DI) nên không vẽ được sơ đồ; các bước vẫn ở dưới.",
+    "steps": "Các bước theo thời gian",
+    "waiting": "đang chờ",
+    "kind": {
+      "startEvent": "bắt đầu",
+      "endEvent": "kết thúc",
+      "userTask": "việc của người",
+      "serviceTask": "việc tự động",
+      "boundaryEvent": "hẹn giờ, sự kiện biên"
+    }
   },
   "lineage": {
     "nav": "Phả hệ số liệu",
