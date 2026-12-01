@@ -8,6 +8,10 @@ Mỗi thay đổi một dòng, kèm số issue hoặc PR trên GitHub; chi tiế
 
 ## [Chưa phát hành]
 
+### Đã thêm
+- Tạo ứng dụng sinh từ đặc tả: `POST /rest/v1/rpc/tao` (chỉ quản trị đơn vị) kiểm, xem trước rồi tạo bảng,
+  báo cáo, mẫu in qua khung; công tắc mặc định tắt, hạn mức mỗi đơn vị trong 24 giờ (#637).
+
 ## [1.5.0] - 2026-12-01
 
 Bản nộp chấm. Ứng dụng sinh từ bảng: tạo bảng trong Supabase Studio, PostgREST sinh API, trang `/sinh` dựng danh
