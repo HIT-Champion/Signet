@@ -31,7 +31,8 @@
     "metrics": "Metrics",
     "feedback": "Feedback",
     "selfCheck": "Self-assessment",
-    "sensors": "Sensor map"
+    "sensors": "Sensor map",
+    "monitor": "Process monitor"
   },
   "role": {
     "clerk": "Clerk",
@@ -1453,6 +1454,47 @@
     "feedback": "User feedback",
     "feedbackValue": "Average score {avg}/5 over {n} feedback",
     "feedbackLink": "View feedback"
+  },
+  "monitor": {
+    "title": "Process monitor",
+    "subtitle": "Every Flowable process instance of your unit: documents and requests of all apps",
+    "forbidden": "Only unit directors can open this page.",
+    "hint": "Every document and every request submitted runs as a process instance. The list refreshes every 15 seconds, the open instance every 5 seconds.",
+    "filter": "Filter by state",
+    "state": {
+      "running": "Running",
+      "finished": "Finished",
+      "all": "All"
+    },
+    "total": "{n} instances",
+    "empty": "No process instances.",
+    "list": "Process instances",
+    "col": {
+      "process": "Process",
+      "version": "Version",
+      "startedBy": "Started by",
+      "startedAt": "Started",
+      "current": "Waiting at",
+      "status": "Status"
+    },
+    "app": "app {app}",
+    "unclaimed": "not claimed",
+    "prev": "Previous",
+    "next": "Next",
+    "page": "Page {page} of {pages}",
+    "detail": "Instance details",
+    "instanceId": "Instance id",
+    "deployed": "process {key}, deployed version {version}",
+    "noDiagram": "The deployed BPMN has no layout (DI), so there is no diagram; the steps are listed below.",
+    "steps": "Steps over time",
+    "waiting": "waiting",
+    "kind": {
+      "startEvent": "start",
+      "endEvent": "end",
+      "userTask": "user task",
+      "serviceTask": "automatic task",
+      "boundaryEvent": "timer or boundary event"
+    }
   },
   "lineage": {
     "nav": "Data lineage",

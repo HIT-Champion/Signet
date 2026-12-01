@@ -28,6 +28,8 @@ import pathlib
 from typing import Any
 from xml.etree import ElementTree
 
+from .apps.bpmn import BpmnError, parse
+
 MODEL = "{http://www.omg.org/spec/BPMN/20100524/MODEL}"
 BPMNDI = "{http://www.omg.org/spec/BPMN/20100524/DI}"
 DC = "{http://www.omg.org/spec/DD/20100524/DC}"
@@ -39,7 +41,26 @@ MARGIN = 20
 def layout(path: pathlib.Path) -> dict[str, Any]:
     """Hình và đường của quy trình trong tệp; chỉ đọc, kết quả dùng chung giữa các lần gọi."""
     # tệp do mình viết, nằm trong image (không phải đầu vào người dùng) nên không cần chặn DOCTYPE như apps/bpmn.py
-    root = ElementTree.parse(path).getroot()
+    return _layout(ElementTree.parse(path).getroot())
+
+
+def layout_xml(raw: bytes) -> dict[str, Any] | None:
+    """Bố cục từ BPMN đã deploy (trang Giám sát quy trình); None khi không đọc được hay không có DI.
+
+    Tệp của ứng dụng do người cài đưa lên nên qua cùng bộ chặn DOCTYPE, ENTITY, cỡ tệp như lúc cài.
+    """
+    try:
+        parse(raw)
+        root = ElementTree.fromstring(raw)
+    except (BpmnError, ElementTree.ParseError):
+        return None
+    if root.find(f"{MODEL}process") is None:
+        return None
+    result = _layout(root)
+    return result if result["nodes"] else None
+
+
+def _layout(root: ElementTree.Element) -> dict[str, Any]:
     process = root.find(f"{MODEL}process")
     elements = {el.get("id"): el for el in process if el.get("id")}
     nodes: dict[str, dict[str, Any]] = {}

@@ -61,6 +61,10 @@ Mỗi thay đổi một dòng, kèm số issue hoặc PR trên GitHub; chi tiế
 - "Đơn của tôi" tải 50 đơn mỗi lần, nút "Xem thêm đơn cũ hơn" tải tiếp (#325).
 - Form của ứng dụng có trường tệp đính kèm (`x-moc-file`: PDF, JPEG, PNG, tối đa 20 MB); người gửi đơn và người có
   việc trong đơn tải tệp qua `/api/workflow/<ứng dụng>/processes/<đơn>/files/<tệp>` (#325).
+- Action `processInstances`, `processInstance` cho lãnh đạo: mọi phiên Flowable của đơn vị kèm bản deploy, bước
+  đang chờ, sơ đồ vẽ từ BPMN đã deploy và các bước theo thời gian, cho trang Giám sát quy trình (#603).
+- Trang Giám sát quy trình (`/quy-trinh`) cho lãnh đạo: các phiên đang chạy, đã xong, bấm một phiên xem sơ đồ và các
+  bước; tự làm mới 15 giây, phiên đang mở 5 giây (#603).
 
 ### Đã sửa đổi
 - Đơn vị mẫu đổi tên: Trường Công nghệ thông tin và Truyền thông (tên ngắn Trường CNTT & TT), Trường Kinh tế; người
