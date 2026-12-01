@@ -57,7 +57,8 @@ trường số khép kín.
 - [x] Cắm ứng dụng bằng một lệnh: `moc app install apps/<thư mục>/app.yaml`, không sửa tệp nào của lõi; ứng dụng thứ ba
       Bảng tin đơn vị `apps/bang-tin` ([`docs/them-ung-dung.md`](docs/them-ung-dung.md) mục 1, mức Dùng được, bước CI
       `make demo-cai-ung-dung`); ứng dụng chạy quy trình riêng trên Flowable của lõi qua `/api/workflow/*`, ứng dụng mẫu
-      Đơn nghỉ phép `apps/nghi-phep` (#301, bước CI `make demo-quy-trinh`)
+      Đơn nghỉ phép `apps/nghi-phep` (#301, bước CI `make demo-quy-trinh`); timer chuyển bước, điều kiện so số và ngày
+      (#612), người gửi hủy đơn, danh sách đơn có phân trang (#613, #616), tệp đính kèm trong form (#618, #622)
 - [ ] **Một phần** — cổng nội bộ: các ứng dụng chung một phiên SSO, cùng một tên miền sau APISIX; trang Ứng dụng
       (`/ung-dung`) của Văn phòng mở các ứng dụng khác, các ứng dụng kia có liên kết về Văn phòng; chưa có trang cổng
       riêng
@@ -77,6 +78,9 @@ bộ phận.
 
 - [x] Động cơ quy trình: Flowable 8 chạy BPMN `van-ban-den`, `van-ban-di`; ứng dụng gọi Hasura Actions, chỉ
       `svc-workflow` ghi trạng thái văn bản, có callback và job đối soát (F1.4)
+- [x] Xem quy trình đang chạy: mục Sơ đồ quy trình trên trang văn bản vẽ bước đã qua, bước đang chờ (#603); trang
+      Giám sát quy trình (`/quy-trinh`, chỉ lãnh đạo đơn vị) liệt kê mọi phiên của đơn vị, cả văn bản lẫn đơn của ứng
+      dụng cắm thêm, kèm sơ đồ của từng phiên (#620). SVG tự vẽ từ phần DI của BPMN, không `bpmn-js`
 - [x] Ứng dụng Văn phòng điện tử `apps/office`: văn bản đến từ tiếp nhận tới xử lý, tự nhắc hạn rồi báo lãnh đạo; văn
       bản đi từ soạn tới phát hành PDF có mã QR và SHA-256; hộp việc, dòng thời gian, sổ đăng ký (F2.2–F2.8)
 - [x] Liên thông văn bản giữa các đơn vị trên cùng bản cài, dữ liệu hai bên vẫn cách ly (F3.12)
@@ -92,7 +96,8 @@ bộ phận.
       Triggers (đến, vào sổ, phát hành; không văn bản hạn chế). Chưa có broker streaming: không phát lại, không bảo
       đảm thứ tự (cụm ⑥)
 - [ ] **Một phần** — biểu mẫu low-code: tạo bảng trong Supabase Studio là có form, trang `/sinh` dựng ô theo kiểu
-      cột, nhãn hai thứ tiếng lấy từ chú thích của bảng, cột (F1.11, #303); form của ứng dụng cắm bằng manifest khai
+      cột, nhãn hai thứ tiếng lấy từ chú thích của bảng, cột (F1.11, #303), báo cáo khai báo bằng dữ liệu (#587), mẫu
+      in lưu thành dữ liệu rồi in ra PDF (#586); form của ứng dụng cắm bằng manifest khai
       bằng JSON Schema, trang tự dựng form (Đơn nghỉ phép, #312); form của Văn phòng viết trong mã, JSON Schema dùng
       chung mới có cho form tiếp nhận văn bản đến, khuôn văn bản đi viết trong
       `services/svc-files/src/svc_files/render.py` (F2.4). Trang Dựng form của Văn
@@ -127,7 +132,8 @@ Mục tiêu: mọi câu hỏi điều hành trả lời được bằng số li�
       (`/pha-he`) vẽ đồ thị, mỗi biểu đồ ở trang Điều hành có nút Nguồn số liệu
 - [ ] **Một phần** — từ điển dữ liệu: bảng, quyền, định dạng sự kiện ghi ở
       [`docs/mo-hinh-du-lieu.md`](docs/mo-hinh-du-lieu.md); chưa có lớp ngữ nghĩa báo cáo — chỉ số, chiều định nghĩa
-      một lần, dùng chung — nên mỗi báo cáo là một view viết tay (cụm ③, mức Một phần)
+      một lần, dùng chung. Bảng sinh khai báo báo cáo bằng dữ liệu (`sinh.bao_cao`, #587); báo cáo của Văn phòng
+      vẫn là view viết tay (cụm ③, mức Một phần)
 - [ ] Đường ống thu thập — làm sạch — đồng bộ từ sự kiện [P] sang kho phân tích riêng: dashboard đang đọc thẳng view
       trên CSDL nghiệp vụ
 - [ ] Đóng băng số liệu chuỗi thời gian: chưa có kho chuỗi thời gian riêng; số liệu điều hành đã chốt được theo
@@ -212,9 +218,11 @@ Việc nào chưa xong trước 26/11 thì để sau `v1.5.0`.
 5. **Thông báo đa kênh đủ** (cụm ⑦): SMS, Zalo đã có, từng người tự bật (#365); còn cho từng người tắt email, webhook
    riêng từng đơn vị thay một URL chung.
 6. **Lớp ngữ nghĩa báo cáo, số liệu theo kỳ** (cụm ③): chỉ số và chiều định nghĩa một lần cho mọi báo cáo; chụp số
-   liệu theo kỳ để số đã chốt không đổi về sau.
+   liệu theo kỳ để số đã chốt không đổi về sau. Bảng sinh đã có báo cáo khai báo (`sinh.bao_cao`, #587), chưa có chỉ
+   số dùng chung giữa các báo cáo.
 7. **Khuôn văn bản, biểu mẫu sửa được không cần sửa mã** ([P] low-code): trước hết cho quản trị đơn vị tự sửa mẫu văn
-   bản đi (F2.4). Thiết kế quy trình bằng giao diện cần một công cụ thay `bpmn-js`, vốn bị loại vì giấy phép
+   bản đi (F2.4); bảng sinh đã có mẫu in lưu thành dữ liệu (`sinh.mau_in`, #586). Thiết kế quy trình bằng giao diện
+   cần một công cụ thay `bpmn-js`, vốn bị loại vì giấy phép
    (`docs/du-thi/ke-hoach-phat-trien.md` §6).
 8. **Tách Văn phòng điện tử khỏi lõi, bước 3–5** (#324, [`docs/architecture.md`](docs/architecture.md) §4.7): dọn
    CSDL để `core` không trỏ sang `office`, đóng gói phần Văn phòng thành gói riêng, sau cùng mới tách dịch vụ. Form
@@ -223,7 +231,9 @@ Việc nào chưa xong trước 26/11 thì để sau `v1.5.0`.
 9. **Chat nội bộ** (#368): Matrix (Synapse, Matrix Authentication Service, Element Web), đăng nhập Keycloak, dữ liệu
    trong PostgreSQL chung, tắt liên kết liên máy chủ. Để sau khi nộp: cần thêm tên miền con `chat.<miền>`.
 10. **Quy trình của ứng dụng, phần còn lại** (#325): bước BPMN gọi API ra ngoài (phải chặn SSRF; tự động hóa ra ngoài
-    hiện qua Node-RED), quy trình con, mỗi ứng dụng một tên miền con.
+    hiện qua Node-RED), quy trình con, trường nhiều giá trị, lệnh dọn lịch sử quy trình của ứng dụng đã gỡ, mỗi ứng
+    dụng một tên miền con. Đã xong: timer, điều kiện so số và ngày (#612), hủy đơn, phân trang (#613), tệp đính kèm
+    (#618).
 11. **Hạn chế đã ghi của tính năng đã có**: gửi lại liên thông lỗi (F3.12), thời hạn từng bước của quy trình không
    trừ ngày nghỉ, ngày lễ (F2.3), lịch ngày lễ âm lịch tự có thay vì người vận hành thêm mỗi năm (F4.3), chữ OCR của cả
    bản scan chứ không chỉ 3 trang đầu (F2.7), két bí mật có TLS và xoay khóa (F3.2), tự chép kho sao lưu ra ngoài máy
