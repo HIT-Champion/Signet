@@ -425,8 +425,9 @@ vụ chạy trên cùng nền (tách đơn vị, kiểm dịch, sổ kiểm toá
 
 **Trên giao diện:**
 
-- *`vanthukt`*: chuông báo văn bản đến mới; danh sách Văn bản đến có chip "Liên thông"; mở văn bản: "Nhận từ Khoa
-  Công nghệ thông tin · mã xác thực XXXXX-XXXXX" (bấm sang trang xác thực), "SHA-256 khớp".
+- *`vanthukt`*: chuông báo văn bản đến mới; danh sách Văn bản đến có chip "Liên thông"; mở văn bản: "Nhận từ Trường Công
+  nghệ thông tin và Truyền thông", ô "Mã xác thực của bên gửi" XXXXX-XXXXX (bấm sang trang xác thực), "SHA-256 khớp bản
+  phát hành".
 - *`chuyenviendt`*: màn soạn văn bản đi có danh sách "Gửi trong hệ thống", tắt khi văn bản hạn chế. *`vanthu`*: văn
   bản đã phát hành có thẻ "Liên thông", trạng thái từng đơn vị nhận.
 
@@ -515,7 +516,7 @@ Ollama trong mạng nội bộ không ra Internet, chỉ svc-files gọi tới. 
 **Trên giao diện** (`vanthu`, Văn bản đến → Tiếp nhận): tải tệp → "Đã quét — sạch" → tác tử tự đọc, các ô điền sẵn
 có nhãn "Gợi ý" (high, medium; `low` chỉ hiện gợi ý kèm nút dùng), "Gợi ý của mô hình" cho trích yếu do mô hình
 viết; sửa một ô thì nhãn thành "Đã sửa"; chữ văn thư đã gõ không bao giờ bị ghi đè. `truongkhoa` mở Sổ kiểm toán:
-dòng "Đọc văn bản, gợi ý thông tin tiếp nhận" của "Tác tử đọc văn bản (tác tử)".
+dòng "Đọc văn bản, gợi ý thông tin tiếp nhận" của "Trợ lý đọc văn bản (tác tử)".
 
 **Nếu giám khảo hỏi:**
 
@@ -601,12 +602,12 @@ số trang, câu trả lời đúng trang, siêu dữ liệu chỉ có Producer.
 tự nhúng các đoạn ở vòng nền rồi tìm lai (từ khóa + theo nghĩa); tắt Ollama thì tự về tìm theo từ khóa, không lỗi.
 
 **Trên giao diện** (`vanthu`, thanh bên → "Hỏi đáp"; hoặc nút "Hỏi trợ lý" ở Tìm kiếm): gõ "Điều kiện xét
-học bổng khuyến khích học tập là gì?" → khối "Câu trích nguyên văn" có "3,2", nguồn "[1] 88/CTSV · tr. 1 · Phòng
-Công tác sinh viên", nút "Mở văn bản"; bật mô hình thì sau đó có thêm khối "Trả lời của trợ lý" ghi rõ "Do mô hình
-ngôn ngữ viết — đối chiếu nguồn trước khi dùng". Bấm nhãn nguồn "88/CTSV · tr. 1" → tệp PDF mở ngay dưới danh sách
-nguồn, đúng trang 1. "Mở văn bản" → nút "Hỏi về văn bản này" mở lại trang Hỏi đáp chỉ hỏi trong 88/CTSV. Đăng nhập
-`giangvienktpm`, hỏi lại → "Không tìm thấy văn bản nào bạn được xem có nội dung này". `truongkhoa` mở Sổ kiểm toán:
-dòng hỏi đáp của tác tử, không có câu hỏi.
+học bổng khuyến khích học tập là gì?" → không bật mô hình: khối "Câu trích nguyên văn" có "3,2", nguồn "[1] 88/CTSV ·
+tr. 1 · Phòng Công tác sinh viên", nút "Mở văn bản". Bật mô hình (như bản online): câu trả lời do mô hình viết là khối
+chính, câu trích nguyên văn mở bằng nút "Xem câu trích nguyên văn". Bấm nhãn nguồn "88/CTSV · tr. 1" → tệp PDF mở ngay
+dưới danh sách nguồn, đúng trang 1. "Mở văn bản" → nút "Hỏi về văn bản này" mở lại trang Hỏi đáp chỉ hỏi trong 88/CTSV.
+Đăng nhập `giangvienktpm`, hỏi lại → "Không tìm thấy văn bản nào bạn được xem có nội dung này". `truongkhoa` mở Sổ kiểm
+toán: dòng hỏi đáp của tác tử, không có câu hỏi.
 
 **Nếu giám khảo hỏi:**
 
@@ -625,8 +626,8 @@ dòng hỏi đáp của tác tử, không có câu hỏi.
 - *"Sao không dùng Qdrant, LlamaIndex?"* Meilisearch đã chạy (tìm theo nội dung F2.7), đã bỏ dấu tiếng Việt, có tìm lai
   trong bản cộng đồng; kho véc-tơ thứ hai phải đồng bộ quyền thêm một lần. LlamaIndex kéo hàng chục gói, tải dữ liệu từ
   Internet lúc chạy và không biết quyền của Signet — phần lọc, trích dẫn, kiểm đầu ra vẫn phải tự viết.
-- *"Lưu câu hỏi ở đâu?"* Không lưu: không bảng hội thoại, sổ chỉ có siêu dữ liệu; trang Hỏi đáp chỉ giữ trong bộ
-  nhớ trình duyệt.
+- *"Lưu câu hỏi ở đâu?"* Không lưu: không bảng hội thoại, sổ chỉ có siêu dữ liệu; lịch sử trò chuyện chỉ lưu trong trình
+  duyệt (localStorage), theo tài khoản, đăng xuất là xóa.
 - *"Còn gì chưa làm?"* Bản scan chỉ có chữ OCR của 3 trang đầu, có thể sai chữ, sai dấu (#253); tìm từ khóa chỉ xét
   10 từ đầu câu hỏi; số đo trên văn bản giả, sạch hơn văn bản thật.
 
@@ -748,10 +749,10 @@ người ngoài kiểm được ai ký, tệp có bị sửa sau khi ký hay kh�
 3. Tải bản phát hành: SHA-256 bằng `content_sha256`; tệp có `/ByteRange`, `/ETSI.CAdES.detached`, chữ ký phủ tới byte
    cuối. `/api/verify/<mã>` có `signature`: chuẩn `PAdES-B-B`, ký bởi tên đơn vị trong chứng thư (CN tối đa 64 byte
    UTF-8: tên kèm "Trường Đại học Công nghiệp" dài hơn nên chỉ còn tên đơn vị), CA, số sê-ri, giờ ký (tự ghi, không có
-   dấu thời gian tin cậy), `illustrative: true`. Bản cài mới ký là "Trường Công nghệ thông tin và Truyền thông"; bản
-   online và dữ liệu nâng từ v1.4.0 vẫn là "Khoa Công nghệ thông tin", vì chứng thư cấp trước khi đổi tên chưa được
-   cấp lại (#520). psql `core.file_signatures`: khóa `moc-ky-so-<đơn vị>`, phiên bản, cùng
-   số sê-ri.
+   dấu thời gian tin cậy), `illustrative: true`. Bản cài mới ký là "Trường Công nghệ thông tin và Truyền thông"; dữ liệu
+   nâng từ v1.4.0 thì lần ký đầu sau khi nâng xoay khóa và xin chứng thư mang tên mới (#595); bản online chưa lên v1.5.0
+   vẫn ký là "Khoa Công nghệ thông tin". psql `core.file_signatures`: khóa `moc-ky-so-<đơn vị>`, phiên bản, cùng số
+   sê-ri.
 4. `python -m svc_files.signing verify` trong svc-files (tệp qua stdin): in nguyên các dòng — "Chữ ký hợp lệ — PKI nội
    bộ Signet (MẪU), chỉ minh họa…", ký bởi, CA, số sê-ri, giờ ký, phủ toàn bộ tệp — thoát 0.
 5. Sửa sau khi ký: thêm một chú thích "Đã sửa sau khi ký" vào trang 1, ghi nối sau phần đã ký như trình đọc PDF lưu
@@ -1198,9 +1199,10 @@ chạy không tải được tệp hay cổng ngắt vài giây:
 
 **AI chậm hoặc không có:**
 
-- Câu trích nguyên văn hiện trước (dưới một giây, không cần mô hình), khối "Trả lời của trợ lý" tới sau: đo ngày
-  23/10/2026 trên laptop i5-12500H chạy bản online tới 31/10, mô hình viết mất p50 8,9 giây, p95 21,1 giây; máy
-  Windows chạy bản online hiện nay chưa đo. Chờ lâu thì bấm "Dừng", trang giữ câu trích.
+- Lúc mô hình đang viết, trang chỉ hiện dòng "Đang soạn câu trả lời từ n đoạn văn bản tìm được…" kèm số giây và nút
+  "Dừng", chưa hiện câu trích: đo ngày 23/10/2026 trên laptop i5-12500H chạy bản online tới 31/10, mô hình viết mất p50
+  8,9 giây, p95 21,1 giây; máy Windows chạy bản online hiện nay chưa đo. Chờ lâu thì bấm "Dừng": trang hiện ngay câu
+  trích nguyên văn (không cần mô hình).
 - Lần hỏi đầu sau một lúc không dùng chậm hơn vì phải nạp lại mô hình: Ollama chỉ giữ mô hình trong RAM 30 phút sau
   lần dùng cuối (`OLLAMA_KEEP_ALIVE`). Hỏi thử một câu trước màn AI.
 - Mô hình làm cả máy chậm, hay Ollama lỗi: `docker compose --profile ai stop ollama`; `svc-files` dò lại trong 60 giây
