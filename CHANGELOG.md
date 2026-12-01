@@ -8,6 +8,15 @@ Mỗi thay đổi một dòng, kèm số issue hoặc PR trên GitHub; chi tiế
 
 ## [Chưa phát hành]
 
+## [1.5.0] - 2026-12-03
+
+Bản nộp chấm. Ứng dụng sinh từ bảng: tạo bảng trong Supabase Studio, PostgREST sinh API, trang `/sinh` dựng danh
+sách, biểu mẫu từ mô tả API; báo cáo, mẫu in khai báo bằng dữ liệu, không viết mã; mọi bảng trong schema `sinh` có
+cột đơn vị, RLS, sổ kiểm toán. Quy trình của ứng dụng cài thêm có timer, điều kiện so số và ngày, hủy đơn, tệp đính
+kèm; thêm ứng dụng Đổi, bù lịch giảng. Sơ đồ BPMN của từng văn bản và trang Giám sát quy trình cho lãnh đạo. Image
+của đội lên GHCR kèm SBOM, provenance. Vá các lỗ hổng phụ thuộc công bố 10/11–01/12 (#619). Nâng tại chỗ từ
+`v1.4.0` bằng `scripts/nang_cap.sh nang`; khóa mới của Studio, PostgREST tự thêm vào tệp môi trường.
+
 ### Đã thêm
 - Cổng `/rest/v1` tới PostgREST cho ứng dụng sinh từ bảng, cần token; dòng "API dữ liệu" trên trang trạng thái (#561).
 - WAF cho `PATCH`, `DELETE` trên `/rest/v1/<bảng>` để sửa, xóa dòng qua PostgREST (luật 10090, #567).
@@ -26,6 +35,8 @@ Mỗi thay đổi một dòng, kèm số issue hoặc PR trên GitHub; chi tiế
   lệnh gỡ bảo vệ bị hủy; sao lưu tạo lại vai trò mới (#562).
 - Dịch vụ PostgREST (`rest`) phục vụ schema `sinh`; Supabase Studio, postgres-meta ở profile `studio`, chỉ nghe
   127.0.0.1; `make seed` tạo bảng mẫu "Quản lý yêu cầu" (#566).
+- `make up` trên bản mã nguồn có từ trước tự thêm khóa của Studio, PostgREST còn thiếu, không in giá trị; `rest` dựng
+  lại khi đổi khóa (#573).
 - Phả hệ dữ liệu có lượt nạp nguồn công khai: tệp đối chiếu manifest trên máy chủ, mỗi lượt là một run OpenLineage,
   trang Phả hệ có mục riêng (#445).
 - CI kiểm `/rest/v1` và khung schema `sinh` trên hệ thống dựng thật (WAF bật, token Keycloak của hai đơn vị, bảng tạo
@@ -51,7 +62,8 @@ Mỗi thay đổi một dòng, kèm số issue hoặc PR trên GitHub; chi tiế
 - Phát hành đẩy image của đội lên GHCR (`ghcr.io/hit-champion/signet/<tên>:X.Y.Z`) kèm SBOM và provenance, song song
   với gói nguồn; `make up` vẫn dựng từ mã nguồn (#344).
 - Quy trình của ứng dụng cài thêm có timer quá hạn gắn vào bước duyệt (`timeDuration` hằng PT1M–P365D) và điều kiện
-  so lớn nhỏ trên trường số, trường ngày của form; lõi kiểm kiểu trường lúc cài (#325).
+  so lớn nhỏ trên trường số, trường ngày của form; lõi kiểm kiểu trường lúc cài, từ chối timer chuyển việc qua lại
+  không dừng (#325).
 - Đơn nghỉ phép có trường "Số ngày làm việc nghỉ": quá 3 ngày thì thêm bước Hiệu trưởng duyệt, trưởng phòng để quá 2
   ngày thì đơn chuyển lên Hiệu trưởng (#325).
 - API quy trình của ứng dụng: người gửi hủy đơn còn chờ duyệt (`DELETE /api/workflow/<ứng dụng>/processes/<id>`, WAF
