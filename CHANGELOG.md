@@ -8,7 +8,7 @@ Mỗi thay đổi một dòng, kèm số issue hoặc PR trên GitHub; chi tiế
 
 ## [Chưa phát hành]
 
-## [1.5.0] - 2026-12-03
+## [1.5.0] - 2026-12-01
 
 Bản nộp chấm. Ứng dụng sinh từ bảng: tạo bảng trong Supabase Studio, PostgREST sinh API, trang `/sinh` dựng danh
 sách, biểu mẫu từ mô tả API; báo cáo, mẫu in khai báo bằng dữ liệu, không viết mã; mọi bảng trong schema `sinh` có
