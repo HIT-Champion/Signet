@@ -1,10 +1,10 @@
 # Mô hình dữ liệu, Hasura Actions và định dạng sự kiện
 
-> **Bản nháp** cho việc 0.3 / issue #6 — lập ngày 15/10/2026, Backend rà và cùng chốt trong PR.
+> Lập ngày 15/10/2026 cho việc 0.3 / issue #6, đã chốt; nay đi cùng mã.
 > Phạm vi sản phẩm: [`dac-ta-san-pham.md`](dac-ta-san-pham.md). Nguồn sự thật giữa Flowable và PostgreSQL:
 > [`ke-hoach-phat-trien.md`](du-thi/ke-hoach-phat-trien.md) §2.1.
-> Sau khi chốt, `db/migrations/` (#18) và `db/metadata/actions.*` (#15) làm theo tài liệu này; đổi mô hình
-> thì sửa tài liệu trong cùng PR.
+> `db/migrations/` (#18) và `db/metadata/actions.*` (#15) làm theo tài liệu này; đổi mô hình thì sửa tài liệu trong
+> cùng PR ([`db/README.md`](../db/README.md)).
 
 ---
 
@@ -17,9 +17,11 @@
 - **Keycloak là nguồn sự thật về người dùng.** Bảng nghiệp vụ chỉ lưu `sub` (kiểu `text`); phòng ban của
   người dùng đi trong JWT (`department_id`). `core.users` là **bản sao chỉ đọc** do `svc-workflow` đồng bộ
   từ Keycloak mỗi 15 giây, chỉ để chọn người được giao việc và hiện tên — không ai sửa qua GraphQL.
-- **Không xóa.** Văn bản bị hủy thì đổi trạng thái `cancelled`. Không vai trò nào có quyền `delete`
-  trên bảng nghiệp vụ. Ngoại lệ duy nhất là job nộp lưu (§2.4), và chỉ xóa sau khi đã ghi gói lưu trữ
-  có băm sang kho lạnh.
+- **Không xóa.** Văn bản bị hủy thì đổi trạng thái `cancelled`. Quyền `delete` chỉ có trên ba bảng nối:
+  `staff` gỡ tệp khỏi dự thảo văn bản đi của mình còn `draft`/`returned` (`office.document_files`, chỉ tệp nóng mình
+  tải lên, vai trò `draft`/`attachment`); `staff`, `manager` bỏ văn bản khỏi hồ sơ đang mở của phòng mình
+  (`office.case_file_documents`); `service` gỡ người khỏi danh sách được xem văn bản hạn chế (`office.document_acl`).
+  Ngoài ra chỉ job nộp lưu (§2.4) xóa, và chỉ xóa sau khi đã ghi gói lưu trữ có băm sang kho lạnh.
 - **Chỉ `svc-workflow` ghi cột `status`** (vai trò Hasura `service`). Người dùng đổi trạng thái qua Actions.
 - **Ràng buộc nằm trong CSDL** (`CHECK`, `UNIQUE`) — lớp thứ ba của Poka-yoke, sau form và Action handler. Cả
   ba lớp theo một JSON Schema dùng chung ở `schemas/` ([`schemas/README.md`](../schemas/README.md)).
@@ -36,11 +38,12 @@ create table core.tenants (                 -- cơ quan, đơn vị dùng hệ t
   id          uuid primary key default gen_random_uuid(),
   code        text not null unique,          -- viết tắt dùng trong ký hiệu văn bản, vd 'KCNTT'
   name        text not null,
+  short_name  text,                          -- tên ngắn cho chỗ hẹp: 'Trường CNTT & TT'; NULL = dùng name (#466)
   org_ident   text unique,                   -- mã định danh 13 ký tự theo QCVN 102 (tùy chọn)
   -- in trên văn bản đi theo thể thức NĐ 30/2020; quản trị đơn vị sửa được
   parent_name text,                          -- cơ quan chủ quản: 'Trường Đại học …'
   place_name  text,                          -- địa danh trước ngày tháng: 'Hà Nội'
-  head_title  text,                          -- chức vụ người đứng đầu ở phần ký: 'Trưởng khoa'
+  head_title  text,                          -- chức vụ người đứng đầu ở phần ký: 'Hiệu trưởng'
   sample_data boolean not null default false, -- đơn vị mẫu do make seed nạp; số đo F4.6 ghi rõ (§2.5)
   created_at  timestamptz not null default now()
 );
@@ -104,11 +107,12 @@ create table core.notifications (           -- thông báo từng người (F2.5
   id           bigint generated always as identity primary key,
   tenant_id    uuid not null references core.tenants,
   user_id      text not null,                -- (tenant_id, user_id) → core.users
-  kind         text not null,                -- task.assigned | task.overdue | task.escalated | document.*
+  kind         text not null,                -- task.* | document.* | ot.alarm | ops.alert | flow.message (§5)
   key          text not null,                -- chống gửi trùng: unique (tenant_id, user_id, key)
   document_id  uuid,
   data         jsonb not null default '{}',  -- form_key, trích yếu, số ký hiệu… lúc gửi; câu chữ dựng ở giao diện
-  channels     text[] not null default '{}', -- kênh ngoài cần gửi: email, webhook (migration 1792281602600)
+  channels     text[] not null default '{}', -- kênh ngoài cần gửi: email, webhook, sms, zalo (migration 1792281602600,
+                                             -- 1792281603700)
   created_at   timestamptz not null default now(),
   read_at      timestamptz
 );
@@ -178,10 +182,11 @@ create table core.audit_anchors (           -- bản tra cứu các lần neo đ
   bảng này.
 - **`make audit`** (`scripts/moc.py audit verify`) tính lại cả chuỗi bên ngoài CSDL: PostgreSQL chỉ dựng chuỗi
   JSON của từng dòng bằng `pg_catalog.jsonb_build_array` (cùng biểu thức với `core.audit_hash`), còn băm và nối
-  chuỗi tính bằng Python. Ba lớp: chuỗi liền mạch; hash của dòng tại mỗi mốc bằng hash đã neo (viết lại chuỗi
+  chuỗi tính bằng Python. Bốn lớp: chuỗi liền mạch; hash của dòng tại mỗi mốc bằng hash đã neo (viết lại chuỗi
   từ dòng k thì mọi mốc từ k lệch, dòng bị sửa nằm giữa mốc cuối còn khớp và mốc đầu bị lệch); `content_sha256`
   của mọi văn bản bằng giá trị lần cuối ghi vào sổ (đổi hash để một tệp giả "khớp" ở cổng xác thực mà tắt
-  trigger thì bị bắt). `audit anchor --to <tệp>` ghi thêm một bản mốc vào tệp để chép ra ngoài máy chủ, kèm chữ ký
+  trigger thì bị bắt); mã băm tính lại từ số liệu của mỗi kỳ đã chốt bằng mã băm của sự kiện `period.closed`, và
+  sự kiện nào cũng còn kỳ của nó (§ Chốt kỳ). `audit anchor --to <tệp>` ghi thêm một bản mốc vào tệp để chép ra ngoài máy chủ, kèm chữ ký
   Ed25519 của két (khóa `moc-anchor`); `--publish` đẩy mốc lên một kho git công khai cấm đẩy ép, người ngoài kiểm chữ
   ký bằng OpenSSL (`docs/van-hanh.md` mục Mốc neo công khai). Mốc trong tệp có chữ ký sai, hay không có chữ ký mà
   đứng sau mốc đã ký, thì `audit verify` báo lỗi.
@@ -836,6 +841,16 @@ ký vẫn cho biết có bao nhiêu văn bản. Nhờ vậy mọi số chia trê
 | `office.v_processing_time` | `month`, `documents`, `total_hours`, `with_due`, `on_time` | Thời gian từ vào sổ đến khi xong, theo tháng xong. Lúc xong là sự kiện `office.document.processed` (báo xong) hoặc `office.document.filed` (cho lưu) trên dòng thời gian, ghi cùng giao dịch với trạng thái `done` (văn bản đã nộp lưu: bản giữ lại, xem dưới). Trả tổng số giờ để giao diện tự chia, gộp nhiều tháng không lệch; `on_time` đếm trong số `with_due` (văn bản có hạn) |
 | `office.v_outgoing_by_month` | `month`, `documents` | Văn bản đi đã phát hành theo tháng ban hành |
 
+**Chốt kỳ** (#542, migration 1792281604300). Số trên dashboard tính lại mỗi lần xem, nên đổi theo dữ liệu. Lãnh đạo
+đơn vị chốt một tháng đã qua bằng hàm `office.close_period(period)` (Hasura đưa ra thành mutation, chỉ `director`).
+Hàm chép số của bốn view trên vào `office.period_closes`, mỗi đơn vị mỗi tháng một dòng (`tenant_id`, `period`,
+`closed_at`, `closed_by`, `figures`, `sha256`), rồi ghi sự kiện `period.closed` kèm mã băm vào sổ kiểm toán. Trigger
+chặn sửa, xóa, truncate bảng này. `sha256` là băm của đúng chuỗi `figures::text`, tính lại được bằng SQL. Tắt trigger
+để sửa số (kể cả sửa cột `sha256` cho khớp) hay xóa kỳ thì `make audit` chỉ ra: lệnh tính lại mã băm từ `figures`,
+không tin cột `sha256`, rồi so với sổ. Hàm cũng từ chối kỳ cũ hơn 24 tháng, vì dòng đã chốt không xóa được. `v_document_counts` và
+`v_overdue_by_department` không có lịch sử nên `figures` giữ số tại lúc chốt (`closed_at`), không phải số cuối tháng;
+`v_processing_time`, `v_outgoing_by_month` lấy đúng dòng của tháng. Tháng chưa qua, tháng đã chốt bị từ chối.
+
 **Số đo đọc văn bản đến** (F4.1, migration 1792281601900): `office.v_intake_accuracy` đối chiếu gợi ý đã lưu với
 văn bản văn thư đã lưu từ tệp đó (tệp là bản chính của văn bản đến chưa hủy), cho biết văn thư giữ nguyên bao nhiêu
 gợi ý trên dữ liệu thật. Văn bản hạn chế không vào phép đếm. `director`, `tenant_admin` đọc, lọc thuê ước, có
@@ -1058,10 +1073,11 @@ dùng: id, hai đơn vị, hai văn bản, trạng thái, mã tra cứu và băm
 giao; `file_id`, `next_attempt_at`, `notified_at` chỉ `service` đọc. Quan hệ sang văn bản của bên kia (`document`,
 `incoming`, `source`) trả null, vì quyền đọc văn bản lọc theo thuê ước: bên gửi không thấy tiến độ xử lý của bên nhận,
 bên nhận không đọc văn bản gốc — chỉ có tên đơn vị kia qua `to_unit` (bên gửi) / `from_unit` (bên nhận). Quan hệ trỏ
-về chính đơn vị mình trả null (`from_unit` ở bên gửi, `to_unit` ở bên nhận). `office.dispatch_units` cho bốn vai trò
-người dùng và `service` đọc mọi đơn vị trừ đơn vị trong phiên (`id <> X-Hasura-Tenant-Id`). Không vai trò nào thêm,
-xóa dòng `dispatches`; `service` (phiên bên gửi hoặc bên nhận) chỉ sửa `attempts`, `last_error`, `next_attempt_at`,
-`notified_at`; trạng thái chỉ đổi trong hàm `office.deliver_dispatch` (mutation chỉ cho `service`).
+về chính đơn vị mình trả null (`from_unit` ở bên gửi, `to_unit` ở bên nhận). `office.dispatch_units` cho năm vai trò
+người dùng (kể cả `tenant_admin`) và `service` đọc mọi đơn vị trừ đơn vị trong phiên (`id <> X-Hasura-Tenant-Id`).
+Không vai trò nào thêm, xóa dòng `dispatches`; `service` (phiên bên gửi hoặc bên nhận) chỉ sửa `attempts`,
+`last_error`, `next_attempt_at`, `notified_at`; trạng thái chỉ đổi trong hàm `office.deliver_dispatch` (mutation chỉ
+cho `service`).
 
 **Tác tử đọc văn bản đến** (F4.1, migration 1792281601900). Vai trò Hasura `agent` không có trong token người dùng:
 `svc-files` gọi bằng khóa quản trị kèm `X-Hasura-Role: agent`, `X-Hasura-Tenant-Id` (đơn vị của văn thư bấm đọc),
@@ -1164,6 +1180,9 @@ Cách gọi, schema GraphQL theo vai trò và OpenAPI xuất từ hệ thống �
 | `submitOutgoing(documentId, signerId)` | `staff` (người soạn) | Kiểm dự thảo có nội dung, nơi nhận; người ký là lãnh đạo đơn vị; phòng có lãnh đạo phòng duyệt. `draft → in_review` thì khởi chạy `van-ban-di`; `returned → in_review` thì hoàn thành việc `vbdi.chinhSua`, quy trình quay về bước duyệt cấp phòng (đổi được người ký) |
 | `completeTask(taskId, outcome, data)` | Người được giao task | Kiểm task thuộc về người gọi, văn bản hạn chế thì người gọi phải đọc được nó (403 `restricted`), kiểm `data` theo JSON Schema của `formKey`, hoàn thành task Flowable, cập nhật bảng và ghi `document_events` |
 | `otSensorMap` (query) | `clerk`, `staff`, `manager`, `director` — các vai trò đọc được dự thảo "Báo cáo sự cố" | Sơ đồ cảm biến OT (F3.10): đọc context broker NGSI-LD ở tenant của đơn vị trong biến phiên (thực thể `TemperatureSensor`, lịch sử 10 lần đo gần nhất), trả số đo mới nhất, mã phòng (`room`), ngưỡng và cờ chất lượng — `stale` (quá `MOC_OT_STALE_MIN` phút không có số đo), `out_of_range` (không phải số hoặc ngoài −55…125 °C), `duplicate_time` (số đo mới nhất trùng `observedAt` với lần đo khác), `future_time` (`observedAt` muộn hơn giờ máy chủ quá 2 phút; khi đó `stale` xét theo lúc broker nhận số đo). Chỉ đọc, không ghi CSDL; chưa bật broker thì `status` = `off` / `unavailable`, không lỗi |
+| `myChannels` (query) | `clerk`, `staff`, `manager`, `director`, `tenant_admin` | Kênh SMS, Zalo bản cài đã cấu hình cho thông báo, kèm trạng thái của người gọi; rỗng khi chưa cấu hình kênh nào (#365) |
+| `setMyChannel(channel, enabled)` | `clerk`, `staff`, `manager`, `director`, `tenant_admin` | Người gọi bật, tắt kênh SMS hoặc Zalo cho thông báo của mình; bật Zalo khi chưa liên kết thì nhận mã để nhắn cho bot (#365) |
+| `notifyFromFlow(roles, title, text, document_id, key)` | `tu_dong` (robot của flow Node-RED) | Báo người trong đơn vị của robot theo vai trò, thông báo `flow.message`; cùng `key` thì không báo lại (#366) |
 
 Mọi Action **idempotent** theo `(documentId, trạng thái hiện tại)` hoặc `taskId`: gọi lại sau lỗi mạng không
 cấp số hai lần. `completeTask` chạy theo thứ tự: kiểm quyền và dữ liệu → nhận việc trong Flowable (người khác
@@ -1193,7 +1212,7 @@ Nhóm ứng viên trong Flowable (Flowable không biết người dùng Keycloak
 |---|---|---|---|---|
 | `van-ban-den` | `vbden.chiDao` | `director` | `direct` · `file` (chỉ lưu) | `direct`: `instruction`, đúng một trong `lead_department_id` / `lead_user_id`, `supports[]` (phòng), `due_on`; `file`: `note` |
 | | `vbden.phanCong` | `manager` của phòng chủ trì | `assign` · `self` | `user_id`, `note` |
-| | `vbden.xuLy` | Người được giao | `done` | `result_note` (`reply_document_id` khi có văn bản đi — Phase 2) |
+| | `vbden.xuLy` | Người được giao | `done` | `result_note`. Văn bản đi trả lời văn bản đến ghi cột `reply_to_id` lúc soạn, không qua việc này |
 | `van-ban-di` | `vbdi.duyetPhong` | `manager` của phòng soạn | `approve` · `return` | `note` (bắt buộc khi `return`) |
 | | `vbdi.duyetDonVi` | `director` được chọn làm người ký | `approve` · `return` | `note` (bắt buộc khi `return`) |
 | | `vbdi.chinhSua` | Người soạn, khi bị trả lại | — (hoàn thành bằng `submitOutgoing`) | — |
@@ -1506,6 +1525,8 @@ qua HTTP API nội bộ của Centrifugo:
 | `document.overdue` | Người xử lý, người giao việc, lãnh đạo đơn vị | Văn bản đến qua hạn giải quyết |
 | `ot.alarm` | Chuyên viên phụ trách cảm biến | Cảm biến vượt ngưỡng, hệ thống vừa dựng dự thảo báo cáo sự cố (F3.10); `data`: tên phòng, nhiệt độ, ngưỡng, trích yếu |
 | `document.incoming` | Văn thư đơn vị nhận (không có văn thư thì lãnh đạo đơn vị) | Có văn bản đến liên thông mới (F3.12); `data`: tóm tắt văn bản đến như các thông báo khác, kèm `from_name`; khóa `doc:<văn bản đến>:document.incoming` |
+| `ops.alert` | Mọi quản trị đơn vị (`tenant_admin`) của mọi đơn vị | Alertmanager báo một cảnh báo `firing` hoặc `resolved` (F3.13, #284); không gắn văn bản; `data`: trạng thái, tên luật, mức, câu `summary`, nhãn `component`, `route`, giờ bắt đầu (và kết thúc); khóa `ops.alert:<fingerprint>:<startsAt>:<status>` |
+| `flow.message` | Người đang hoạt động có vai trò trong `roles` của đơn vị robot; kèm văn bản thì chỉ `director`, `clerk` | Flow Node-RED gọi Action `notifyFromFlow` (#366); `data`: `title`, `text`, `robot`, tóm tắt văn bản nếu có; khóa `flow:<robot>:<key>` |
 
 Dashboard điều hành (F3.11) không dùng kênh realtime: số liệu tính lúc mở trang, có nút làm mới (§2.5).
 
@@ -1518,7 +1539,9 @@ Dashboard điều hành (F3.11) không dùng kênh realtime: số liệu tính l
 2. ~~Văn bản đi gửi nhiều đơn vị trong hệ thống~~ — F3.12 làm đúng như đã chọn: một văn bản đến cho mỗi đơn vị
    nhận (`source_id` trỏ về văn bản đi), qua hộp thư đi `office.dispatches` (§2.2, §4.2).
 3. `completeTask` dùng chung hay tách Action theo từng task — bản nháp chọn dùng chung, kiểm theo `formKey`.
-4. ~~Phạm vi Phase 1~~ — #18 làm toàn bộ §1 và §2.1–2.3, cùng trigger sổ kiểm toán. Còn `case_files`,
-   `case_file_documents` và các view ở §2.5 (Phase 2–3).
-5. Danh mục loại văn bản: #18 nạp 27 loại có tên viết tắt (NĐ 30, Phụ lục III) và `CV` (công văn); chưa có
+4. ~~Phạm vi Phase 1~~ — #18 làm toàn bộ §1 và §2.1–2.3, cùng trigger sổ kiểm toán. `case_files`,
+   `case_file_documents` (§2.4, F3.8, migration `1792281601300_case_files`) và các view ở §2.5 (từ F3.11, migration
+   `1792281601200_dashboard`) đã có.
+5. Danh mục loại văn bản: #18 nạp 27 loại có tên viết tắt (NĐ 30, Phụ lục III) và `CV` (công văn); #424 thêm `TT`
+   (Thông tư, cho văn bản đến từ nguồn công khai, migration `1792281604000_document_type_tt`): nay 29 loại. Chưa có
    thư công. Backend đối chiếu khi rà.

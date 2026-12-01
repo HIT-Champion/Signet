@@ -2,8 +2,9 @@
 
 **English:** [van-hanh.en.md](van-hanh.en.md)
 
-Các việc của người quản trị trên một bản cài đang chạy: thêm đơn vị, sao lưu và khôi phục, két bí mật, GitOps và tự phục
-hồi, giám sát, trang trạng thái hệ thống, wiki nội bộ, tự động hóa bằng Node-RED, hội tụ IT/OT. Cài lần đầu:
+Các việc của người quản trị trên một bản cài đang chạy: thêm đơn vị, nhân viên nghỉ việc, sao lưu và khôi phục, ứng phó
+sự cố, két bí mật, GitOps và tự phục hồi, giám sát, trang trạng thái hệ thống, wiki nội bộ, tự động hóa bằng Node-RED,
+hội tụ IT/OT. Cài lần đầu:
 [README](../README.md), mục "Cài đặt từ mã nguồn"; lên máy chủ có tên miền và HTTPS: [`trien-khai.md`](trien-khai.md).
 Lệnh vận hành là `python3 scripts/moc.py …` (tên mã kỹ thuật `moc` giữ từ tên cũ của sản phẩm).
 
@@ -13,8 +14,8 @@ Một bản cài phục vụ nhiều đơn vị (khoa, phòng, trường thành 
 một đơn vị bằng một lệnh trên máy chủ, chạy lại được (đã có thì giữ nguyên, chỉ thêm phần còn thiếu):
 
 ```bash
-python3 scripts/moc.py tenant create --code KTCK --name "Khoa Cơ khí" \
-    --parent-name "Trường Đại học Công nghiệp" --place-name "Hà Nội" --head-title "Trưởng khoa" \
+python3 scripts/moc.py tenant create --code KTCK --name "Trường Cơ khí – Ô tô" --short-name "Trường CK – ÔT" \
+    --parent-name "Đại học Công nghiệp Hà Nội" --place-name "Hà Nội" --head-title "Hiệu trưởng" \
     --department "VP=Văn phòng khoa" --department "ĐT=Tổ Đào tạo" \
     --admin quantrick --admin-name "Lê Văn Cường" --admin-email quantri@ck.example.edu.vn --dry-run
 # bỏ --dry-run để làm thật; rồi:
@@ -35,8 +36,31 @@ python3 scripts/moc.py tenant check KTCK     # Organization, thành viên, danh 
   hóa gắn với đơn vị — lý do ở [`docs/mo-hinh-du-lieu.md`](mo-hinh-du-lieu.md) §1. Riêng khóa ký số văn bản đi
   (F4.5, minh họa) là của từng đơn vị, để chứng thư nói được đơn vị nào phát hành; `svc-files` tự tạo nó trong két ở
   lần phát hành đầu của đơn vị.
+- `--short-name` (tùy chọn, #466): tên ngắn cho chỗ hẹp của giao diện, ghi vào `core.tenants.short_name`, vd thanh
+  trên cùng của Văn phòng điện tử (rê chuột thấy tên đầy đủ, #521); không khai thì dùng `--name`, không tự cắt chuỗi.
+  Đổi tên đơn vị: chạy lại `tenant create` cùng `--code` với `--name` (và `--short-name`) mới; chạy lại mà không khai
+  `--short-name` thì giữ tên ngắn cũ. Lần ký đầu sau khi đổi tên, `svc-files` xoay khóa ký số của đơn vị trong két
+  và xin chứng thư mang tên mới (#520, #595; nhật ký `office.signing.key_rotated`); văn bản ký trước đó vẫn kiểm được
+  vì chứng thư cũ nằm trong tệp PDF.
 - Đã bật wiki nội bộ thì chạy thêm `python3 scripts/moc.py wiki sync` để đơn vị mới có không gian riêng (mục Wiki
   nội bộ); chưa chạy thì người của đơn vị mới chỉ đọc được trang đầu của wiki.
+
+## Nhân viên nghỉ việc
+
+Người vận hành khóa tài khoản trong Keycloak (trang quản trị `/admin`, cách mở ở [`trien-khai.md`](trien-khai.md)
+mục 7): trong realm của Signet, mở người đó ở **Users**, tắt **Enabled** rồi lưu; sau đó đăng xuất các phiên đang mở
+của người đó ở tab **Sessions**. Không xóa tài khoản: tài khoản bị khóa vẫn giữ tên trên sổ kiểm toán và dòng thời gian.
+
+- Người đã khóa không đăng nhập lại được, không làm mới được token.
+- Token truy cập đã cấp còn dùng được tới khi hết hạn, **tối đa 300 giây** (`accessTokenLifespan` trong
+  `platform/keycloak/realm/moc-realm.json`): APISIX và các dịch vụ kiểm chữ ký token tại chỗ bằng khóa công khai của
+  realm (JWKS), không hỏi Keycloak ở mỗi yêu cầu. Giảm `accessTokenLifespan` thì mất quyền sớm hơn, đổi lại trình duyệt
+  phải làm mới token thường hơn. 300 giây là giới hạn theo cấu hình, chưa đo bằng thực nghiệm; kết nối thông báo
+  realtime đang mở bị cắt lúc nào cũng chưa kiểm.
+- Sau tối đa một chu kỳ đồng bộ danh bạ (mặc định 15 giây, `MOC_DIRECTORY_SYNC_INTERVAL_S`), `svc-workflow` đánh dấu
+  người đó `enabled = false` trong `core.users` (thay đổi này vào sổ kiểm toán). Từ đó thông báo qua email, SMS, Zalo
+  không gửi cho người đó, và các bước tự chọn người nhận (thông báo, gợi ý giao việc) bỏ qua người đó.
+- Chưa tự động: việc đang dở của người đó không tự chuyển, người giao việc phải giao lại.
 
 ## Sao lưu và khôi phục
 
@@ -70,8 +94,57 @@ python3 scripts/moc.py backup restore 20261020-020000   # khôi phục một lư
   khi có wiki thì giữ nguyên wiki đang có.
 - Tự động hóa Node-RED (profile `tu-dong`): volume `tu_dong_data` vào cùng lượt theo đúng cách đó (Node-RED tạm dừng
   lúc chép, dừng trước khi khôi phục, chạy lại sau).
+- Ứng dụng sinh từ bảng (schema `sinh`): bảng vào cùng lượt với CSDL nghiệp vụ; các vai trò PostgreSQL của nó
+  (`authenticator`, `moc_studio`, `moc_harness`, năm vai trò người dùng) được tạo lại trước khi khôi phục, cùng bước
+  với vai trò `moc_appdb_*` của ứng dụng cài bằng manifest.
 - Lượt sao lưu xong ghi dòng `system.backed_up` vào sổ kiểm toán; trang trạng thái hệ thống hiện giờ của lượt gần
   nhất từ dòng đó. Ghi không được thì lệnh chỉ cảnh báo, bản sao lưu vẫn dùng được.
+
+### Mất bao nhiêu dữ liệu, khôi phục mất bao lâu (RPO, RTO) và quy tắc 3-2-1
+
+- **Lượng dữ liệu có thể mất (RPO)** bằng khoảng cách giữa hai lượt sao lưu. Sao lưu hằng đêm như
+  [`trien-khai.md`](trien-khai.md) mục 7 thì RPO tối đa 24 giờ: khôi phục là mất mọi thay đổi từ lượt gần nhất tới lúc
+  sự cố. Muốn mất ít hơn thì cho cron chạy `backup create` dày hơn; lượt sau chỉ thêm phần đã đổi, mỗi lượt tạm dừng
+  ghi vài giây lúc dump CSDL.
+- **Thời gian khôi phục (RTO)**: CI đo ở mỗi lần chạy, tại job `chay-thu`, phần `sao-luu`, bước "Sao lưu, xóa dữ liệu,
+  khôi phục rồi kiểm lại". Đó là thời gian của `backup restore` từ lúc bắt đầu tới khi mọi dịch vụ chạy lại khỏe, in ở
+  phần tóm tắt của job. Bốn lượt CI trên `develop` ngày 03/11/2026 đo được từ 75 đến 87 giây. Số này đo trên dữ liệu mẫu
+  nhỏ của CI: dữ liệu thật nhiều hơn thì restic chép lại lâu hơn, và số đó chưa gồm thời gian phát hiện sự cố, quyết
+  định khôi phục. Muốn có số của đơn vị thì diễn tập trên một máy khác bằng kho sao lưu thật.
+- **Quy tắc 3-2-1** (ba bản dữ liệu, trên hai loại phương tiện, một bản ở ngoài đơn vị): Signet tự làm bản thứ hai (kho
+  restic). Hai phần còn lại do người vận hành: đặt kho trên ổ khác hoặc NAS (`MOC_BACKUP_DIR`, mục trên) và chép kho ra
+  ngoài đơn vị (`rsync`). Kho còn chung ổ với dữ liệu, hoặc chưa có bản ở ngoài đơn vị, thì chưa đạt 3-2-1. Bản chép
+  `.env` (khóa kho, khóa két) cũng phải có ở ngoài, để riêng với kho.
+
+## Ứng phó sự cố
+
+Nghi bị xâm nhập hoặc dính mã độc tống tiền (tệp bị mã hóa, dữ liệu đổi lạ) thì làm lần lượt bốn bước dưới đây; mỗi
+bước ghi lại thời điểm và việc đã làm.
+
+1. **Cách ly.** Đã bật tự phục hồi hay GitOps (mục GitOps và tự phục hồi) thì tạm dừng reconciler trước
+   (`sudo systemctl stop moc-reconcile.timer`; máy WSL2 thì tắt dòng `reconcile.py` trong crontab của người dùng
+   `moc`), nếu không, chỉ sau một phút nó dựng lại dịch vụ vừa dừng. Rồi cắt đường vào từ Internet: dừng đường hầm
+   (`docker compose --profile tunnel stop cloudflared`) hoặc chặn cổng ở tường lửa. Nghi máy chủ đã bị chiếm thì chép
+   log ra máy khác (`docker compose logs --timestamps --no-color > log-su-co.txt`), dừng hẳn bằng `docker compose stop`
+   rồi rút mạng. Đừng dùng `make down`: lệnh đó xóa container, log của container mất theo (trừ khi đã bật Log tập
+   trung). Khóa các tài khoản nghi bị lộ (mục Nhân viên nghỉ việc). Chưa xóa gì: volume, log và kho sao lưu còn cần
+   cho các bước sau.
+2. **Khoanh vùng.** `make audit` tính lại sổ kiểm toán ở ngoài CSDL và so với mốc neo: chuỗi còn khớp thì các dòng tới
+   mốc gần nhất không bị sửa, xóa lén; có dòng hỏng thì lệnh in ra. Xem ai đã làm gì ở trang Sổ kiểm toán của quản trị
+   đơn vị, ở log tập trung nếu đã bật (mục Log tập trung) và ở cảnh báo (mục Giám sát). Chạy
+   `python3 scripts/moc.py backup list` để chọn lượt sao lưu cuối cùng trước lúc sự cố bắt đầu.
+3. **Làm sạch.** Cài lại đúng bản phát hành đang dùng (`make install`, [`trien-khai.md`](trien-khai.md)); đã bật GitOps
+   thì khi chạy lại, reconciler tự đưa tệp đã cài bị sửa tay về đúng commit. Máy chủ bị chiếm quyền root thì dựng máy
+   mới, cài từ bản phát hành, chép `.env` từ bản lưu ngoài máy rồi khôi phục ở bước 4 trên máy mới. Bí mật nghi bị lộ
+   thì đổi theo mục Két bí mật. **Không đổi `MOC_OPENBAO_SEAL_KEY`** (két không mở được nữa) **và
+   `MOC_BACKUP_PASSWORD`** (không đọc được kho sao lưu đã có).
+4. **Khôi phục.** `python3 scripts/moc.py backup restore <lượt>` với lượt đã chọn ở bước 2: lệnh kiểm kho đọc được trọn
+   vẹn, hỏi lại, rồi mới thay dữ liệu và ghi lần khôi phục vào sổ kiểm toán. Sau đó chạy `make audit`, xem trang trạng
+   thái hệ thống, rồi mở lại đường vào và bật lại reconciler (`sudo systemctl start moc-reconcile.timer`; máy WSL2 thì
+   bỏ dấu `#` ở dòng crontab). Báo người dùng khoảng thời gian dữ liệu bị mất, từ lượt sao lưu tới lúc sự cố.
+
+Sau sự cố, lập biên bản: lúc phát hiện, lượt đã khôi phục, khoảng dữ liệu mất, nguyên nhân. Sự cố có đụng tới dữ liệu cá
+nhân thì báo cáo theo quy định về bảo vệ dữ liệu cá nhân.
 
 ## Két bí mật
 
@@ -119,9 +192,10 @@ Nói rõ giới hạn:
   `/xac-thuc` ẩn khối mốc neo; `moc audit anchor --to`, `--publish` ghi dòng không chữ ký. Mốc cũ không chữ ký vẫn hợp
   lệ khi kiểm. Nâng cấp xong, `svc-files` ký từ lượt neo kế tiếp, không cần khởi động lại: policy mới áp ngay cho token
   đang dùng.
-- Nâng cấp tay một két cũ, một lần: dừng timer reconciler trước như mục GitOps bên dưới, sao lưu (`python3
-  scripts/moc.py backup create`), rồi từ thư mục mã nguồn của bản đang cài chạy `scripts/nang_cap.sh ket /opt/moc`.
-  Két đã có khóa `moc-anchor` (`/api/verify/anchor-key.pem` trả khóa công khai) thì kịch bản không làm gì. Các bước:
+- Nâng cấp tay một két cũ, một lần: dừng reconciler trước (timer systemd hoặc dòng cron, như mục GitOps bên dưới),
+  sao lưu (`python3 scripts/moc.py backup create`), rồi từ thư mục mã nguồn của bản đang cài chạy
+  `scripts/nang_cap.sh ket /opt/moc`. Két đã có khóa `moc-anchor` (`/api/verify/anchor-key.pem` trả khóa công khai)
+  thì kịch bản không làm gì. Các bước:
   1. Thêm tạm vào cuối `platform/openbao/openbao.hcl` của bản cài một listener chỉ nghe trong container
      (`127.0.0.1:8210`, `disable_unauthed_generate_root_endpoints = false`): bật lại endpoint tạo token root bằng khóa
      phục hồi, OpenBao tắt mặc định từ 2.5.3; lệnh `bao operator generate-root` từ 2.6 cần sẵn token nên không dùng
@@ -279,7 +353,8 @@ Nói rõ giới hạn:
 
 `scripts/reconcile.py` đưa hệ thống đang chạy về đúng trạng thái khai trong git, mỗi lượt một lần gọi. Trên máy chủ,
 systemd timer gọi nó mỗi 60 giây (tệp mẫu [`platform/systemd/`](../platform/systemd/), chạy trên máy chủ chứ không trong
-container: không gắn socket Docker vào container nào). Mỗi lượt:
+container: không gắn socket Docker vào container nào); máy không có systemd (WSL2) thì cron của người dùng `moc` gọi
+mỗi phút ([`trien-khai.md`](trien-khai.md) mục 7). Mỗi lượt:
 
 - **Tự phục hồi**: container unhealthy thì khởi động lại; dịch vụ khai trong compose mà mất container hoặc đã dừng
   thì dựng lại (`docker compose up -d` đúng các dịch vụ đó). Dịch vụ chạy một lần `keycloak-fonts` (chép phông của
@@ -293,7 +368,9 @@ container: không gắn socket Docker vào container nào). Mỗi lượt:
   Commit áp lỗi thì không thử lại mỗi phút mà đợi commit kế tiếp.
 
 ```bash
-# trên máy chủ, đã make install PREFIX=/opt/moc; người vận hành moc thuộc nhóm docker
+# trên máy chủ, đã make install PREFIX=/opt/moc; người vận hành moc thuộc nhóm docker. Nhánh deploy phải có trên
+# GitHub: repo chưa có thì -b deploy báo lỗi (tạo lần đầu: docs/git_flow.md mục 7)
+sudo install -d -o moc -g moc /opt/moc-src      # reconciler chạy bằng moc, mà moc không tạo được thư mục trong /opt
 git clone -b deploy https://github.com/HIT-Champion/Signet.git /opt/moc-src
 echo "MOC_GITOPS_DIR=/opt/moc-src" >> /opt/moc/.env
 python3 /opt/moc/scripts/reconcile.py          # thử một lượt
@@ -309,7 +386,8 @@ sudo cp platform/systemd/moc-reconcile.* /etc/systemd/system/ && sudo systemctl 
   khi lần khôi phục trước dừng giữa chừng (không chạy lại Signet trên dữ liệu dở dang: chạy lại `backup restore`) hoặc
   có dịch vụ đang tạm dừng có chủ ý. Dịch vụ còn tạm dừng từ một lần sao lưu bị giết cứng thì reconciler chạy lại.
 - Bảo trì tay (`docker compose down`, sửa cấu hình thử) thì tắt timer trước: `sudo systemctl stop moc-reconcile.timer`,
-  không thì reconciler dựng lại trong vòng một phút.
+  không thì reconciler dựng lại trong vòng một phút. Chạy reconciler bằng cron thì thêm `#` trước dòng cron (`crontab
+  -e`): `scripts/nang_cap.sh` chỉ tự nhận ra timer systemd đang chạy, không thấy dòng cron.
 - `make smoke` và `make demo-tu-phuc-hoi` gọi `reconcile.py --heal-only`: chỉ tự phục hồi, không kéo commit mới.
 - **Chỉ áp commit đã ký** (nên bật trên máy chủ thật): đặt `MOC_GITOPS_ALLOWED_SIGNERS` là tệp allowed_signers
   liệt kê khóa SSH của người được đẩy nhánh `deploy`. Reconciler `git verify-commit` commit đầu nhánh trước khi dừng
@@ -321,7 +399,8 @@ sudo cp platform/systemd/moc-reconcile.* /etc/systemd/system/ && sudo systemctl 
 # không dùng agent thì trỏ tới tệp khóa riêng ~/.ssh/id_ed25519)
 git config --global gpg.format ssh && git config --global user.signingkey ~/.ssh/id_ed25519.pub
 # máy chủ: danh sách khóa được phép (chỉ root sửa được; id_ed25519.pub chép từ máy người đẩy), rồi bật
-sudo install -d /etc/moc && echo "vuong@hvl namespaces=\"git\" $(cat id_ed25519.pub)" | sudo tee /etc/moc/allowed_signers
+sudo install -d /etc/moc && echo "releaser@example namespaces=\"git\" $(cat id_ed25519.pub)" |
+  sudo tee /etc/moc/allowed_signers
 echo "MOC_GITOPS_ALLOWED_SIGNERS=/etc/moc/allowed_signers" >> /opt/moc/.env
 ```
 
@@ -335,15 +414,27 @@ echo "MOC_GITOPS_ALLOWED_SIGNERS=/etc/moc/allowed_signers" >> /opt/moc/.env
   kiểm bị mất. Commit lỗi không thử lại, đợi commit mới. Đầu ra lần nâng, lùi gần nhất ở `moc-nang-cap.log` trong thư
   mục `.git` của bản sao. Phiên bản ghi vào bản cài (`/api/status`) là thẻ cùng cây với commit `deploy vX.Y.Z`, không
   phải `X.Y.Z-1-g…`. Lượt đầu tiên mà bản đang chạy đúng thẻ ở đầu `deploy` (cây trùng) thì chỉ ghi nhận, không dừng
-  trang để cài lại. Nên bật cùng `MOC_GITOPS_ALLOWED_SIGNERS`.
+  trang để cài lại. Nên bật cùng `MOC_GITOPS_ALLOWED_SIGNERS`. Smoke đăng nhập bằng tài khoản mẫu qua client `moc-cli`
+  và ghi dữ liệu thử, nên phần kiểm chỉ chạy smoke khi bản cài bật client này (`MOC_CLI_CLIENT_ENABLED=true`, máy
+  demo). Máy có dữ liệu thật (`MOC_CLI_CLIENT_ENABLED=false`, `trien-khai.md` mục 3) bỏ smoke, các mục chỉ đọc còn lại
+  vẫn quyết định nâng đạt hay lùi (#491). Đặt `MOC_NANG_CAP_SMOKE=khong` trong `.env` để máy demo cũng không ghi dữ liệu
+  thử mỗi lần nâng, `co` để luôn chạy.
 - **Có bản phát hành là tự nâng** (`MOC_GITOPS_FOLLOW=release`, đặt `MOC_GITOPS_BRANCH=main`): reconciler áp thẻ
   `vX.Y.Z` mới nhất có trên `main` thay cho đầu nhánh. Commit trên `main` chưa gắn thẻ, bản thử `-rc`, thẻ chưa vào
   `main` đều không tự lên. Đặt `MOC_GITOPS_ALLOWED_SIGNERS` thì kiểm chữ ký của thẻ (`git verify-tag`), vì commit gộp
-  trên `main` do GitHub ký OpenPGP: người phát hành gắn thẻ bằng `git tag -s` với khóa SSH trong danh sách. Không đặt
-  thì ai đẩy được thẻ `v*` lên GitHub là đưa được bản lên máy chủ: giới hạn bằng ruleset cho thẻ.
+  trên `main` do GitHub ký OpenPGP: thẻ phải ký bằng khóa SSH trong danh sách. `make release`
+  (`scripts/release.sh`) ký thẻ (`git tag -s`) khi người phát hành có khóa ký. Trước lần phát hành đầu, đặt khóa SSH
+  trên máy người phát hành như trên: `git config gpg.format ssh` và `git config user.signingkey ~/.ssh/id_ed25519.pub`
+  (thiếu `gpg.format ssh` thì git ký bằng GPG). Thẻ không có chữ ký SSH thì reconciler không nhận, bản cũ chạy tiếp:
+  không đặt khóa (vẫn gắn thẻ, không ký), ký bằng khóa GPG (thẻ ký được nhưng máy chủ không nâng), hay git tự ký vì
+  `tag.forceSignAnnotated`. Cả ba trường hợp `release.sh` đều cảnh báo ngay trước dòng "Bước tiếp theo" (lệnh đẩy
+  thẻ); khi đó gỡ thẻ (`git tag -d vX.Y.Z`), xóa `dist/signet-X.Y.Z.*`, đặt khóa SSH rồi chạy lại (#492, #514). Thẻ
+  đến `v1.4.0` gắn trước khi có bước này nên không ký. Không đặt `MOC_GITOPS_ALLOWED_SIGNERS` thì ai đẩy được thẻ `v*`
+  lên GitHub là đưa được bản lên máy chủ: giới hạn bằng ruleset cho thẻ.
 
 ```bash
 # bản thật: mỗi bản phát hành trên main tự nâng, có sao lưu, lỗi thì tự lùi
+sudo install -d -o moc -g moc /opt/moc-src      # như trên: moc không tạo được thư mục trong /opt
 git clone -b main https://github.com/HIT-Champion/Signet.git /opt/moc-src
 printf '%s\n' MOC_GITOPS_DIR=/opt/moc-src MOC_GITOPS_BRANCH=main MOC_GITOPS_FOLLOW=release \
   MOC_GITOPS_MODE=nang-cap >> /opt/moc/.env
@@ -356,30 +447,34 @@ git switch deploy && git merge -S --no-ff vX.Y.Z -m "deploy vX.Y.Z" && git push 
 ## Quét mã độc (ClamAV)
 
 Mọi tệp tải lên đều qua ClamAV trước khi lưu. Container `clamav` tự tải chữ ký mới (freshclam, mỗi ngày một lần),
-người vận hành không phải làm gì. Có một hạn chế (#287): mỗi lần clamd nạp lại chữ ký, nó ngừng quét tới khi nạp xong.
-Đã đo: khoảng 10 giây trên máy CI, 8 giây bằng một container thử trên máy chạy bản online; máy bận hay yếu có thể
-tới khoảng 1 phút. Lý do là compose đặt `ConcurrentDatabaseReload no` để đỡ RAM (#288 đo lại lựa chọn này).
-Clamd nạp lại vào hai lúc:
+người vận hành không phải làm gì. Mỗi lần có chữ ký mới, clamd nạp bộ mới song song và vẫn quét bằng bộ cũ tới khi bộ
+mới sẵn sàng (compose để `ConcurrentDatabaseReload` mặc định của ClamAV), nên tải lên không phải chờ. Clamd nạp lại vào
+hai lúc:
 
 - mỗi ngày một lần, ngay sau khi freshclam tải bản chữ ký mới;
 - khoảng 10 phút sau khi ClamAV khởi động (`make up`, nâng cấp, khởi động lại máy), nếu đúng lúc khởi động freshclam
   tải được bản mới.
 
+**RAM lúc nạp lại gần gấp đôi**, vì clamd giữ hai bộ chữ ký tới khi nạp xong. Đo trên máy CI (#288, ClamAV 1.5.4,
+3,6 triệu chữ ký): lúc thường 956 MiB, lúc nạp lên 1,9 GiB trong khoảng 10 giây rồi về lại 956 MiB. Máy bận hay yếu có
+thể nạp lâu hơn. Phần thêm lúc nạp là khoảng 0,93 GiB: máy 8 GB chạy profile mặc định (khoảng 4,6 GiB) lúc nạp lại
+ước khoảng 5,5 GiB (cộng hai số đo trên hai máy, chưa chạy trên máy 8 GB thật); bật thêm mô hình ngôn ngữ thì cần
+16 GB như ở `README.md`, mục Yêu cầu hệ thống.
+
 Cách nhận ra và xử lý:
 
 - **Người dùng thấy:** tệp đứng ở "Đang tải lên và quét virus…". Quá 60 giây (`CLAMAV_TIMEOUT_S` của `svc-files`) thì
-  báo trạm quét mã độc chưa sẵn sàng (`503 scanner_unavailable`), tệp chưa được lưu. Trang trạng thái có thể báo
-  "Quét mã độc" gián đoạn trong lúc đó.
+  báo trạm quét mã độc chưa sẵn sàng (`503 scanner_unavailable`), tệp chưa được lưu. Nạp lại chữ ký không còn gây lỗi
+  này; nguyên nhân là clamd chưa nạp xong lần đầu sau khi khởi động (khoảng 1 phút), hoặc container `clamav` không chạy.
+  Máy thiếu RAM lúc nạp lại thì hệ điều hành có thể dừng clamd (OOM): máy 8 GB đã bật mô hình ngôn ngữ dùng khoảng
+  7,8 GiB, thêm khoảng 0,93 GiB lúc nạp là vượt 8 GB. Trang trạng thái có thể báo "Quét mã độc" gián đoạn trong lúc đó.
 - **Xử lý:** chờ khoảng 1 phút rồi tải lại. Không cần khởi động lại gì: khởi động lại `clamav` chỉ làm nó nạp chữ ký
   lại từ đầu.
 - **Nhận ra trong nhật ký:** trên máy chủ, trong thư mục cài, chạy `docker compose logs clamav`. Lúc bắt đầu nạp lại
   có dòng "SelfCheck: Database modification detected. Forcing reload" hoặc "Clamd successfully notified about the
-  update", rồi "Reading databases from /var/lib/clamav". Nạp xong có "Database correctly reloaded".
-- **Kiểm tải lên ngay sau khi nâng cấp:** nhật ký có "daily.cld updated" (hay "daily.cvd updated") kèm "Clamd was NOT
-  notified" nghĩa là khoảng 10 phút sau khi khởi động clamd sẽ tự nạp lại. Muốn kiểm ngay thì cho nạp luôn: chạy
-  `docker compose exec -T clamav clamdscan --reload`, chờ dòng "Database correctly reloaded" rồi mới tải lên.
-- **Tải chữ ký mới ngay, không chờ lượt hằng ngày.** Ví dụ trước khi nâng cấp, để lúc khởi động lại chữ ký đã mới
-  nhất và clamd không phải nạp lại giữa chừng. Lệnh:
+  update", rồi "Reading databases from /var/lib/clamav". Nạp xong có "Database correctly reloaded" và "Activating the
+  newly loaded database".
+- **Tải chữ ký mới ngay, không chờ lượt hằng ngày.** Lệnh:
 
   ```bash
   docker compose exec -T clamav freshclam --log=/tmp/freshclam-tay.log
@@ -389,9 +484,8 @@ Cách nhận ra và xử lý:
     lệnh báo "Failed to lock the log file" rồi dừng, không cập nhật gì.
   - **Chạy bằng root vẫn an toàn.** Lệnh bỏ quyền root theo `DatabaseOwner`, nên tệp chữ ký vẫn thuộc user `clamav`
     và freshclam nền vẫn cập nhật tiếp được.
-  - **Có bản mới thì clamd nạp lại ngay.** freshclam báo "Clamd successfully notified about the update"; tải lên dừng
-    tới khi nhật ký có "Database correctly reloaded". Đo bằng một container thử trên máy chạy bản online: khoảng 8
-    giây; khi máy đang bận có thể lâu hơn.
+  - **Có bản mới thì clamd nạp lại ngay.** freshclam báo "Clamd successfully notified about the update"; trong lúc
+    nạp, tải lên vẫn được quét bằng bộ cũ, nạp xong nhật ký có "Database correctly reloaded".
   - **Đã mới nhất** thì lệnh chỉ báo "database is up-to-date".
   - **Vẫn báo lỗi khóa** thì có thể freshclam nền đang tự cập nhật: chờ 1 phút rồi chạy lại.
 
@@ -508,8 +602,8 @@ GD&ĐT về giáo dục đại học, bản Công báo (`seed/du-lieu-mo/cong-ba
   rồi báo ở `GET /api/status` (khóa `open_data`: `ok`, `stale` khi quá `max_age_days`, `broken` khi thiếu tệp hay sai
   băm) và trang `/trang-thai`. Nguồn ngừng hoạt động thì Signet vẫn dùng bản chụp gần nhất, trang trạng thái cho biết
   dữ liệu đã bao nhiêu ngày.
-- **Nạp:** `make seed` nạp mỗi tệp thành một văn bản đến của Khoa CNTT qua API nạp lô (CSV + zip, ClamAV, như văn
-  thư nạp tay), loại "Thông tư" (migration `1792281604000_document_type_tt`). Bản cài đã có dữ liệu mẫu thì chạy
+- **Nạp:** `make seed` nạp mỗi tệp thành một văn bản đến của Trường CNTT & TT qua API nạp lô (CSV + zip, ClamAV,
+  như văn thư nạp tay), loại "Thông tư" (migration `1792281604000_document_type_tt`). Bản cài đã có dữ liệu mẫu thì chạy
   riêng `python3 scripts/moc.py du-lieu-mo nap`; chạy lại không tạo trùng. Trang văn bản nhận ra văn bản từ nguồn công
   khai nhờ SHA-256 của tệp đính kèm trùng với manifest; trợ lý hỏi đáp trích được như mọi văn bản đến.
 - **Kiểm:** `make du-lieu-mo` (`python3 scripts/moc.py du-lieu-mo kiem`) so băm, in tuổi dữ liệu; thoát 1 khi bản
@@ -539,8 +633,9 @@ rồi `docker compose up -d` (tạo lại `openbao`, `svc-files`). Đổi khóa 
 `docker compose restart svc-files`.
 
 - **Cái gì rời máy:** chỉ lời gọi viết câu trả lời: câu hỏi và tối đa 4 đoạn văn bản làm căn cứ, **đã che** số điện
-  thoại, CCCD, email, số tài khoản (F4.4). Tìm theo nghĩa (mô hình nhúng) và trích yếu văn bản đến vẫn ở Ollama; không
-  bật profile `ai` thì trợ lý tìm theo từ khóa, chỉ bước viết dùng API. Mô hình mở trọng số (Apache-2.0) chạy tại
+  thoại, CCCD, email, số tài khoản (F4.4). Tìm theo nghĩa (mô hình nhúng) vẫn ở Ollama, trừ khi bật cả nhúng qua API
+  ngoài (mục dưới); trích yếu văn bản đến luôn ở Ollama. Không bật profile `ai` và không nhúng qua API ngoài thì trợ lý
+  tìm theo từ khóa, chỉ bước viết dùng API. Mô hình mở trọng số (Apache-2.0) chạy tại
   chỗ vẫn là mặc định khuyên dùng: gửi văn bản tới dịch vụ đám mây là quyết định của đơn vị về dữ liệu của mình.
 - **Kiểm như cũ:** đầu ra ép theo JSON Schema (`response_format`), máy chủ Signet vẫn kiểm từng câu với đoạn nguồn và
   con số rồi mới gắn trích dẫn; không đạt thì trả câu trích nguyên văn.
@@ -554,6 +649,42 @@ rồi `docker compose up -d` (tạo lại `openbao`, `svc-files`). Đổi khóa 
   sai tên mô hình (404) thì coi như chưa sẵn sàng tới lượt dò sau. Nhật ký: `office.assist.ai_ready`,
   `office.assist.ai_unavailable` có `"where": "external"` và mã HTTP, không có khóa.
 - **Sổ kiểm toán:** dòng `assistant.answered` ghi `model` và `model_where` (`local`: Ollama; `external`: API ngoài).
+
+### Nhúng qua API ngoài
+
+Tìm theo nghĩa cũng chuyển được khỏi Ollama sang một máy chủ nhúng nói chuẩn OpenAI (#498): Azure AI Foundry, vLLM,
+llama.cpp hay dịch vụ đám mây. Độc lập với `MOC_ASK_API`: bật riêng nhúng, riêng bước viết, hoặc cả hai. Đặt trong
+`.env`:
+
+```
+MOC_EMBED_API=openai
+MOC_EMBED_API_URL=https://ten.openai.azure.com/openai/v1
+MOC_EMBED_API_MODEL=<tên mô hình, với Azure là tên deployment>
+MOC_EMBED_API_DIMS=<số chiều, vd 1024; để trống thì không gửi>
+MOC_EMBED_API_KEY=<khóa, để trống nếu máy chủ không đòi>
+```
+
+rồi `docker compose up -d`. Khóa giữ như `MOC_ASK_API_KEY` (mục trên): bí mật của `svc-files` trong két, đổi khóa thì
+`docker compose up -d` rồi `docker compose restart svc-files`.
+
+- **Cái gì rời máy:** nhiều hơn bước viết. Vòng nền gửi **mọi đoạn văn bản trong chỉ mục** của trợ lý đi nhúng, cả
+  văn bản chưa ai hỏi tới; thêm câu hỏi của người dùng và trích yếu văn bản đến khi tác tử gợi ý giao việc tìm văn bản
+  tương tự (F4.3). Tất cả **đã che** số điện thoại, CCCD, email, số tài khoản như trên. Văn bản hạn chế không có đoạn
+  trong chỉ mục nên không bao giờ đi. Tác tử đọc văn bản đến (`moc-doc-reader`, gợi ý trích yếu) vẫn ở Ollama.
+- **Nhúng lại cả kho:** `svc-files` đặt tên embedder theo mô hình và số chiều, nên chuyển từ Ollama sang, đổi mô hình
+  hay đổi `MOC_EMBED_API_DIMS` thì tự bỏ véc-tơ cũ và nhúng lại mọi đoạn; trong lúc đó đoạn chưa có véc-tơ vẫn tìm được
+  theo từ khóa.
+- **Số chiều:** `MOC_EMBED_API_DIMS` có đặt thì gửi làm tham số `dimensions` và là số chiều lưu trong Meilisearch; để
+  trống thì không gửi, số chiều là `MOC_AI_EMBED_DIMS` và phải đúng số chiều mô hình trả. Trả sai số chiều thì
+  `svc-files` ghi `office.assist.embed_dims_mismatch` và tắt nhúng tới khi sửa biến rồi khởi động lại; trợ lý vẫn tìm
+  theo từ khóa.
+- **Tên mô hình, URL:** `MOC_EMBED_API_MODEL` bắt buộc, không lấy `MOC_AI_EMBED_MODEL` (biến đó là mô hình compose kéo
+  về Ollama); thiếu, hoặc URL không dạng `http(s)://`, thì `svc-files` dừng lúc khởi động. URL `http://` thì ghi
+  `config.warning` như bước viết.
+- **Sẵn sàng:** `GET {MOC_EMBED_API_URL}/models` rồi nhúng thử một câu, lúc khởi động và mỗi 60 giây; khóa sai, sai tên
+  mô hình (401, 403, 404) thì coi như chưa sẵn sàng tới lượt dò sau, còn 429, 5xx, quá giờ thì vòng nền thử lại lô đó.
+  Nhật ký: `office.assist.ai_ready`, `office.assist.ai_unavailable` (có `"kind": "embed"`) và
+  `office.assist.embed_failed` đều có `"where": "external"`, không có khóa.
 
 ## Trang trạng thái hệ thống
 
@@ -570,7 +701,8 @@ khi đăng nhập đều có đường tới đây. Trang tự làm mới mỗi 
   thì *Một số thành phần đang gặp sự cố*: văn bản hạn chế và ký số (két), tìm kiếm, hỏi đáp tạm không dùng được, còn
   lại vẫn chạy. Trợ lý AI *Tắt* khi chưa bật profile `ai`, tắt hỏi đáp, hoặc Ollama không trả lời: trang không phân
   biệt được ba trường hợp này, nên *Tắt* mà profile `ai` đang bật thì xem `docker compose logs ollama`. Trợ lý vẫn tìm
-  theo từ khóa. Viết câu trả lời qua API ngoài (mục dưới) thì phần mềm của thành phần ghi "API ngoài".
+  theo từ khóa. Viết câu trả lời hay nhúng qua API ngoài (mục Trợ lý hỏi đáp qua API ngoài ở trên) thì phần mềm của
+  thành phần ghi "API ngoài", hoặc "Ollama, API ngoài" khi phần còn lại vẫn chạy ở Ollama.
 - **Không lộ gì:** chỉ có nhãn cố định và trạng thái; không tên máy, địa chỉ IP, URL nội bộ, phiên bản từng thành phần,
   số người dùng hay số văn bản, thông báo lỗi. Lý do cụ thể nằm trong nhật ký của `svc-files` (sự kiện
   `core.status.changed`, ghi khi một thành phần đổi trạng thái): `docker compose logs svc-files | grep status.changed`.
@@ -741,9 +873,9 @@ make logs-down                     # tắt: 9 dịch vụ về json-file, dừng
 - **Xóa hẳn log đã lưu:** sau `make logs-down`, `docker volume rm moc_parseable_data` (`make reset` cũng xóa).
 - **Bản cài** (`make install`): `MOC_EXTRA_PROFILES` có `logs` thì `install.sh` ghi `COMPOSE_FILE` (tệp phủ) vào `.env`
   của bản cài, `docker compose` gõ tay và reconciler đều nạp; `.env` của bản cài phải có `MOC_LOGS_PASSWORD`; chạy
-  `python3 scripts/log_tap_trung.py init` trong thư mục cài một lần để đặt thời gian giữ log. Reconciler chỉ dựng lại
-  profile `core`, `app`: Vector, Parseable tự khởi động lại nhờ `restart: unless-stopped`, không được tự phục hồi khi
-  mất container.
+  `python3 scripts/log_tap_trung.py init` trong thư mục cài một lần để đặt thời gian giữ log. Reconciler đi cùng mọi
+  profile trong `MOC_EXTRA_PROFILES` (mục GitOps, #351), nên Vector, Parseable cũng được tự phục hồi khi mất container
+  hay đã dừng, như các dịch vụ khác.
 - **Kiểm cấu hình** không cần bật, không mạng, chỉ gắn tệp trong repo (CI có thể chạy cùng lệnh):
 
   ```bash
@@ -968,12 +1100,73 @@ python3 scripts/moc.py tu-dong robot remove CNTT  # gỡ robot; token đã cấp
 - **Kênh ngoài:** `flow.message` đi chuông và cả email, webhook, SMS, Zalo khi `MOC_NOTIFY_*_KINDS` để trống (mọi
   loại); danh sách văn bản sắp hạn mang theo nhiều trích yếu. Muốn tin của flow chỉ ở chuông thì liệt kê các loại
   khác vào `MOC_NOTIFY_*_KINDS`, bỏ `flow.message`.
-- **Hai flow mẫu** ([`platform/tu-dong/flow-mau.json`](../platform/tu-dong/flow-mau.json), tab "Signet — flow mẫu",
-  để tắt): (1) 07:00 hằng ngày gom văn bản đến chưa xong có hạn trong 3 ngày tới, báo lãnh đạo đơn vị một tin; (2) mỗi
+- **Hai flow mẫu** ([`platform/tu-dong/flow-mau.json`](../platform/tu-dong/flow-mau.json), tab "Signet — flow mẫu"):
+  (1) 07:00 hằng ngày gom văn bản đến chưa xong có hạn trong 3 ngày tới, báo lãnh đạo đơn vị một tin; (2) mỗi
   phút tìm văn bản Hỏa tốc vừa vào sổ, báo lãnh đạo mỗi văn bản một tin, bấm vào mở văn bản. Dùng: trình soạn → menu
   ☰ → Import → chọn tệp; mở tab, điền `ROBOT_ID`, `ROBOT_SECRET` (biến bí mật, mã hóa bằng `MOC_TU_DONG_SECRET`)
-  trong phần Environment của tab; bật tab, Deploy. Một đơn vị một robot: muốn chạy cho đơn vị khác thì nhân bản tab,
+  trong phần Environment của tab, rồi Deploy. Một đơn vị một robot: muốn chạy cho đơn vị khác thì nhân bản tab,
   điền robot của đơn vị đó.
+
+## Ứng dụng sinh từ bảng (Supabase Studio)
+
+Profile `studio` (tắt mặc định, #566) thêm **Supabase Studio** và **postgres-meta**: người vận hành nền tảng tạo
+bảng, thêm cột trong schema `sinh` trên giao diện. Dịch vụ `rest` (PostgREST, profile `core`, luôn chạy) sinh ngay
+REST API `/rest/v1/<bảng>` qua cổng, cho người có token Keycloak; người dùng làm việc ở trang `/sinh` (cài bằng
+`moc app install apps/sinh/app.yaml`). Cách dùng và khung bảo vệ: [`them-ung-dung.md`](them-ung-dung.md) mục 8; quyết
+định: [`architecture.md`](architecture.md) QĐ-014.
+
+```bash
+# bật lâu dài: .env thêm studio vào MOC_EXTRA_PROFILES (vd MOC_EXTRA_PROFILES=tunnel,studio), rồi
+make up
+# từ máy của người vận hành (Studio chỉ nghe 127.0.0.1:MOC_STUDIO_PORT, mặc định 3400, trên máy chủ):
+ssh -L 3400:127.0.0.1:3400 máy-chủ    # rồi mở http://localhost:3400
+```
+
+- **Chỉ người vận hành nền tảng dùng Studio.** Studio nối CSDL bằng vai trò `moc_studio`, chủ các bảng trong `sinh`: RLS
+  không lọc chủ bảng, nên Studio thấy dòng của mọi đơn vị và chạy được SQL trong `sinh`. Không cấp đường hầm cho quản
+  trị đơn vị. Studio tự host không có đăng nhập riêng: ai tới được `127.0.0.1:3400` trên máy chủ là dùng được, ngang
+  quyền `moc_studio`. `moc_studio` không thấy schema `core`, `office`, `personal`.
+- **Không qua cổng.** Studio không có route APISIX; cổng công khai vẫn chỉ có APISIX. `/rest/v1` qua APISIX đòi token
+  Keycloak (không token: `401`), qua WAF như mọi route. Cổng trả `403` cho `PATCH`, `DELETE` trên `/rest/v1/<bảng>`
+  không kèm bộ lọc (luật 10091, 10092, #588), nhưng chỉ khi `MOC_WAF=On`: ở `DetectionOnly` hay `Off`, một lệnh
+  `DELETE` không lọc xóa mọi dòng của đơn vị người gọi trong bảng đó
+  ([`platform/apisix/README.md`](../platform/apisix/README.md), mục công tắc `MOC_WAF`).
+- **Khung hủy lệnh gỡ bảo vệ.** Tắt RLS, xóa hay sửa policy `moc_don_vi`, `moc_mo`, tắt hay xóa trigger của khung, xóa
+  hay đổi tên cột `tenant_id`, `created_by`, `created_at`, `drop schema sinh`, tạo view, hàm, thủ tục, rule trong
+  `sinh`: lệnh bị hủy, Studio hiện lỗi bắt đầu bằng `khung:`. Đó là đúng thiết kế, không phải sự cố.
+- **Mỗi lệnh DDL qua Studio ghi một dòng sổ kiểm toán**, kể cả lệnh xóa (`action = 'ddl'`, `entity = 'sinh'`, không
+  thuộc đơn vị nào): lệnh gì, trên đối tượng nào, lúc nào, bởi vai trò CSDL nào. Qua Studio vai trò luôn là
+  `moc_studio`: Studio không có đăng nhập riêng nên sổ không biết người vận hành nào. `make audit` kiểm cả các dòng đó.
+- **Không gọi ra ngoài.** Trợ lý AI của Studio tắt (`OPENAI_API_KEY` rỗng; nó chỉ nhận OpenAI), telemetry tắt
+  (`NEXT_TELEMETRY_DISABLED=1`). Bộ thử CI ngày 04/11/2026 không thấy Studio mở kết nối nào ra ngoài.
+- **Khóa mới** trong `.env`: `MOC_REST_DB_PASSWORD` (mật khẩu `authenticator`, PostgREST nối bằng vai trò này),
+  `MOC_STUDIO_DB_PASSWORD` (mật khẩu `moc_studio`), `MOC_STUDIO_META_KEY` (khóa mã hóa chuỗi kết nối giữa Studio và
+  postgres-meta), `MOC_STUDIO_JWT_SECRET` (JWT nội bộ của Studio); cổng `MOC_STUDIO_PORT` (mặc định 3400). `make env`
+  sinh cho bản cài mới. Với `.env` cũ, `make up`, `make check` và các lệnh `make *-up` tự thêm khóa còn thiếu (giá trị
+  ngẫu nhiên, không in ra, #574); `make install` (cả khi nâng cấp) thêm các dòng còn thiếu vào `.env` của bản cài.
+- **Khóa ký của Keycloak.** PostgREST không tự tải khóa như Hasura: dịch vụ `rest-init` chạy một lần sau khi Hasura đã
+  áp migration: bật đăng nhập và đặt mật khẩu cho `authenticator`, `moc_studio`, rồi lấy JWKS của realm ghi ra tệp cho
+  PostgREST đọc; `rest` chờ `rest-init` xong mới chạy. `rest-init` chạy lại ở mỗi lần `make up` hay nâng cấp. Đổi khóa
+  ký trong Keycloak giữa chừng thì chạy `docker compose up -d --force-recreate rest-init rest` trong thư mục cài; chưa
+  chạy thì token ký bằng khóa mới bị `/rest/v1` trả `401`, GraphQL vẫn chạy. Chưa tự nạp lại.
+- **Giới hạn thời gian truy vấn.** Năm vai trò người dùng có `statement_timeout = 5s` (migration
+  `1792281604500_sinh_bao_cao`): báo cáo hay truy vấn nào qua `/rest/v1` quá 5 giây thì dừng, PostgREST trả `500` mã
+  `57014`. Setting của vai trò không nằm trong pg_dump: `moc backup restore` đặt lại ngay sau khi tạo lại vai trò.
+  Studio (`moc_studio`) và Hasura không chịu giới hạn này.
+- **In phiếu** từ mẫu chạy trong `svc-files` (`/api/sinh/…`), không thêm dịch vụ: `svc-files` gọi PostgREST trong mạng
+  nội bộ (`MOC_REST_URL`, mặc định `http://rest:3000`) bằng token người dùng. Tối đa 2 bản PDF dựng cùng lúc; chờ hay
+  dựng quá 20 giây thì `503`.
+- **Sao lưu.** Bảng trong `sinh` nằm trong CSDL nghiệp vụ, vào `moc backup` như mọi bảng. Vai trò mới (`authenticator`,
+  `moc_studio`, `moc_harness`, năm vai trò người dùng) không nằm trong pg_dump: `moc backup restore` tạo lại chúng
+  (danh sách cố định, chạy lại được) trước khi khôi phục; mật khẩu và quyền đăng nhập do `rest-init` đặt lại khi khởi
+  động. `rest`, `meta` tạm dừng trong lúc dump CSDL.
+- **Tài nguyên.** Đo trong CI ngày 04/11/2026 trên hệ thống đầy đủ, dữ liệu mẫu (#568): `rest` 25 MiB, `studio` 190 MiB,
+  `meta` 114 MiB; trần 128 MiB, 512 MiB, 256 MiB. PostgREST có thêm cổng quản trị 3001 (`/ready`) chỉ trong mạng
+  compose, cho `/api/status`.
+- **Giới hạn.** Bảng, cột tạo trong Studio không nằm trong git, chỉ có dòng DDL trong sổ. Chưa có lệnh xuất riêng
+  schema `sinh`: dựng lại trên máy khác bằng `moc backup restore` cả CSDL. Schema `sinh` dùng chung mọi đơn vị. Bảng
+  sinh chưa có quy trình duyệt, tệp đính kèm, thông báo (tệp đính kèm mới có ở form của ứng dụng cắm bằng manifest,
+  #618: [`them-ung-dung.md`](them-ung-dung.md) mục 1.10).
 
 ## Hội tụ IT/OT
 

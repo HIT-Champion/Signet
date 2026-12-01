@@ -81,9 +81,9 @@ một văn bản đi. Ghi số đó kèm ngày, đơn vị vào tài liệu này
 
 ## 4. Dữ liệu mẫu
 
-`make seed` nạp hai đơn vị mẫu (Khoa Công nghệ thông tin, Khoa Kinh tế) — cột `core.tenants.sample_data` là `true`;
-đơn vị thêm sau (`moc tenant create`) là `false`. Khi đơn vị có cờ này, trang Số đo, trang Góp ý và lệnh `make` đều
-ghi rõ số tính trên dữ liệu mẫu. Lý do:
+`make seed` nạp hai đơn vị mẫu (Trường Công nghệ thông tin và Truyền thông, Trường Kinh tế) — cột
+`core.tenants.sample_data` là `true`; đơn vị thêm sau (`moc tenant create`) là `false`. Khi đơn vị có cờ này, trang
+Số đo, trang Góp ý và lệnh `make` đều ghi rõ số tính trên dữ liệu mẫu. Lý do:
 
 - Kịch bản seed đi hết các bước (tiếp nhận, vào sổ, giao, phân công) liền nhau trong vài giây, nên (a) ra vài giây —
   không phải nhịp làm việc của người.
@@ -138,7 +138,8 @@ make do-so-lieu-sau           # in bảng bốn chỉ số, ghi out/so-lieu-sau.
 
 Lệnh thoát 1 khi không đủ 5 văn bản đến có số ký hiệu để tìm, hoặc một lần tìm không thấy văn bản cần tìm trong 20 kết
 quả đầu; JSON vẫn được ghi trước khi thoát. Thiếu dữ liệu cho (a), (b) không phải lỗi, chỉ in "chưa có dữ liệu".
-Chưa có bước CI chạy lệnh này. Các khóa của `out/so-lieu-sau.json`:
+CI chạy lệnh này trên dữ liệu mẫu (phần `ai` của job `chay-thu`, sau màn giao việc), chỉ để kiểm lệnh chạy được: số
+đó không phải số đo (đầu tệp). Các khóa của `out/so-lieu-sau.json`:
 
 | Khóa | Nội dung |
 |---|---|

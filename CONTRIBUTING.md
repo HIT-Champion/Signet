@@ -29,9 +29,10 @@ Trước khi viết dòng mã đầu tiên, hãy nắm ba ràng buộc không đ
 3. **Không nhảy cóc trục.** Tính năng thuộc trục [I] chỉ được nhận nếu dữ liệu nó tiêu thụ đã do
    [D] chuẩn hóa và sự kiện nó lắng nghe đã do [P] sinh ra.
 
-Muốn thêm một **ứng dụng mới** (Tầng 2) trên lõi, làm theo
-[`docs/them-ung-dung.md`](docs/them-ung-dung.md): client Keycloak, route APISIX, service compose, schema riêng
-và quyền Hasura — không sửa mã của lõi (`services/`), ví dụ đầy đủ là Không gian cá nhân `apps/ca-nhan/`.
+Muốn thêm một **ứng dụng mới** trên lõi, làm theo [`docs/them-ung-dung.md`](docs/them-ung-dung.md). Đường chính là một
+lệnh `moc app install` đọc manifest `apps/<thư mục>/app.yaml` rồi tạo client Keycloak, route APISIX, container, schema
+riêng và quyền Hasura, không sửa tệp nào của lõi (mục 1; ví dụ `apps/bang-tin/`, `apps/nghi-phep/`, `apps/lich-giang/`).
+Cách làm tay, sửa cấu hình lõi như Không gian cá nhân `apps/ca-nhan/`, giữ làm tham chiếu (mục 3).
 
 ## Quy trình đóng góp
 
@@ -82,7 +83,8 @@ ci: pin the checkout action version
 
 - **Loại**: `feat`, `fix`, `perf`, `refactor`, `docs`, `test`, `build`, `ci`, `chore`, `revert`.
 - **Phạm vi** theo thành phần: `gateway`, `auth`, `db`, `workflow`, `files`, `realtime`, `office`,
-  `ca-nhan`, `bang-tin`, `ai`, `data`, `ops`, `cli`, `scripts`, `e2e`, `ci`, `deps`, `docs`, `release`.
+  `ca-nhan`, `bang-tin`, `nghi-phep`, `lich-giang`, `sinh`, `ai`, `data`, `ops`, `cli`, `scripts`, `e2e`, `ci`,
+  `deps`, `docs`, `release`.
 - Chân commit ghi `Closes #<số-issue>` để tự đóng issue khi gộp vào `develop`.
 - CI kiểm tiêu đề pull request theo đúng quy ước này, vì khi squash nó thành dòng đầu của commit.
 
@@ -117,10 +119,10 @@ Phần song ngữ Việt / Anh hiện có:
 
 - **Văn phòng điện tử** (`apps/office`): mọi câu trên giao diện. Ngôn ngữ chọn bằng nút trên thanh trên; trang công
   khai cũng có nút này.
-- **Không gian cá nhân** (`apps/ca-nhan`), **Bảng tin** (`apps/bang-tin`) và **Đơn nghỉ phép** (`apps/nghi-phep`):
-  mọi câu trên giao diện, bảng dịch ở `public/i18n.js` của từng ứng dụng. Nút đổi ngôn ngữ ở thanh trên; lựa chọn lưu
-  chung với Văn phòng điện tử. Nhãn, lựa chọn của form dựng từ JSON Schema nằm trong `x-moc-ui` `{vi, en}` của tệp
-  form (`schemas/README.md`).
+- **Không gian cá nhân** (`apps/ca-nhan`), **Bảng tin** (`apps/bang-tin`), **Đơn nghỉ phép** (`apps/nghi-phep`) và
+  **Đổi, bù lịch giảng** (`apps/lich-giang`): mọi câu trên giao diện, bảng dịch ở `public/i18n.js` của từng ứng dụng.
+  Nút đổi ngôn ngữ ở thanh trên; lựa chọn lưu chung với Văn phòng điện tử. Nhãn, lựa chọn của form dựng từ JSON Schema
+  nằm trong `x-moc-ui` `{vi, en}` của tệp form (`schemas/README.md`).
 - **Trang đăng nhập**: theme Keycloak `signet`, câu nằm ở `platform/keycloak/themes/signet/login/messages/`
   (`messages_vi.properties`, `messages_en.properties`).
 
@@ -145,14 +147,15 @@ Trong Văn phòng điện tử:
   - hàm `hpdiText` của `app/utils/hpdi.ts`;
   - test so cặp `vi` và `en` ở `tests/answer.test.ts`.
 
-Trong Không gian cá nhân và Bảng tin (JavaScript thuần, mỗi ứng dụng một bảng riêng vì image dựng từ thư mục ứng dụng):
+Trong các ứng dụng JavaScript thuần (Không gian cá nhân, Bảng tin, Đơn nghỉ phép, Đổi, bù lịch giảng; mỗi ứng dụng
+một bảng riêng vì image dựng từ thư mục ứng dụng):
 
 - Câu nằm trong `public/i18n.js` của ứng dụng, đối tượng `MESSAGES` có hai bảng `vi`, `en` cùng khóa, cùng tham số
   `{x}`. Mã gọi `t('khoa')`. Chữ tĩnh của `index.html` để sẵn bản tiếng Việt và mang `data-i18n="khoa"` (chữ của phần
   tử) hoặc `data-i18n-<thuộc tính>="khoa"` (vd `data-i18n-aria-label`); `localize()` gán lại theo ngôn ngữ đã chọn.
 - Kiểm bằng `node --test tests/*.test.js` trong thư mục ứng dụng: `tests/i18n.test.js` bắt chữ tiếng Việt viết cứng
   trong `public/*.js`, chữ tĩnh của `index.html` không có khóa hay lệch bảng, khóa thiếu ở một trong hai bảng.
-  e2e `tests/e2e/tieng-anh.spec.ts` mở cả hai ứng dụng bằng tiếng Anh.
+  e2e `tests/e2e/tieng-anh.spec.ts` mở Không gian cá nhân và Bảng tin bằng tiếng Anh.
 
 Tài liệu tiếng Anh: `README.en.md` và hướng dẫn vận hành `docs/van-hanh.en.md` (#59).
 

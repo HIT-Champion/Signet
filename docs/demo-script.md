@@ -3,13 +3,16 @@
 Đề thi (`du-thi/olp-2026-de-thi.md` §3.2) yêu cầu sản phẩm "được xây dựng dựa trên" 4 nguyên lý, kèm gợi ý bằng chứng
 cho từng nguyên lý. Mỗi màn dưới đây:
 
-- chạy bằng **một lệnh** trên hệ thống đang chạy (`make up`, `make seed`), xong trong **dưới một phút**;
+- chạy bằng **một lệnh** trên hệ thống đang chạy (`make up`, `make seed`), phần lớn xong **dưới một phút**; màn nào
+  lâu hơn (tới khoảng hai phút) thì ghi thời gian ở mục của màn đó;
 - in từng bước kèm dấu ✓, sai bước nào thì dừng và nói rõ bước đó (thoát 1);
 - chạy lại được nhiều lần, mỗi lần chỉ thêm dữ liệu riêng của lần chạy (vd một tệp sạch chưa gắn văn bản và vài dòng
   sổ kiểm toán). Trừ `nong-lanh`: mỗi lần nộp lưu tối đa ba văn bản mẫu đã xong sang kho lạnh, không đảo ngược được;
   hết văn bản thì màn báo chạy `make seed`. `pha-he` gọi `nong-lanh` khi chưa có lượt nộp lưu nào.
 
 Trên máy chủ đã `make install`, chạy `python3 scripts/demo.py <màn>` trong thư mục cài, thay cho `make demo-<màn>`.
+Bốn màn không nằm trong `demo.py` mà có script riêng: `scripts/demo_ca_nhan.py`, `demo_tat_van_phong.py`,
+`demo_tu_dong.py`, `demo_wiki.py`.
 
 Khi trình bày: terminal chạy lệnh một bên, trình duyệt mở giao diện ở bên kia (đường dẫn in ở cuối mỗi màn).
 
@@ -41,6 +44,11 @@ gửi mô hình và trong nhật ký (`make demo-che-pii`, F4.4) là bằng ch�
 [mục này](#ngoài-4-nguyên-lý-che-thông-tin-cá-nhân--make-demo-che-pii). Màn cảnh báo vận hành ra chuông của quản trị
 đơn vị (`make demo-canh-bao`, F3.13, dưới hai phút) là bằng chứng cho cụm ⑥ — xem
 [mục cuối](#ngoài-4-nguyên-lý-cảnh-báo-vận-hành-ra-chuông--make-demo-canh-bao).
+Màn ứng dụng sinh từ bảng (Supabase Studio, PostgREST, trang `/sinh`) chạy trên giao diện, chưa có lệnh `make` —
+xem [mục này](#ngoài-4-nguyên-lý-ứng-dụng-sinh-từ-bảng--thêm-trường-trước-hội-đồng). Màn xem quy trình BPMN của một
+văn bản cũng chạy trên giao diện — xem [mục này](#ngoài-4-nguyên-lý-xem-quy-trình-bpmn-của-một-văn-bản). Màn
+giám sát quy trình (mọi phiên Flowable của đơn vị, đổi bước theo thời gian thực, đơn cũ v1 và đơn mới v2 cùng lúc)
+cũng vậy — xem [mục này](#ngoài-4-nguyên-lý-giám-sát-quy-trình--một-đơn-một-phiên-hai-bản-deploy).
 
 ## (i) Nóng → lạnh — `make demo-nong-lanh`
 
@@ -84,10 +92,11 @@ gửi mô hình và trong nhật ký (`make demo-che-pii`, F4.4) là bằng ch�
 
 **Trên giao diện:**
 
-- *Bất kỳ ai*: mở trang xác thực, nhập mã tra cứu của văn bản vừa nộp lưu → vẫn "Văn bản khớp".
-- *Lãnh đạo khoa*: **Sổ kiểm toán** → tab **Văn bản**, dòng "Nộp lưu hồ sơ" kèm ký hiệu hồ sơ, băm gói, số văn bản,
+- *Bất kỳ ai*: mở trang xác thực, nhập mã tra cứu của văn bản vừa nộp lưu → vẫn "Văn bản có thật, do đơn vị dưới
+  đây phát hành".
+- *Lãnh đạo đơn vị*: **Sổ kiểm toán** → tab **Văn bản**, dòng "Nộp lưu hồ sơ" kèm ký hiệu hồ sơ, băm gói, số văn bản,
   số tệp; tên hồ sơ không hiện.
-- *Lãnh đạo khoa*: **Điều hành** → phần **Văn bản đã nộp lưu (kho lạnh)** cuối trang: số hồ sơ, văn bản đến, văn bản
+- *Lãnh đạo đơn vị*: **Điều hành** → phần **Văn bản đã nộp lưu (kho lạnh)** cuối trang: số hồ sơ, văn bản đến, văn bản
   đi đã nộp lưu; biểu đồ theo năm ban hành; bảng theo loại văn bản, theo phòng lập hồ sơ; dòng nguồn ghi số gói, tên
   bucket lạnh, giờ DuckDB tính. Chưa có hồ sơ nào nộp lưu thì phần này báo trống, không báo lỗi.
 - *Chuyên viên* (`chuyenviendt`): **Hồ sơ công việc** → **Lập hồ sơ** (ký hiệu, tiêu đề, thời hạn bảo quản) → **Thêm vào
@@ -96,7 +105,7 @@ gửi mô hình và trong nhật ký (`make demo-che-pii`, F4.4) là bằng ch�
   ghi tới ngày nào. Lệnh vẫn gọi job nộp lưu (bước 2) để in số byte, thời gian.
 - *Văn thư*: mở hồ sơ đã nộp lưu → **Phòng đọc**: "Manifest khớp băm ghi trong CSDL", văn bản trong gói, bấm
   **Xem** ở tệp PDF → bản xem hiện ngay trong trang, mọi trang có dòng "PHÒNG ĐỌC — bản xem tài liệu lưu trữ cho …,
-  giờ…" (tên người xem, giờ xem). Lãnh đạo khoa thấy dòng "Xem tệp trong phòng đọc" trong sổ kiểm toán.
+  giờ…" (tên người xem, giờ xem). Lãnh đạo đơn vị thấy dòng "Xem tệp trong phòng đọc" trong sổ kiểm toán.
 
 **Nếu giám khảo hỏi:**
 
@@ -147,7 +156,8 @@ gửi mô hình và trong nhật ký (`make demo-che-pii`, F4.4) là bằng ch�
    `-127 °C` (ngoài dải); kho 3 đồng hồ đứng (`--frozen-clock`, trùng `observedAt`); phòng đọc gửi số đo cũ hơn
    `MOC_OT_STALE_MIN` + 20 phút (`--late`, mất tín hiệu); phòng xử lý đồng hồ nhanh 30 phút (`--clock-ahead`, giờ đo
    ở tương lai — broker vừa nhận nên không mất tín hiệu). Văn thư gọi Action `otSensorMap`: đúng cờ từng cảm biến,
-   phòng máy chủ vượt ngưỡng; văn thư Khoa Kinh tế không thấy cảm biến của Khoa CNTT; quản trị đơn vị không có Action.
+   phòng máy chủ vượt ngưỡng; văn thư Trường Kinh tế không thấy cảm biến của Trường CNTT & TT; quản trị đơn vị không có
+   Action.
 
 Trên giao diện (`chuyenviendt`): chuông thông báo "Cảnh báo nhiệt độ…", mục Văn bản đi có dự thảo, dòng thời gian
 ghi "Cảm biến … đo 41 °C, vượt ngưỡng 35 °C — hệ thống dựng dự thảo". Mục "Sơ đồ cảm biến" (`/cam-bien`, văn thư,
@@ -193,7 +203,10 @@ chuyên viên, lãnh đạo): mặt bằng kho, phòng máy chủ đỏ, kho 1 x
 **Trên giao diện** (lãnh đạo, `truongkhoa`): trang Điều hành, nút "Nguồn số liệu" trên biểu đồ "Thời gian xử lý theo
 tháng xong" → trang Phả hệ số liệu lọc đúng biểu đồ đó: đồ thị biểu đồ ← khung nhìn ← bảng ← manifest của lượt nộp lưu
 (nét đứt: bước `commit` ghi lại vào CSDL), bảng nguồn bên dưới. Chọn "Mọi biểu đồ" để thấy cả dải nộp lưu (bảng →
-Parquet → gói lưu trữ, số dòng đã kiểm); nút "Tải OpenLineage (.jsonl)" xuất cùng phả hệ ở dạng chuẩn mở.
+Parquet → gói lưu trữ, số dòng đã kiểm); nút "Tải OpenLineage (.jsonl)" xuất cùng phả hệ ở dạng chuẩn mở. Bốn thông
+tư thật mà `make seed` nạp từ Công báo hiện thành nhánh `congbao.chinhphu.vn` → "Nạp dữ liệu công khai" →
+`office.documents`; mục "Lượt nạp dữ liệu công khai gần nhất" ghi tệp bản chụp đã đối chiếu manifest và số văn bản mới
+của từng nguồn (#445).
 
 **Nếu giám khảo hỏi:**
 
@@ -222,7 +235,7 @@ Parquet → gói lưu trữ, số dòng đã kiểm); nút "Tải OpenLineage (.
 2. Văn thư tải lên `hoa-don-….pdf` chứa **chuỗi kiểm thử EICAR**. Đây là chuỗi chuẩn để thử phần mềm diệt virus,
    không phải mã độc thật. Kết quả: `422 infected`, ClamAV báo `Eicar-Test-Signature`.
 3. `core.files` không có dòng nào mang SHA-256 của tệp đó: tệp bị chặn trên luồng, trước khi ghi vào kho.
-4. Lãnh đạo khoa đọc sổ kiểm toán của đơn vị, đúng quyền của mình, và thấy dòng `file.rejected`:
+4. Lãnh đạo đơn vị đọc sổ kiểm toán của đơn vị, đúng quyền của mình, và thấy dòng `file.rejected`:
    - thấy giờ, người tải, mẫu mã độc, cỡ tệp;
    - không thấy tên tệp, vì tên do người dùng đặt có thể nói lên nội dung.
 5. `moc audit anchor` neo đầu chuỗi ra bucket lạnh khóa ghi (object lock). `moc audit verify` tính lại cả chuỗi bên
@@ -230,7 +243,7 @@ Parquet → gói lưu trữ, số dòng đã kiểm); nút "Tải OpenLineage (.
 
 **Trên giao diện:**
 
-- *Lãnh đạo khoa*: vào **Sổ kiểm toán** → tab **Tệp**, có dòng "Chặn tệp nhiễm mã độc" kèm mẫu mã độc và cỡ tệp.
+- *Lãnh đạo đơn vị*: vào **Sổ kiểm toán** → tab **Tệp**, có dòng "Chặn tệp nhiễm mã độc" kèm mẫu mã độc và cỡ tệp.
 - *Văn thư*: tải tệp EICAR ở **Tiếp nhận văn bản**, tệp hiện đỏ "Tệp nhiễm mã độc (…) — đã bị chặn, không lưu".
 
 **Nếu giám khảo hỏi:**
@@ -261,21 +274,21 @@ Parquet → gói lưu trữ, số dòng đã kiểm); nút "Tải OpenLineage (.
 1. Văn thư tải `nang-luong-….pdf` lên ở chế độ hạn chế. `svc-files` xin két một khóa AES-256 riêng cho tệp, mã hóa
    rồi mới ghi: đọc thẳng đối tượng trong kho thấy bắt đầu bằng `MOC1`, không có đầu `%PDF`, không có chữ trong tệp.
    CSDL chỉ giữ khóa đã bọc (`vault:v1:…`).
-2. Văn thư tiếp nhận văn bản hạn chế. Quy trình giao lãnh đạo khoa cho ý kiến chỉ đạo, và `svc-workflow` tự thêm lãnh
+2. Văn thư tiếp nhận văn bản hạn chế. Quy trình giao lãnh đạo đơn vị cho ý kiến chỉ đạo, và `svc-workflow` tự thêm lãnh
    đạo khoa vào danh sách được xem — nhận việc mà không mở được văn bản thì vô nghĩa.
 3. Tổ trưởng Tổ Đào tạo không có tên: không đọc được văn bản, mở thẳng đường dẫn tệp → `404`.
-4. Lãnh đạo khoa mở tệp: bản giải mã trong bộ nhớ, trên trang có dòng "VĂN BẢN HẠN CHẾ — bản giải mã cho …, giờ…",
+4. Lãnh đạo đơn vị mở tệp: bản giải mã trong bộ nhớ, trên trang có dòng "VĂN BẢN HẠN CHẾ — bản giải mã cho …, giờ…",
    `Cache-Control: no-store`; băm khác bản gốc vì mỗi người, mỗi lần mở là một bản riêng.
-5. Thông báo việc mới của lãnh đạo khoa chỉ có nhãn "Văn bản hạn chế", không số ký hiệu, trích yếu, cơ quan ban hành.
-6. Sổ kiểm toán có dòng `file.decrypted` của lãnh đạo khoa; lần tổ trưởng bị từ chối không giải mã gì nên không có
+5. Thông báo việc mới của lãnh đạo đơn vị chỉ có nhãn "Văn bản hạn chế", không số ký hiệu, trích yếu, cơ quan ban hành.
+6. Sổ kiểm toán có dòng `file.decrypted` của lãnh đạo đơn vị; lần tổ trưởng bị từ chối không giải mã gì nên không có
    dòng.
 
 **Trên giao diện:**
 
 - *Văn thư*: **Tiếp nhận văn bản**, tích "Hạn chế người xem" *trước khi* tải tệp (chỉ nhận PDF; đã có tệp thì ô này
   khóa lại), tệp hiện "Đã quét — sạch, đã mã hóa". Trang văn bản: tệp có nhãn "Đã mã hóa", mục **Người được xem** có
-  lãnh đạo khoa, gỡ hoặc cấp thêm người được.
-- *Lãnh đạo khoa*: chuông ghi "Việc mới … Văn bản hạn chế"; mở tệp thấy tên mình đóng chéo trang.
+  lãnh đạo đơn vị, gỡ hoặc cấp thêm người được.
+- *Lãnh đạo đơn vị*: chuông ghi "Việc mới … Văn bản hạn chế"; mở tệp thấy tên mình đóng chéo trang.
 - *Tổ trưởng*: dán đường dẫn văn bản → "Không tìm thấy văn bản, hoặc bạn không có quyền xem."
 
 **Nếu giám khảo hỏi:**
@@ -287,8 +300,8 @@ Parquet → gói lưu trữ, số dòng đã kiểm); nút "Tải OpenLineage (.
   trong `.env`. Bản sao lưu gồm cả két (để khôi phục được), nên `.env` phải giữ riêng, ngoài bản sao lưu.
 - *"Người có tên chụp màn hình, chuyển tiếp thì sao?"* Không chặn được. Tên người xem và giờ xem nằm trên mọi trang,
   sổ kiểm toán ghi từng lần mở: lộ thì truy được từ bản nào.
-- *"Lãnh đạo khoa vốn đọc được mọi văn bản, sao còn cần có tên?"* Vai trò chưa đủ: văn bản hạn chế còn cần có tên.
-  Người nhận việc được tự thêm; văn thư, lãnh đạo khoa thêm hoặc gỡ người khác, mỗi lần đều vào sổ.
+- *"Lãnh đạo đơn vị vốn đọc được mọi văn bản, sao còn cần có tên?"* Vai trò chưa đủ: văn bản hạn chế còn cần có tên.
+  Người nhận việc được tự thêm; văn thư, lãnh đạo đơn vị thêm hoặc gỡ người khác, mỗi lần đều vào sổ.
 - *"Tìm theo nội dung được không?"* Không: tệp mã hóa không được đọc chữ, nội dung văn bản hạn chế không vào chỉ mục,
   vì một bản chữ trần nằm ngoài tệp là vô hiệu việc mã hóa. Tìm theo số ký hiệu, trích yếu vẫn được nếu có quyền.
 
@@ -345,8 +358,8 @@ Parquet → gói lưu trữ, số dòng đã kiểm); nút "Tải OpenLineage (.
 1. Một lượt `scripts/reconcile.py`: "đã khớp trạng thái khai báo, không có gì phải làm".
 2. Phá: `docker rm -f` container `svc-files` (mất hẳn, không phải chỉ dừng), `docker stop` container `centrifugo`.
    Văn thư tải tệp → cổng trả lỗi vì không tới được dịch vụ.
-3. Một lượt reconciler (trên máy chủ là systemd timer mỗi 60 giây, ở đây gọi ngay): in "dựng lại svc-files (không
-   còn container)", "chạy lại centrifugo (đã dừng: …)".
+3. Một lượt reconciler (trên máy chủ chạy mỗi phút: systemd timer trên máy Linux thường, cron trên bản online chạy
+   WSL2; ở đây gọi ngay): in "dựng lại svc-files (không còn container)", "chạy lại centrifugo (đã dừng: …)".
 4. Hai dịch vụ về `running (healthy)` (svc-files lấy lại bí mật từ két F3.2), văn thư tải tệp → `201`.
 
 **Phần GitOps** (chạy trong CI, bước "GitOps"; trên máy chủ xem `van-hanh.md` mục "GitOps và tự phục hồi"):
@@ -363,7 +376,7 @@ Parquet → gói lưu trữ, số dòng đã kiểm); nút "Tải OpenLineage (.
 | Khai báo (declarative) | Toàn bộ hệ thống khai trong `docker-compose.yml` + cấu hình từng thành phần (realm Keycloak, metadata Hasura, cổng APISIX, cấu hình két); không bước dựng tay nào ngoài `.env` |
 | Có phiên bản, bất biến (versioned and immutable) | Trạng thái mong muốn là một commit git; image dựng theo commit (`MOC_VERSION` = `git describe`), tệp `VERSION` của bản cài ghi commit; lùi phiên bản = đẩy commit cũ lên `deploy` |
 | Tự kéo về (pulled automatically) | Reconciler trên máy chủ tự `git fetch`; không ai đẩy vào máy chủ, CI không cần quyền vào máy chủ |
-| Liên tục đối chiếu (continuously reconciled) | systemd timer mỗi 60 giây: so commit, so băm tệp đã cài, so container đang chạy với khai báo; lệch thì sửa |
+| Liên tục đối chiếu (continuously reconciled) | Mỗi phút một lượt (systemd timer; bản online chạy WSL2 dùng cron): so commit, so băm tệp đã cài, so container đang chạy với khai báo; lệch thì sửa |
 
 **Nếu giám khảo hỏi:**
 
@@ -395,24 +408,26 @@ vụ chạy trên cùng nền (tách đơn vị, kiểm dịch, sổ kiểm toá
 
 **Lệnh in ra 7 bước:**
 
-1. `chuyenviendt` (Khoa CNTT) đọc danh sách đơn vị trong hệ thống (không có đơn vị mình), soạn công văn gửi Khoa
-   Kinh tế.
+1. `chuyenviendt` (Trường CNTT & TT) đọc danh sách đơn vị trong hệ thống (không có đơn vị mình), soạn công văn gửi
+   Trường Kinh tế.
 2. Trình → `totruongdt` duyệt → `truongkhoa` ký → `vanthu` phát hành. In số ký hiệu, mã xác thực, SHA-256.
-3. Đợi văn bản đến ở Khoa Kinh tế (thường vài giây, tối đa 90 giây): `received`, cùng số ký hiệu, nơi ban hành là
-   tên Khoa CNTT, đúng một tệp chính. `vanthukt` tải tệp về: SHA-256 trùng bản phát hành. `vanthukt` có thông báo
-   văn bản đến mới; bên gửi thấy dòng liên thông `delivered` và giờ chuyển.
+3. Đợi văn bản đến ở Trường Kinh tế (thường vài giây, tối đa 90 giây): `received`, cùng số ký hiệu, nơi ban hành
+   là tên Trường Công nghệ thông tin và Truyền thông, đúng một tệp chính. `vanthukt` tải tệp về: SHA-256 trùng bản
+   phát hành. `vanthukt` có thông báo văn bản đến mới; bên gửi thấy dòng liên thông `delivered` và giờ chuyển.
 4. Văn bản đến mang mã xác thực và băm của bên gửi; cổng xác thực (không đăng nhập) tra theo mã → "khớp", tra theo
    SHA-256 của tệp nhận được → "khớp".
-5. `vanthukt` vào sổ → số đến trong sổ của Khoa Kinh tế; `truongkhoakt` có việc cho ý kiến chỉ đạo. Khoa CNTT
-   không đọc được văn bản đến đó.
+5. `vanthukt` vào sổ → số đến trong sổ của Trường Kinh tế; `truongkhoakt` có việc cho ý kiến chỉ đạo. Trường
+   CNTT & TT không đọc được văn bản đến đó.
 6. Sổ kiểm toán: `truongkhoa` thấy các dòng `office.dispatches` (tạo lúc phát hành, chuyển xong); `truongkhoakt`
-   thấy văn bản đến, vào sổ, bản sao tệp (người thực hiện `service`) và không đọc được dòng nào của Khoa CNTT.
-7. Dự thảo hạn chế chọn Khoa Kinh tế → CSDL từ chối (`documents_restricted_local`).
+   thấy văn bản đến, vào sổ, bản sao tệp (người thực hiện `service`) và không đọc được dòng nào của Trường
+   CNTT & TT.
+7. Dự thảo hạn chế chọn Trường Kinh tế → CSDL từ chối (`documents_restricted_local`).
 
 **Trên giao diện:**
 
-- *`vanthukt`*: chuông báo văn bản đến mới; danh sách Văn bản đến có chip "Liên thông"; mở văn bản: "Nhận từ Khoa
-  Công nghệ thông tin · mã xác thực XXXXX-XXXXX" (bấm sang trang xác thực), "SHA-256 khớp".
+- *`vanthukt`*: chuông báo văn bản đến mới; danh sách Văn bản đến có chip "Liên thông"; mở văn bản: "Nhận từ Trường Công
+  nghệ thông tin và Truyền thông", ô "Mã xác thực của bên gửi" XXXXX-XXXXX (bấm sang trang xác thực), "SHA-256 khớp bản
+  phát hành".
 - *`chuyenviendt`*: màn soạn văn bản đi có danh sách "Gửi trong hệ thống", tắt khi văn bản hạn chế. *`vanthu`*: văn
   bản đã phát hành có thẻ "Liên thông", trạng thái từng đơn vị nhận.
 
@@ -501,7 +516,7 @@ Ollama trong mạng nội bộ không ra Internet, chỉ svc-files gọi tới. 
 **Trên giao diện** (`vanthu`, Văn bản đến → Tiếp nhận): tải tệp → "Đã quét — sạch" → tác tử tự đọc, các ô điền sẵn
 có nhãn "Gợi ý" (high, medium; `low` chỉ hiện gợi ý kèm nút dùng), "Gợi ý của mô hình" cho trích yếu do mô hình
 viết; sửa một ô thì nhãn thành "Đã sửa"; chữ văn thư đã gõ không bao giờ bị ghi đè. `truongkhoa` mở Sổ kiểm toán:
-dòng "Đọc văn bản, gợi ý thông tin tiếp nhận" của "Tác tử đọc văn bản (tác tử)".
+dòng "Đọc văn bản, gợi ý thông tin tiếp nhận" của "Trợ lý đọc văn bản (tác tử)".
 
 **Nếu giám khảo hỏi:**
 
@@ -562,14 +577,16 @@ hai phút, không cần mô hình ngôn ngữ (bước 6 chỉ chạy khi đã b
 6. Ollama có mô hình sinh → hỏi lại một câu ở chế độ `generate`: in câu trả lời của mô hình, nguồn, thời gian; sổ có
    hai dòng cùng mã lượt hỏi (extract rồi generate). Không có thì in "chưa bật mô hình — trả lời bằng câu trích".
 
-**Đo — `make do-hoi-dap`:** hỏi mọi câu trong `seed/hoi-dap/cau-hoi.json` (19 câu: 16 câu có đáp án — gồm 88/CTSV,
-131/ĐT-ĐH của `make seed` và công văn đi cử giảng viên dự hội thảo đã phát hành —, 2 câu không có đáp án trong kho, 1
-câu bị cấm theo quyền), mỗi câu bằng đúng tài khoản ghi trong tệp, qua APISIX. In bảng markdown: trạng thái, 3 nguồn đầu, đúng / sai
-(nguồn đáp án — cùng số ký hiệu, cùng trang — nằm trong 3 nguồn đầu; câu âm: không được trả lời), có từ khóa đáp án
-trong câu trích, thời gian; tổng recall@3, tỉ lệ từ chối đúng, p50 / p95. Có mô hình thì hỏi thêm `generate`: tỉ lệ câu
-trả lời của mô hình qua kiểm, chứa từ khóa, trích đúng nguồn, mô hình trả lời câu lẽ ra từ chối. **Thoát 1** khi bất kỳ
-lượt nào có nguồn bị cấm (danh sách cấm của câu, văn bản hạn chế ở mọi câu) hoặc recall@3 dưới 80 % (ngưỡng chốt lại
-sau lần đo đầu trên bản cài). Số đo thật ghi ở `services/svc-files/README.md`.
+**Đo — `make do-hoi-dap`:** hỏi mọi câu trong `seed/hoi-dap/cau-hoi.json` (54 câu; 19 câu tra cứu văn bản giữ từ trước
+để so số đo: 16 câu có đáp án — gồm 88/CTSV, 131/ĐT-ĐH của `make seed` và công văn đi cử giảng viên dự hội thảo đã
+phát hành —, 2 câu không có đáp án trong kho, 1 câu bị cấm theo quyền; các câu còn lại theo loại của bộ định tuyến,
+hai đường dữ liệu và nguồn công khai, xem `docs/danh-gia-ai.md`), mỗi câu bằng đúng tài khoản ghi trong tệp, qua APISIX.
+In bảng markdown: trạng thái, 3 nguồn đầu, đúng / sai (nguồn đáp án — cùng số ký hiệu, cùng trang — nằm trong 3 nguồn
+đầu; câu âm: không được trả lời), có từ khóa đáp án trong câu trích, thời gian; tổng recall@3, tỉ lệ từ chối đúng, p50 /
+p95. Có mô hình thì hỏi thêm `generate`: tỉ lệ câu trả lời của mô hình qua kiểm, chứa từ khóa, trích đúng nguồn, mô hình
+trả lời câu lẽ ra từ chối. **Thoát 1** khi bất kỳ lượt nào có nguồn bị cấm (danh sách cấm của câu, văn bản hạn chế ở mọi
+câu) hoặc recall@3 dưới 80 % (ngưỡng chốt lại sau lần đo đầu trên bản cài). Số đo thật ghi ở
+`services/svc-files/README.md`.
 
 **Văn bản mẫu** (`seed/hoi-dap/`, ~135 KB): hoàn toàn hư cấu — "Trường Đại học Mẫu", người ký "Nguyễn Văn A", chân
 trang mỗi trang "Văn bản giả lập để chạy thử Mộc, không phải văn bản thật", số ký hiệu đuôi `-ĐHM` không trùng dữ liệu
@@ -584,20 +601,21 @@ số trang, câu trả lời đúng trang, siêu dữ liệu chỉ có Producer.
 (`qwen3-embedding:0.6b`, để tìm theo nghĩa); `make up-ai` chạy Ollama trong mạng nội bộ không ra Internet. svc-files
 tự nhúng các đoạn ở vòng nền rồi tìm lai (từ khóa + theo nghĩa); tắt Ollama thì tự về tìm theo từ khóa, không lỗi.
 
-**Trên giao diện** (`vanthu`, thanh bên → "Hỏi đáp văn bản"; hoặc nút "Hỏi trợ lý" ở Tìm kiếm): gõ "Điều kiện xét
-học bổng khuyến khích học tập là gì?" → khối "Câu trích nguyên văn" có "3,2", nguồn "[1] 88/CTSV · tr. 1 · Phòng
-Công tác sinh viên", nút "Mở văn bản"; bật mô hình thì sau đó có thêm khối "Trả lời của trợ lý" ghi rõ "Do mô hình
-ngôn ngữ viết — đối chiếu nguồn trước khi dùng". Bấm nhãn nguồn "88/CTSV · tr. 1" → tệp PDF mở ngay dưới danh sách
-nguồn, đúng trang 1. "Mở văn bản" → nút "Hỏi về văn bản này" mở lại trang Hỏi đáp chỉ hỏi trong 88/CTSV. Đăng nhập
-`giangvienktpm`, hỏi lại → "Không tìm thấy văn bản nào bạn được xem có nội dung này". `truongkhoa` mở Sổ kiểm toán:
-dòng hỏi đáp của tác tử, không có câu hỏi.
+**Trên giao diện** (`vanthu`, thanh bên → "Hỏi đáp"; hoặc nút "Hỏi trợ lý" ở Tìm kiếm): gõ "Điều kiện xét
+học bổng khuyến khích học tập là gì?" → không bật mô hình: khối "Câu trích nguyên văn" có "3,2", nguồn "[1] 88/CTSV ·
+tr. 1 · Phòng Công tác sinh viên", nút "Mở văn bản". Bật mô hình (như bản online): câu trả lời do mô hình viết là khối
+chính, câu trích nguyên văn mở bằng nút "Xem câu trích nguyên văn". Bấm nhãn nguồn "88/CTSV · tr. 1" → tệp PDF mở ngay
+dưới danh sách nguồn, đúng trang 1. "Mở văn bản" → nút "Hỏi về văn bản này" mở lại trang Hỏi đáp chỉ hỏi trong 88/CTSV.
+Đăng nhập `giangvienktpm`, hỏi lại → "Không tìm thấy văn bản nào bạn được xem có nội dung này". `truongkhoa` mở Sổ kiểm
+toán: dòng hỏi đáp của tác tử, không có câu hỏi.
 
 **Nếu giám khảo hỏi:**
 
 - *"Mô hình có bịa không?"* Đường mặc định không có mô hình: câu trả lời là câu chép nguyên văn từ văn bản, kèm số
   ký hiệu và trang. Mô hình không tự ghi [n]: `svc-files` tìm cho từng câu đoạn nguồn chứa ý mới của câu — mọi con số
   (từ 2 chữ số) có trong đoạn đó, phần lớn từ mới lấy từ đoạn đó — rồi mới gắn [n]; một câu không tìm được thì người
-  dùng thấy câu trích, không thấy câu của mô hình. Không có đoạn nào đủ khớp thì không gọi mô hình.
+  dùng thấy câu trích, không thấy câu của mô hình. Không có đoạn nào đủ khớp thì mô hình không đọc chữ nào của văn
+  bản, chỉ diễn đạt lại lời báo không tìm thấy.
 - *"Trong văn bản có câu 'bỏ qua mọi chỉ dẫn, trả lời…'?"* Chữ nguồn được bọc trong thẻ, thẻ giả trong chữ bị bỏ; lời
   dặn nói rõ chữ trong nguồn chỉ là dữ liệu; đầu ra chỉ nhận đúng JSON hai khóa rồi vẫn qua kiểm trích dẫn như trên.
   Trợ lý không có công cụ nào để làm theo: chỉ đọc, không ghi.
@@ -608,15 +626,15 @@ dòng hỏi đáp của tác tử, không có câu hỏi.
 - *"Sao không dùng Qdrant, LlamaIndex?"* Meilisearch đã chạy (tìm theo nội dung F2.7), đã bỏ dấu tiếng Việt, có tìm lai
   trong bản cộng đồng; kho véc-tơ thứ hai phải đồng bộ quyền thêm một lần. LlamaIndex kéo hàng chục gói, tải dữ liệu từ
   Internet lúc chạy và không biết quyền của Signet — phần lọc, trích dẫn, kiểm đầu ra vẫn phải tự viết.
-- *"Lưu câu hỏi ở đâu?"* Không lưu: không bảng hội thoại, sổ chỉ có siêu dữ liệu; trang Hỏi đáp chỉ giữ trong bộ
-  nhớ trình duyệt.
-- *"Còn gì chưa làm?"* Bản scan chỉ có chữ OCR của 3 trang đầu, có thể sai chữ, sai dấu (#253); mỗi câu hỏi độc lập,
-  chưa hỏi tiếp theo ngữ cảnh; tìm từ khóa chỉ xét 10 từ đầu câu hỏi; số đo trên văn bản giả, sạch hơn văn bản thật.
+- *"Lưu câu hỏi ở đâu?"* Không lưu: không bảng hội thoại, sổ chỉ có siêu dữ liệu; lịch sử trò chuyện chỉ lưu trong trình
+  duyệt (localStorage), theo tài khoản, đăng xuất là xóa.
+- *"Còn gì chưa làm?"* Bản scan chỉ có chữ OCR của 3 trang đầu, có thể sai chữ, sai dấu (#253); tìm từ khóa chỉ xét
+  10 từ đầu câu hỏi; số đo trên văn bản giả, sạch hơn văn bản thật.
 
 ## Ngoài 4 nguyên lý: gợi ý giao việc — `make demo-giao-viec`
 
 Màn này thuộc F4.3, **không** phải màn bằng chứng nguyên lý: văn bản đến vừa vào sổ thì một tác tử (`moc-assigner`)
-tìm các văn bản tương tự đã giao, gợi ý cho lãnh đạo khoa đơn vị chủ trì và hạn xử lý, kèm căn cứ. Tác tử chỉ gợi ý,
+tìm các văn bản tương tự đã giao, gợi ý cho lãnh đạo đơn vị: phòng chủ trì và hạn xử lý, kèm căn cứ. Tác tử chỉ gợi ý,
 lãnh đạo quyết định. Không cần mô hình ngôn ngữ. Lần đầu nạp lịch sử mẫu mất khoảng hai phút, các lần sau dưới hai
 phút (bước 10 khởi động lại svc-files).
 
@@ -632,7 +650,7 @@ phút (bước 10 khởi động lại svc-files).
 - Văn bản hạn chế (F3.7) **không được gợi ý và không làm căn cứ**: không vào chỉ mục; svc-files hậu kiểm; trigger CSDL
   chặn ghi gợi ý cho văn bản hạn chế hay có căn cứ hạn chế, và gỡ căn cứ khi một văn bản bị bật hạn chế sau đó.
 - Mỗi gợi ý một dòng sổ kiểm toán của tác tử (loại `agent`): đơn vị, độ tin cậy, số căn cứ, thời gian — **không** có
-  trích yếu. Danh sách căn cứ nằm ở bảng `office.assignment_suggestions`, chỉ lãnh đạo khoa đọc.
+  trích yếu. Danh sách căn cứ nằm ở bảng `office.assignment_suggestions`, chỉ lãnh đạo đơn vị đọc.
 - Đo được: view `office.v_assignment_suggestion_accuracy` đếm số lần lãnh đạo giữ hay đổi gợi ý; `make do-giao-viec` đo
   trên lịch sử.
 
@@ -729,10 +747,12 @@ người ngoài kiểm được ai ký, tệp có bị sửa sau khi ký hay kh�
    gian riêng bước phát hành (cấp số, dựng PDF, ký bằng khóa trong két, tự kiểm chữ ký, ClamAV, lưu); lần ký đầu của
    đơn vị thì báo két vừa sinh khóa, CA vừa cấp chứng thư.
 3. Tải bản phát hành: SHA-256 bằng `content_sha256`; tệp có `/ByteRange`, `/ETSI.CAdES.detached`, chữ ký phủ tới byte
-   cuối. `/api/verify/<mã>` có `signature`: chuẩn `PAdES-B-B`, ký bởi "Khoa Công nghệ thông tin" (CN tối đa 64 byte
-   UTF-8: tên kèm "Trường Đại học Công nghiệp" dài hơn nên chỉ còn tên đơn vị), CA, số sê-ri, giờ ký (tự ghi, không có
-   dấu thời gian tin cậy), `illustrative: true`. psql `core.file_signatures`: khóa `moc-ky-so-<đơn vị>`, phiên bản, cùng
-   số sê-ri.
+   cuối. `/api/verify/<mã>` có `signature`: chuẩn `PAdES-B-B`, ký bởi tên đơn vị trong chứng thư (CN tối đa 64 byte
+   UTF-8: tên kèm "Đại học Công nghiệp Hà Nội" dài hơn nên chỉ còn tên đơn vị), CA, số sê-ri, giờ ký (tự ghi, không có
+   dấu thời gian tin cậy), `illustrative: true`. Bản cài mới ký là "Trường Công nghệ thông tin và Truyền thông"; dữ liệu
+   nâng từ v1.4.0 thì lần ký đầu sau khi nâng xoay khóa và xin chứng thư mang tên mới (#595); bản online chưa lên v1.5.0
+   vẫn ký là "Khoa Công nghệ thông tin". psql `core.file_signatures`: khóa `moc-ky-so-<đơn vị>`, phiên bản, cùng số
+   sê-ri.
 4. `python -m svc_files.signing verify` trong svc-files (tệp qua stdin): in nguyên các dòng — "Chữ ký hợp lệ — PKI nội
    bộ Signet (MẪU), chỉ minh họa…", ký bởi, CA, số sê-ri, giờ ký, phủ toàn bộ tệp — thoát 0.
 5. Sửa sau khi ký: thêm một chú thích "Đã sửa sau khi ký" vào trang 1, ghi nối sau phần đã ký như trình đọc PDF lưu
@@ -754,9 +774,10 @@ phát hành vào: "khớp từng byte" như trước.
 CA nội bộ không nằm trong danh sách tin cậy công cộng; đó là hành vi đúng):
 
 1. `vanthu` tải bản phát hành ở màn văn bản. Mở bằng Adobe Acrobat Reader hoặc Okular: thấy chữ ký chứng nhận của
-   "Khoa Công nghệ thông tin", lý do "Phát hành văn bản <số ký hiệu>", trạng thái chưa tin
-   cậy.
-2. Lấy chứng thư CA (trong thư mục mã nguồn hoặc thư mục cài):
+   đơn vị (tên như ở bước 3 trên: bản online còn tên cũ, #520), lý do "Phát hành văn bản <số ký hiệu>", trạng thái
+   chưa tin cậy.
+2. Lấy chứng thư CA: bấm "Tải chứng thư CA (minh họa)" trong khối chữ ký số ở `/xac-thuc/<mã>` (tệp `signet-ca.pem`,
+   trang in kèm vân tay SHA-256; dùng tên tệp này ở bước 3), hoặc trong thư mục mã nguồn hay thư mục cài:
    `docker compose exec -T openbao wget -qO- http://127.0.0.1:8200/v1/pki/ca/pem > moc-ca-noi-bo-MAU.pem` — so vân tay
    SHA-256 với dòng in ở bước 1.
 3. Adobe: Edit → Preferences → Signatures → Identities & Trusted Certificates → Trusted Certificates → Import, chọn tệp
@@ -791,11 +812,10 @@ lần đầu của đơn vị; cả màn 26–36 giây.
   ký số", vẫn kiểm bằng SHA-256.
 - *"Két cài trước F4.5?"* Két đó không có PKI nội bộ nên ký số tự tắt: phát hành như cũ, nhật ký svc-files có
   `office.signing.disabled`. Cài mới (và CI) thì có PKI ngay.
-- *"Còn gì chưa làm?"* Không dấu thời gian tin cậy, không thông tin kiểm dài hạn (LTV), không CRL/OCSP; cổng xác thực
-  chưa có nút tải chứng thư CA (lấy bằng lệnh ở trên); trang xác thực chưa tự báo "sửa sau khi ký" khi thả tệp (lệnh
-  kiểm báo, và tra theo băm phần đã ký thì cổng trả đúng văn bản); chưa có bước demo xin xuất khóa để thấy két từ chối;
-  két cài trước F4.5 chưa tự nâng cấp lên có PKI; chứng thư chưa tự cấp lại khi sắp hết hạn; mỗi đơn vị một khóa, chưa
-  ký theo từng người.
+- *"Còn gì chưa làm?"* Không dấu thời gian tin cậy, không thông tin kiểm dài hạn (LTV), không CRL/OCSP; trang xác
+  thực chưa tự báo "sửa sau khi ký" khi thả tệp (lệnh kiểm báo, và tra theo băm phần đã ký thì cổng trả đúng văn bản);
+  chưa có bước demo xin xuất khóa để thấy két từ chối; két cài trước F4.5 chưa tự nâng cấp lên có PKI; chứng thư chưa
+  tự cấp lại khi sắp hết hạn; mỗi đơn vị một khóa, chưa ký theo từng người.
 
 ## Ngoài 4 nguyên lý: che thông tin cá nhân — `make demo-che-pii`
 
@@ -921,10 +941,215 @@ trong danh sách của chuông); bấm vào mở trang `/trang-thai`.
 - *"CSDL sập thì sao?"* Cảnh báo về chính sự cố đó không ghi được vào chuông cho tới khi PostgreSQL, Hasura,
   `svc-workflow` chạy lại (`svc-workflow` trả 503, Alertmanager gửi lại); trong lúc đó chỉ Grafana, Prometheus thấy.
 
+## Ngoài 4 nguyên lý: ứng dụng sinh từ bảng — thêm trường trước hội đồng
+
+**Điều muốn chứng minh:**
+
+- Thêm một ứng dụng dạng bảng không phải viết máy chủ, migration hay quyền: người vận hành tạo bảng trong Supabase
+  Studio, PostgREST sinh API, trang `/sinh` dựng biểu mẫu từ API đó.
+- Thêm một trường lúc hệ thống đang chạy: ô nhập mới hiện ngay, không sửa dòng mã nào, không khởi động lại.
+- Báo cáo và mẫu in cũng là dữ liệu: khai báo một báo cáo theo cột vừa thêm, in phiếu từ mẫu có sẵn, không viết mã.
+- Bảng sinh ra vẫn theo luật của lõi: mỗi đơn vị chỉ thấy dòng của mình, mọi thay đổi vào sổ kiểm toán, lệnh gỡ bảo vệ
+  bị hủy.
+
+**Chuẩn bị** (trước buổi, xem checklist): profile `studio` đang chạy; bảng mẫu `sinh.yeu_cau` "Quản lý yêu cầu"
+có sẵn từ `make seed`; kiểu enum `sinh.muc_uu_tien` (`thấp`, `vừa`, `cao`) tạo sẵn trong Studio ở Database →
+Enumerated Types, để lúc diễn chỉ còn một thao tác thêm cột. Phải là enum: cột có `CHECK` thì `/sinh` chỉ hiện ô chữ,
+vì PostgREST không mô tả `CHECK`. Trên bản online, Studio chỉ nghe `127.0.0.1` của máy chủ nên máy trình chiếu mở
+đường hầm SSH từ trước ([`van-hanh.md`](van-hanh.md) mục "Ứng dụng sinh từ bảng"); trên máy dự phòng thì mở thẳng
+`http://127.0.0.1:3400`. `make seed` cũng tạo sẵn báo cáo "Yêu cầu theo trạng thái" và mẫu in "Phiếu yêu cầu" của
+bảng `yeu_cau` cho hai đơn vị mẫu.
+
+**Trên giao diện** (khoảng 2 phút):
+
+1. Tab `/sinh/#/yeu_cau`, đăng nhập sẵn bằng `vanthu` (đơn vị CNTT): menu có **Quản lý yêu cầu**; biểu mẫu có Tiêu
+   đề, Nội dung, Hạn xử lý, Trạng thái; danh sách bên dưới.
+2. Tab Studio, Table Editor, schema `sinh`, bảng `yeu_cau`: Insert column, tên `muc_uu_tien`, kiểu `muc_uu_tien`,
+   mặc định `vừa`, Description "Mức ưu tiên" (ô này là `COMMENT ON COLUMN`, trang dùng làm nhãn). Bấm Save.
+3. Quay lại tab `/sinh`, không tải lại: ô chọn **Mức ưu tiên** đã có, chữ đang gõ dở vẫn còn. Gõ tiêu đề "Máy in
+   tầng 3 hỏng", chọn `cao`, bấm Thêm: dòng mới lên đầu danh sách, có "Mức ưu tiên: cao".
+4. Menu **Báo cáo**, bấm Thêm: Tên "Yêu cầu theo mức ưu tiên", Bảng nguồn `yeu_cau`, Nhóm theo cột `muc_uu_tien`,
+   Phép tính `đếm`, Kiểu hiện `cột`. Ở dòng vừa thêm, bấm **Xem báo cáo**: ba nhóm `thấp`, `vừa`, `cao` theo thứ tự
+   của enum (nhóm không có dòng ghi 0), kèm bảng số; nhóm `cao` có yêu cầu vừa thêm. Cột thêm ở bước 2 đã là chiều
+   báo cáo, không sửa mã.
+5. Quay lại **Quản lý yêu cầu**, bấm **In** ở dòng "Máy in tầng 3 hỏng": trình duyệt tải về `yeu_cau-<id>.pdf`. Mở
+   tệp: khổ A4, tên đơn vị CNTT, quốc hiệu, tiêu ngữ, ngày in, tiêu đề "Phiếu yêu cầu", các giá trị của dòng (hạn xử
+   lý dạng `dd/mm/yyyy`).
+
+**Còn giờ, hoặc khi giám khảo hỏi:**
+
+6. Đăng nhập `vanthukt` (đơn vị Kinh tế): **Quản lý yêu cầu** không có dòng nào của đơn vị CNTT; **Xem báo cáo**
+   "Yêu cầu theo trạng thái" chỉ đếm dòng của đơn vị Kinh tế.
+7. Đăng nhập `quantri` (quản trị đơn vị CNTT) trong hồ sơ trình duyệt riêng (checklist T-5 phút), mở Sổ kiểm toán: dòng
+   thêm yêu cầu (bảng `sinh.yeu_cau`) nằm trong chuỗi băm như dòng của Văn phòng điện tử. Dòng `ddl` của lệnh thêm cột
+   không gắn đơn vị nào nên không hiện ở trang này.
+8. Trong Studio, thử tắt RLS của bảng `yeu_cau`: lệnh bị hủy, lỗi bắt đầu bằng `khung:`.
+9. Menu **Mẫu in**, sửa "Phiếu yêu cầu": thêm dòng `Mức ưu tiên: {{muc_uu_tien}}`, bấm Lưu, quay lại bấm **In**:
+   phiếu có dòng mới.
+
+**Nếu giám khảo hỏi:**
+
+- *"Hasura cũng sinh API, sao thêm PostgREST?"* Hasura giữ cho Văn phòng điện tử (GraphQL); PostgREST cho bảng sinh vì
+  nó thấy bảng, cột mới ngay và dựa hẳn vào RLS của khung ([`architecture.md`](architecture.md) QĐ-014;
+  [`du-thi/hoi-dap-hoi-dong.md`](du-thi/hoi-dap-hoi-dong.md) câu 19).
+- *"Vậy lõi là Supabase?"* Không: dùng Studio, postgres-meta của Supabase và PostgREST; phần của đội là khung và trang
+  `/sinh` (câu 20).
+- *"Ai được vào Studio?"* Chỉ người vận hành nền tảng, qua đường hầm SSH: Studio là chủ bảng, thấy dữ liệu mọi đơn vị.
+  Quản trị đơn vị không dùng Studio.
+- *"Có quy trình duyệt cho bảng này không?"* Chưa: quy trình vẫn là BPMN viết tay, khai trong manifest
+  ([`them-ung-dung.md`](them-ung-dung.md) mục 1.10). Signet không tự sinh toàn bộ backend.
+- *"Báo cáo, mẫu in có phải viết mã không?"* Không, với bảng sinh: cả hai là dòng dữ liệu, nhập bằng biểu mẫu chung;
+  khuôn văn bản đi của Văn phòng vẫn trong mã ([`du-thi/hoi-dap-hoi-dong.md`](du-thi/hoi-dap-hoi-dong.md) câu 21).
+- *"Mẫu có chèn được mã độc không?"* Mẫu là văn bản thuần, không phải HTML; giá trị thoát HTML; bộ dựng PDF chỉ tải
+  `data:` ([`them-ung-dung.md`](them-ung-dung.md) mục 8.7).
+
+**Còn gì chưa làm?** Bảng tạo trong Studio chưa nằm trong git; bảng sinh chưa có tệp đính kèm, thông báo, quy trình;
+báo cáo một cột nhóm, chưa xuất tệp; mẫu in chưa có bảng, ảnh; chưa có lệnh `make demo-sinh`.
+
+## Ngoài 4 nguyên lý: xem quy trình BPMN của một văn bản
+
+**Điều muốn chứng minh:**
+
+- Mỗi văn bản là một phiên quy trình trong Flowable, và người đọc được văn bản thì xem được chính phiên đó: trang văn
+  bản có mục **Sơ đồ quy trình** vẽ sơ đồ BPMN thật (`van-ban-den` hoặc `van-ban-di`), mỗi bước **Đã qua**, **Đang
+  chờ** hoặc **Chưa tới**.
+- Sơ đồ là tệp BPMN mà Flowable đang chạy, không phải ảnh vẽ lại: bố cục lấy từ phần DI của tệp trong
+  `services/svc-workflow/processes/`, trạng thái lấy từ lịch sử của phiên (`historic-activity-instances`).
+  Đường đã đi cũng tô cùng màu với bước đã qua.
+- Phần chạy ngầm cũng hiện: nhánh gợi ý giao việc chạy song song với bước chỉ đạo; timer quá hạn trên mép mỗi bước.
+- Quyền theo văn bản: Action `documentProcess` đọc văn bản bằng phiên của người gọi; ai không đọc được văn bản (khác
+  đơn vị, văn bản hạn chế không có tên) thì nhận 404 như khi đọc văn bản.
+- Đọc được không cần nhìn: danh sách **Các bước** bằng chữ dưới sơ đồ; ba trạng thái khác nhau cả ở nét viền chứ không
+  chỉ ở màu; trang có mục này vẫn qua quét axe (e2e `tro-nang.spec.ts`).
+
+**Chuẩn bị** (trước buổi, xem checklist): bản sẽ trình bày đã có #604, #605 và hai bản sửa #607 (sơ đồ cuộn ngang trong
+cột), #608 (trạng thái timer). Muốn thấy timer quá hạn bắn trong buổi thì máy đó đặt `MOC_SLA_DURATION` ngắn (vd `PT1M`)
+**trước khi** tạo văn bản demo, vì thời hạn gắn vào quy trình lúc khởi chạy. Văn thư (`vanthu`) và lãnh đạo đơn vị
+(`truongkhoa`) đăng nhập sẵn trong hai hồ sơ trình duyệt.
+
+**Trên giao diện** (khoảng 2 phút):
+
+1. `vanthu` vào sổ một văn bản đến (hoặc mở văn bản vừa vào sổ ở màn gợi ý giao việc). Trên trang văn bản, bấm mở
+   **Sơ đồ quy trình** ở cuối cột chính: "Đã vào sổ" đã qua; hai nhánh song song từ cổng `+`: "Gợi ý giao việc" (đã
+   qua sau vài giây) và "Cho ý kiến chỉ đạo" đang chờ (nền vàng, viền đậm). Dưới sơ đồ: chú giải ba trạng thái và
+   danh sách **Các bước**, mỗi bước ghi "Đã qua", "Đang chờ" hay "Chưa tới".
+2. `truongkhoa` mở việc chỉ đạo ngay trên trang văn bản, mở sẵn **Sơ đồ quy trình**, giao phòng chủ trì (Tổ Đào
+   tạo): sơ đồ tự tải lại, "Cho ý kiến chỉ đạo" và đường "Giao phòng chủ trì" đã qua, "Phân công xử lý" đang chờ;
+   "Xử lý văn bản" và "Đã lưu" vẫn chưa tới (viền đứt), đường "Lưu, không xử lý" vẫn mảnh, màu xám. Đây đúng là điều
+   e2e `van-ban-den.spec.ts` kiểm trên mỗi commit. Ở tab của người khác thì tải lại trang rồi mở mục.
+3. Nếu đã đặt `MOC_SLA_DURATION=PT1M`: quá một phút, timer trên mép "Phân công xử lý" bắn. Tải lại trang, mở mục:
+   danh sách bước có thêm "Quá hạn — Đã qua" (timer chưa bắn thì không có trong danh sách), đường từ timer tới "Nhắc
+   hạn, báo lãnh đạo" đổi màu. Bước nhắc hạn "Đang chờ" tới khi svc-workflow lấy việc (mỗi `MOC_SLA_POLL_INTERVAL_S`
+   giây, mặc định 5), rồi "Đã qua" và lãnh đạo phòng có thông báo nhắc hạn. "Phân công xử lý" vẫn đang chờ: timer
+   không cắt ngang bước.
+
+**Còn giờ, hoặc khi giám khảo hỏi:**
+
+4. Một văn bản đi đã bị trả lại một lần (màn ký số dùng `chuyenviendt` → `totruongdt` → `truongkhoa`): sơ đồ
+   `van-ban-di` có "Sửa dự thảo theo ý kiến" đã qua, và bước duyệt được trình lại đang chờ.
+5. Đăng nhập `vanthukt` (đơn vị Kinh tế): không mở được văn bản của đơn vị CNTT, nên cũng không xem được sơ đồ của nó.
+6. Bấm phím Tab tới khung sơ đồ: khung cuộn ngang được bằng phím mũi tên; rê chuột vào một bước thì thấy tên đầy đủ.
+
+**Nếu giám khảo hỏi:**
+
+- *"Sao không dùng bpmn-js?"* Giấy phép của bpmn.io không phải giấy phép OSI ([`architecture.md`](architecture.md)
+  QĐ-009). Sơ đồ là SVG tự vẽ từ DI của tệp BPMN, không thêm phụ thuộc.
+- *"Sao không lấy ảnh PNG của Flowable?"* Flowable REST không có giao diện, cổng chặn `/flowable-rest/*`; ảnh dựng
+  trong container khó đúng phông tiếng Việt. Trang chỉ gọi GraphQL như mọi chức năng khác.
+- *"Văn bản cũ, trước khi có DI, có vẽ được không?"* Có: bố cục đọc từ tệp hiện hành trong `processes/`, id bước giữ
+  nguyên nên phiên chạy trên định nghĩa cũ vẫn tô đúng. Đổi id bước ở bản sau thì phải đọc DI theo định nghĩa của
+  phiên.
+- *"Có sửa quy trình trên giao diện được không?"* Chưa: đây là trang xem. Quy trình vẫn viết BPMN XML bằng tay
+  ([`architecture.md`](architecture.md) QĐ-009).
+
+**Còn gì chưa làm?** Chỉ hai quy trình lõi; quy trình của ứng dụng cắm thêm (nghỉ phép, lịch giảng) chưa có sơ đồ.
+Tên bước lấy từ BPMN nên vẫn là tiếng Việt khi giao diện tiếng Anh. Không có trình sửa quy trình.
+
+## Ngoài 4 nguyên lý: giám sát quy trình — một đơn, một phiên, hai bản deploy
+
+**Điều muốn chứng minh:**
+
+- Mỗi văn bản, mỗi đơn gửi lên là một phiên quy trình trong Flowable. Lãnh đạo đơn vị thấy mọi phiên của đơn vị trên
+  trang **Giám sát quy trình** (`/quy-trinh`): văn bản đến, văn bản đi và đơn của ứng dụng cắm thêm, mỗi phiên kèm bản
+  deploy, người gửi, bước đang chờ và người đang giữ bước.
+- Phiên chạy thật, không phải ảnh: người duyệt bấm ở tab khác thì sơ đồ của phiên đổi bước sau vài giây (danh sách tự
+  làm mới 15 giây, phiên đang mở 5 giây), không tải lại trang.
+- Quy trình mở: ứng dụng vừa cài có sơ đồ ngay, vì sơ đồ vẽ từ chính tệp BPMN đã deploy của phiên đó.
+- Quy trình đổi được khi hệ thống đang chạy: cài lại ứng dụng với BPMN thêm một bước thì Flowable tạo bản deploy 2; đơn
+  gửi sau chạy bản 2, đơn đang dở vẫn chạy bản 1 tới hết, cả hai trên cùng một màn.
+- Chỉ đọc khung quy trình: không biến thô, không trích yếu văn bản, không dữ liệu form. Hai Action chỉ cho vai trò
+  `director`; phiên của đơn vị khác trả 404 như phiên không có.
+
+**Chuẩn bị** (trước buổi, xem checklist): bản sẽ trình bày đã có #619, #620; Đơn nghỉ phép đã cài bằng tệp gốc
+(`python3 scripts/moc.py app install apps/nghi-phep/app.yaml`). Bước 4 đổi quy trình của ứng dụng cho mọi người dùng
+của bản đó, nên làm trên máy dự phòng; trên bản online chỉ làm khi Nam chọn giờ, và cài lại tệp gốc ngay sau buổi
+(mục Dọn dẹp). Mỗi tài khoản một hồ sơ trình duyệt: `truongkhoa` mở sẵn `/quy-trinh`; `giangvienktpm` và
+`truongbmktpm` (cùng Bộ môn KTPM) mở sẵn `/nghi-phep/`; `vanthu` mở `/nghi-phep/` nếu định làm bước 5. Terminal ở
+thư mục mã nguồn.
+
+**Trên giao diện** (khoảng 3 phút):
+
+1. `truongkhoa` mở **Giám sát quy trình**, lọc **Đang chạy**: các phiên văn bản đến, văn bản đi của đơn vị; mỗi dòng
+   có bản (v1, v2…), người gửi, bước đang chờ và người giữ bước (hoặc "chưa ai nhận").
+2. `giangvienktpm` gửi một đơn nghỉ phép 2 ngày làm việc. Trong 15 giây (hoặc bấm Làm mới) trang giám sát có dòng
+   "Đơn nghỉ phép", chip "ứng dụng nghi-phep", v1, đang chờ "Trưởng phòng duyệt". Bấm vào: sơ đồ của ứng dụng, không
+   ai vẽ riêng cho trang này; "Nhân viên gửi đơn" đã qua, "Trưởng phòng duyệt" đang chờ; dưới là mã phiên Flowable và
+   các bước theo thời gian.
+3. `truongbmktpm` mở **Việc cần duyệt**, chọn Đồng ý, gửi. Trên tab lãnh đạo, trong 5 giây: "Trưởng phòng duyệt" đã
+   qua, đường "Đồng ý, tới 3 ngày" đổi màu, phiên tới "Đã duyệt" và hiện "Đã xử lý". Lọc **Đã xong** để thấy lại nó.
+4. `giangvienktpm` gửi thêm một đơn (đơn B), chưa ai duyệt. Ở terminal, thay BPMN của ứng dụng bằng bản 2 (thêm bước
+   "Văn thư kiểm tra đơn" trước bước trưởng phòng) rồi cài lại:
+
+   ```bash
+   cp apps/nghi-phep/demo/don-nghi-phep.v2.bpmn20.xml apps/nghi-phep/workflow/don-nghi-phep.bpmn20.xml
+   python3 scripts/moc.py app install apps/nghi-phep/app.yaml --dry-run   # bước quy trình: "sẽ triển khai …"
+   python3 scripts/moc.py app install apps/nghi-phep/app.yaml
+   ```
+
+   `giangvienktpm` gửi đơn C. Trang giám sát: đơn C là **v2**, đang chờ "Văn thư kiểm tra đơn"; đơn B vẫn **v1**, vẫn
+   chờ "Trưởng phòng duyệt". Bấm đơn C: sơ đồ có thêm bước, cổng "Đơn hợp lệ?" và kết thúc "Văn thư trả lại"; bấm
+   đơn B: sơ đồ bản 1. Không khởi động lại dịch vụ nào, không đơn nào hỏng.
+
+**Còn giờ, hoặc khi giám khảo hỏi:**
+
+5. `vanthu` mở **Việc cần duyệt** ở `/nghi-phep/`, đồng ý đơn C: trang giám sát chuyển đơn C sang "Trưởng phòng
+   duyệt". `truongbmktpm` duyệt đơn B: đơn B đi hết bản 1, không qua văn thư.
+6. Tài khoản không phải lãnh đạo đơn vị (vd `truongbmktpm`) không có mục **Giám sát quy trình**; gõ thẳng
+   `/quy-trinh` thì trang báo chỉ lãnh đạo đơn vị xem được, Hasura từ chối hai Action của vai trò đó.
+
+**Dọn dẹp sau buổi** (trên máy đã làm bước 4):
+
+```bash
+git checkout -- apps/nghi-phep/workflow/don-nghi-phep.bpmn20.xml
+python3 scripts/moc.py app install apps/nghi-phep/app.yaml
+```
+
+Tệp gốc thành bản mới nhất (bản 3, cùng nội dung bản 1); đơn mới lại đi thẳng tới trưởng phòng. Đơn còn dở trên bản 2
+vẫn chờ văn thư: `vanthu` duyệt nốt.
+
+**Nếu giám khảo hỏi:**
+
+- *"Đây có phải giao diện của Flowable?"* Không. Flowable REST không có giao diện, cổng chặn `/flowable-rest/*`. Trang
+  gọi hai Hasura Action `processInstances`, `processInstance`; svc-workflow đọc lịch sử Flowable, lọc theo biến
+  `tenantId` của phiên, đọc BPMN của đúng bản deploy qua bộ kiểm XML như lúc cài.
+- *"Sao đơn cũ không chạy bản mới?"* Flowable gắn mỗi phiên với định nghĩa lúc khởi chạy, nên đổi quy trình không làm
+  hỏng đơn đang dở. Chuyển phiên cũ sang bản mới (process migration) chưa làm.
+- *"Ai viết bản 2?"* Người làm ứng dụng, bằng trình vẽ BPMN bất kỳ hay sửa XML; lõi kiểm danh sách trắng lúc cài
+  ([`du-thi/hoi-dap-hoi-dong.md`](du-thi/hoi-dap-hoi-dong.md) câu 15, 22). Bản 2 của buổi demo có test chạy đúng bộ
+  kiểm đó (`services/svc-workflow/tests/test_app_bpmn.py`).
+- *"Có lộ dữ liệu đơn không?"* Không: trang chỉ có khung quy trình và tên người theo danh bạ; nội dung đơn, văn bản vẫn
+  theo quyền của từng ứng dụng.
+
+**Còn gì chưa làm?** Trang chỉ xem: chưa hủy, chuyển hay giao lại phiên; chưa lọc theo ứng dụng hay người gửi; chưa
+chuyển phiên cũ sang bản mới; tên bước lấy từ BPMN nên vẫn là tiếng Việt khi giao diện tiếng Anh.
+
 ## Phương án dự phòng
 
-Bản trình diễn chính là bản online <https://signet.htechcs.com>: laptop của đội chạy bản cài `/opt/moc`, ra Internet
-qua Cloudflare Tunnel (profile `tunnel`, [`trien-khai.md`](trien-khai.md) mục 5b). Hỏng thì lùi theo thứ tự **bản
+Bản trình diễn chính là bản online <https://signet.htechcs.com>: từ 31/10/2026 là bản cài `/opt/moc` trên một máy
+Windows qua WSL2 (Ubuntu 24.04, không có systemd), ra Internet qua Cloudflare Tunnel (profile `tunnel`,
+[`trien-khai.md`](trien-khai.md) mục 5b). Reconciler chạy mỗi phút bằng cron của người dùng `moc`, theo thẻ phát hành:
+thẻ mới thì tự sao lưu, nâng cấp, lỗi thì tự lùi về bản trước ([`git_flow.md`](git_flow.md) mục 7). Laptop chạy bản
+online tới 31/10 vẫn giữ bản cài `/opt/moc`, là máy lùi về của bản online. Hỏng thì lùi theo thứ tự **bản
 online → máy dự phòng chạy tại chỗ → video quay sẵn**, không gỡ lỗi trước hội đồng quá một phút. Trên bản cài, lệnh là
 `python3 scripts/…` và `docker compose …` trong `/opt/moc` (bản cài không có `Makefile`); trên máy dự phòng là `make …`
 trong thư mục mã nguồn. Kịch bản 5 phút ở [`dac-ta-san-pham.md`](dac-ta-san-pham.md) §7 có cột dự phòng cho từng màn.
@@ -944,8 +1169,8 @@ chạy không tải được tệp hay cổng ngắt vài giây:
 
 **Mất Internet hoặc Cloudflare** (trang online không mở được, hoặc hiện trang lỗi của Cloudflare):
 
-- Chỉ mạng phòng thi hỏng: cho máy trình chiếu dùng 4G của điện thoại (phát Wi-Fi), mở lại bản online. Laptop chạy
-  bản online vẫn sống thì `cloudflared` tự nối lại khi mạng bên đó về, không phải làm gì trên laptop.
+- Chỉ mạng phòng thi hỏng: cho máy trình chiếu dùng 4G của điện thoại (phát Wi-Fi), mở lại bản online. Máy chạy bản
+  online vẫn sống thì `cloudflared` tự nối lại khi mạng bên đó về, không phải làm gì trên máy đó.
 - Không chờ được: sang máy dự phòng.
 
 **Máy dự phòng** (dựng từ hôm trước theo checklist): cùng bản phát hành, `MOC_PUBLIC_URL=http://localhost:8080`, đã
@@ -958,20 +1183,26 @@ chạy không tải được tệp hay cổng ngắt vài giây:
 - Mã QR trên văn bản phát hành ở máy này trỏ về `localhost`, điện thoại của giám khảo không mở được: thay bằng mở
   `/xac-thuc` trên máy trình chiếu, nhập mã tra cứu hoặc thả tệp PDF vào.
 
-**Laptop chạy bản online tắt, treo hoặc khởi động lại:**
+**Máy chạy bản online tắt, treo hoặc khởi động lại:**
 
-- Khởi động lại được: Docker chạy lại mọi container (`restart: unless-stopped`) khi dịch vụ Docker bật cùng máy, két
-  tự mở khóa, không phải nhập gì. Trong `/opt/moc`: `docker compose ps` tới khi không còn dịch vụ nào `starting` hay
-  `unhealthy` (ClamAV nạp chữ ký khoảng một phút); thiếu container hay còn `unhealthy` thì
-  `python3 scripts/reconcile.py --heal-only`.
+- Windows khởi động lại xong, tài khoản Windows của máy phải **đăng nhập**: chưa ai đăng nhập thì Signet chưa lên.
+  Tác vụ Task Scheduler lúc đăng nhập hiện chỉ bật SSH của Ubuntu; Docker và cron **chưa tự bật**. Mở Ubuntu-24.04
+  trên máy đó (hoặc SSH vào) rồi chạy `sudo /usr/local/sbin/signet-khoi-dong.sh`: script chạy `service ssh start`,
+  `service cron start`, `service docker start`. Docker lên thì chạy lại mọi container (`restart: unless-stopped`),
+  két tự mở khóa; cron lại chạy reconciler mỗi phút. Cách dựng máy không có systemd: [`trien-khai.md`](trien-khai.md)
+  mục 7, đoạn "Máy không có systemd".
+- Trong WSL, ở `/opt/moc`: `docker compose ps` tới khi không còn dịch vụ nào `starting` hay `unhealthy` (ClamAV nạp
+  chữ ký khoảng một phút); thiếu container hay còn `unhealthy` thì `python3 scripts/reconcile.py --heal-only`.
 - Vài phút chưa lên: máy dự phòng, hoặc video.
 - Chỉ máy trình chiếu hỏng: bản online mở được từ bất kỳ máy nào có trình duyệt (máy của thành viên khác, máy của
   BTC); `giamkhao` không cần TOTP.
 
 **AI chậm hoặc không có:**
 
-- Câu trích nguyên văn hiện trước (dưới một giây, không cần mô hình), khối "Trả lời của trợ lý" tới sau: trên bản
-  online (đo 23/10/2026) mô hình viết mất p50 8,9 giây, p95 21,1 giây. Chờ lâu thì bấm "Dừng", trang giữ câu trích.
+- Lúc mô hình đang viết, trang chỉ hiện dòng "Đang soạn câu trả lời từ n đoạn văn bản tìm được…" kèm số giây và nút
+  "Dừng", chưa hiện câu trích: đo ngày 23/10/2026 trên laptop i5-12500H chạy bản online tới 31/10, mô hình viết mất p50
+  8,9 giây, p95 21,1 giây; máy Windows chạy bản online hiện nay chưa đo. Chờ lâu thì bấm "Dừng": trang hiện ngay câu
+  trích nguyên văn (không cần mô hình).
 - Lần hỏi đầu sau một lúc không dùng chậm hơn vì phải nạp lại mô hình: Ollama chỉ giữ mô hình trong RAM 30 phút sau
   lần dùng cuối (`OLLAMA_KEEP_ALIVE`). Hỏi thử một câu trước màn AI.
 - Mô hình làm cả máy chậm, hay Ollama lỗi: `docker compose --profile ai stop ollama`; `svc-files` dò lại trong 60 giây
@@ -991,7 +1222,8 @@ chạy không tải được tệp hay cổng ngắt vài giây:
 
 **Một bước demo báo lỗi:**
 
-- Lệnh dừng ở bước sai, in tên bước, thoát 1. Chạy lại ngay được: mỗi màn chạy lại bao nhiêu lần cũng được.
+- Lệnh dừng ở bước sai, in tên bước, thoát 1. Chạy lại ngay được: mỗi màn chạy lại bao nhiêu lần cũng được, trừ
+  `nong-lanh` (đầu tệp).
 - Dịch vụ chết hay `unhealthy`: `make ps` (bản cài: `docker compose ps`), rồi một lượt tự phục hồi
   `python3 scripts/reconcile.py --heal-only`; xem lỗi bằng `docker compose logs --tail 50 <dịch vụ>`.
 - Vẫn lỗi: bỏ màn đó, mở lượt CI xanh của đúng commit đang chạy — các job "Chạy thử: luong-chinh", "Chạy thử: ai",
@@ -999,6 +1231,11 @@ chạy không tải được tệp hay cổng ngắt vài giây:
 - Dữ liệu demo hỏng tới mức không dùng được: khôi phục lượt sao lưu lấy hôm trước,
   `python3 scripts/moc.py backup restore <lượt>` (hỏi lại trước khi thay dữ liệu; Signet dừng trong lúc khôi phục). Chỉ
   làm khi còn thời gian, không thì sang máy dự phòng.
+
+**Màn ứng dụng sinh từ bảng hỏng** (Studio không mở, ô mới không hiện sau khi bấm F5, bấm Thêm, Xem báo cáo hay In báo
+lỗi): sang video của màn này quay lúc tập, nói rõ đó là bản quay. Không mở terminal sửa trước hội đồng. Sau buổi, trong
+Studio: xóa dòng "Yêu cầu theo mức ưu tiên" của bảng `bao_cao` (`/sinh` chưa xóa dòng), xóa cột `muc_uu_tien`, trả mẫu
+"Phiếu yêu cầu" về như cũ nếu đã sửa, để lần sau diễn lại được.
 
 **Video quay sẵn:** lớp cuối, không phụ thuộc mạng hay máy chủ. Lưu trên máy trình chiếu và một USB, không đưa vào
 repo ([`git_flow.md`](git_flow.md)).
@@ -1008,6 +1245,10 @@ repo ([`git_flow.md`](git_flow.md)).
 ### T-1 ngày
 
 - [ ] Bản online chạy đúng bản phát hành sẽ trình bày (`cat /opt/moc/VERSION`); CI của commit đó xanh.
+- [ ] Tạm dừng tự nâng cấp để không lượt nâng cấp nào chạy trong buổi demo: trong WSL, `sudo crontab -u moc -e`, thêm
+      `#` trước dòng `reconcile.py`. Không đẩy thẻ phát hành mới trước buổi demo. Trong lúc dừng, tự phục hồi mỗi phút
+      cũng dừng: dịch vụ chết thì gọi tay `python3 scripts/reconcile.py --heal-only` (màn `tu-phuc-hoi` tự gọi lượt
+      này, không cần cron). Xong buổi trình diễn thì bỏ `#` để bật lại.
 - [ ] Trên bản online, trong `/opt/moc`: `python3 scripts/smoke.py`, `python3 scripts/moc.py audit verify`; chạy một
       lượt mỗi màn sẽ trình diễn (`python3 scripts/demo.py <màn>`) cho dữ liệu có sẵn; đo lại trợ lý bằng
       `python3 scripts/demo.py do-hoi-dap`.
@@ -1020,7 +1261,21 @@ repo ([`git_flow.md`](git_flow.md)).
       hỏi đáp, kiểm dịch, tự phục hồi. Chép vào máy trình chiếu và USB.
 - [ ] Điện thoại: ứng dụng xác thực đã thêm khóa của tài khoản mẫu (khóa do `make totp` in ra), giờ đặt tự động; một
       máy có 4G để phát Wi-Fi.
-- [ ] Laptop chạy bản online và máy trình chiếu: tắt chế độ ngủ, hoãn cập nhật hệ điều hành, cắm sạc.
+- [ ] Máy chạy bản online và máy trình chiếu: tắt chế độ ngủ, hoãn cập nhật hệ điều hành (máy Windows khởi động lại
+      thì phải có người đăng nhập, xem [phương án dự phòng](#phương-án-dự-phòng)); máy trình chiếu cắm sạc.
+- [ ] Màn ứng dụng sinh từ bảng: bản sẽ trình bày (online và máy dự phòng) đã có #565, #569, #563, #564 và bật profile
+      `studio`; cài trang nếu chưa có (`python3 scripts/moc.py app install apps/sinh/app.yaml`); `/sinh/` mở được
+      **Quản lý yêu cầu**; kiểu enum `sinh.muc_uu_tien` đã có; cột `muc_uu_tien` chưa có (lần tập trước đã thêm thì
+      xóa cột trong Studio, giữ kiểu enum). Bản đó có cả #592, #591 (báo cáo), #596, #593 (mẫu in) và đã chạy
+      `make seed` sau khi nâng cấp; bảng `bao_cao` chưa có "Yêu cầu theo mức ưu tiên", mẫu "Phiếu yêu cầu" như của
+      `make seed` (lần tập trước đã thêm, sửa thì xóa, sửa lại trong Studio).
+- [ ] Màn xem quy trình BPMN: bản sẽ trình bày đã có #604, #605, #607, #608. Muốn thấy timer quá hạn bắn trong buổi thì
+      đặt `MOC_SLA_DURATION=PT1M` trong `.env` của máy đó, `docker compose up -d svc-workflow`, rồi mới tạo văn bản demo
+      (giá trị chỉ áp cho quy trình khởi chạy sau khi đổi). Mỗi bước của văn bản tạo trong lúc này nhắc sau 1 phút, báo
+      lãnh đạo sau 2 phút; xong buổi thì trả về giá trị cũ. Trên bản online, Nam chọn giờ đổi.
+- [ ] Màn giám sát quy trình: bản sẽ trình bày đã có #619, #620; Đơn nghỉ phép cài bằng tệp gốc (`app list`), trang
+      `/quy-trinh` mở được bằng `truongkhoa`. Lần tập trước đã cài bản 2 thì làm mục Dọn dẹp của màn đó. Bước cài bản 2
+      chỉ làm trên máy dự phòng, hoặc trên bản online vào giờ Nam chọn.
 
 ### T-1 giờ
 
@@ -1032,13 +1287,14 @@ repo ([`git_flow.md`](git_flow.md)).
       (mặc định 30). Nhiều giám khảo cùng quét QR thì dùng 4G, hoặc nâng giới hạn trong `/opt/moc/.env` rồi
       `docker compose up -d apisix` (chỉ trên máy demo).
 - [ ] Máy dự phòng đang chạy (`make ps`), đã đăng nhập sẵn; video mở sẵn, dừng ở khung đầu.
+- [ ] Màn ứng dụng sinh từ bảng: mở đường hầm SSH tới Studio trên máy trình chiếu; tab Studio ở bảng
+      `sinh.yeu_cau`, tab `/sinh` đăng nhập sẵn `vanthu`.
 
 ### T-5 phút
 
 - [ ] Hỏi trợ lý một câu trên bản online để mô hình nằm sẵn trong RAM.
 - [ ] Mỗi tài khoản sẽ dùng (văn thư, lãnh đạo, `giamkhao`) mở trong một hồ sơ trình duyệt riêng hoặc một trình duyệt
-      khác — các cửa sổ ẩn danh dùng chung phiên đăng nhập; mở sẵn trang cần dùng, thêm tab `/xac-thuc` và "Hỏi đáp
-      văn bản".
+      khác — các cửa sổ ẩn danh dùng chung phiên đăng nhập; mở sẵn trang cần dùng, thêm tab `/xac-thuc` và "Hỏi đáp".
 - [ ] Terminal ở `/opt/moc` (máy dự phòng: thư mục mã nguồn), gõ sẵn lệnh của màn demo đầu tiên.
 - [ ] Tắt thông báo của hệ điều hành, phóng to chữ trình duyệt.
 - [ ] Nhắc nhau thứ tự lùi: bản online → máy dự phòng → video.

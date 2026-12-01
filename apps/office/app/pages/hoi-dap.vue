@@ -22,16 +22,21 @@ import { ApiError } from '~/composables/useApi'
 import type { AskBody, AskResult, AskSource } from '~/composables/useApi'
 import {
   ASK_ROLES, MAX_QUESTION, SCOPE_PARAM, SUGGEST_GROUPS, blocks, canView, citeLabel, cleanQuestion, fallbackSuggestions,
-  hasMask, inAssistant, needsGenerate, pageUrl, previousFor, scopeOf, searched, sourceAnchor, tidy,
+  declined, hasMask, inAssistant, isIntro, needsGenerate, pageUrl, plainIntro, previousFor, scopeOf, sourceAnchor,
+  tidy, writingKey,
 } from '~/utils/answer'
+import {
+  type Chat, type SavedTurn, dropChat, historyKey, newChatId, putChat, readChats, titleOf,
+} from '~/utils/chatHistory'
 
 // Hỏi đáp trên kho văn bản (F4.2). Trợ lý moc-assistant (svc-files) chỉ tìm trong các văn bản người hỏi được xem,
 // văn bản hạn chế không bao giờ vào chỉ mục. Hai pha cho mỗi câu hỏi: extract trả ngay câu trích nguyên văn kèm
 // nguồn "số ký hiệu · tr. n" (< 1 giây, không cần mô hình); nếu mô hình sẵn sàng (ai_available) thì tự gọi generate
 // với cùng ask_id — mô hình viết câu trả lời có trích dẫn [n] trong 15–40 giây, bấm Dừng hoặc Esc thì thôi, câu trích
-// vẫn còn đó. Danh sách chỉ giữ trong bộ nhớ trang (tối đa 10), không lưu ở đâu cả. Câu hỏi mới gửi kèm câu hỏi của
+// vẫn còn đó. Trang giữ tối đa 10 lượt; các cuộc trò chuyện lưu trong trình duyệt này theo tài khoản
+// (utils/chatHistory.ts), không lưu ở máy chủ, đăng xuất là xóa. Câu hỏi mới gửi kèm câu hỏi của
 // lượt ngay trước cùng phạm vi (previous) để svc-files hiểu câu nối tiếp ("Còn khoa Kinh tế thì sao?"); bộ định tuyến
-// của svc-files trả đường đã chọn (route) và câu đã ghép (rewritten), trang hiện thành dòng "Đã hiểu là câu hỏi về: …".
+// của svc-files trả đường đã chọn (route), trang dùng nó để nói đúng bước đang chờ (utils/answer.ts, writingKey).
 // Mở từ nút "Hỏi về văn bản này" (?van_ban=<id>) thì chỉ hỏi trong văn bản đó; nhãn nguồn mở tệp đúng trang được trích.
 // Bố cục như một cuộc trò chuyện: một cột giữa vùng làm việc, câu hỏi cũ ở trên, mới ở dưới, khung soạn câu hỏi dính
 // đáy màn hình (main.css, mục "Hỏi đáp").
@@ -129,6 +134,7 @@ const announce = ref('')                                   // vùng aria-live: �
 const now = ref(Date.now())
 
 const searching = computed(() => turns.value.some((x) => x.phase === 'searching'))
+const busy = computed(() => searching.value || turns.value.some((x) => x.gen === 'waiting' || x.gen === 'running'))
 const ready = computed(() => allowed.value && !searching.value && cleanQuestion(text.value).length > 0)
 const find = (key: number) => turns.value.find((x) => x.key === key)
 
@@ -160,7 +166,9 @@ function askError(e: unknown): string {
 }
 
 function warningTexts(res: AskResult): string[] {
-  return res.warnings.filter((code) => te(`assist.warning.${code}`)).map((code) => t(`assist.warning.${code}`))
+  // model_declined: khối "không tìm thấy" đã nói thay
+  return res.warnings.filter((code) => code !== 'model_declined' && te(`assist.warning.${code}`))
+    .map((code) => t(`assist.warning.${code}`))
 }
 
 function body(turn: Turn, mode: 'extract' | 'generate'): AskBody {
@@ -175,9 +183,6 @@ function body(turn: Turn, mode: 'extract' | 'generate'): AskBody {
   }
 }
 
-// Dòng "Đã hiểu là câu hỏi về: …" của một lượt: chỉ khi svc-files có bộ định tuyến (trả route); mã lý do để ở title
-const understood = (res: AskResult) =>
-  (res.route ? t('assist.understood', { route: t(`assist.route.${res.route}`) }) : '')
 const outOfScope = (res: AskResult) => res.route === 'ngoai_pham_vi'
 
 function onKey(e: KeyboardEvent) {
@@ -258,21 +263,15 @@ async function search(key: number) {
   if (!cur) return
   cur.result = res
   cur.phase = 'shown'
-  if (res.status === 'no_evidence') {
-    say(outOfScope(res) ? t('assist.outOfScope') : t('assist.noEvidence'))
+  // mô hình sẵn sàng thì mọi câu trả lời đều do mô hình viết: lượt extract chỉ là căn cứ và chữ dự phòng
+  if (needsGenerate(res)) {
+    say(t('assist.live.generating'))
+    queueGenerate(key)
     return
   }
-  if (blocks(res).direct) {
-    say(t('assist.live.answered'))
-    return
-  }
-  const found = t('assist.live.found', { n: res.sources.length })
-  if (!needsGenerate(res)) {
-    say(found)
-    return
-  }
-  say(`${found} ${t('assist.live.generating')}`)
-  queueGenerate(key)
+  if (res.status === 'no_evidence') say(outOfScope(res) ? t('assist.outOfScope') : t('assist.noEvidence'))
+  else if (blocks(res).direct) say(t('assist.live.answered'))
+  else say(t('assist.live.found', { n: res.sources.length }))
 }
 
 function queueGenerate(key: number) {
@@ -321,6 +320,14 @@ async function generate(key: number, ctrl: AbortController) {
   } finally {
     if (controllers.get(key) === ctrl) controllers.delete(key)
   }
+}
+
+// câu trả lời là lời mô hình tổng hợp từ các đoạn tìm được: lúc mô hình đang viết chỉ hiện dòng "đang soạn", không
+// hiện câu trích rồi thay. Câu trích (chọn bằng thuật toán) chỉ là câu trả lời khi không có mô hình, mô hình quá hạn,
+// hỏng hay bị dừng; mô hình thấy các đoạn không trả lời câu hỏi (declined) thì nói không tìm thấy, đoạn tìm được để
+// gập. Lời giới thiệu trợ lý: hỏng hay dừng thì chữ soạn sẵn là câu trả lời, không kèm thông báo
+function modelWriting(turn: Turn): boolean {
+  return turn.gen === 'waiting' || turn.gen === 'running'
 }
 
 function stop(key: number) {
@@ -398,6 +405,100 @@ function metaLine(s: AskSource): string {
 const took = (res: AskResult) => t('assist.took', { s: fmtNumber(Math.round(Number(res.duration_ms) / 100) / 10) })
 const stateOf = (turn: Turn) => (turn.phase === 'shown' ? turn.result?.status ?? 'error' : turn.phase)
 
+// Lịch sử trò chuyện (utils/chatHistory.ts): lưu trong trình duyệt này theo tài khoản, mỗi khi một lượt xong (tìm xong
+// không cần viết, viết xong, dừng, lỗi viết). Tải lại trang trong cùng thẻ thì mở lại cuộc đang dở (mã cuộc giữ ở
+// sessionStorage); thẻ mới bắt đầu cuộc mới, các cuộc cũ ở nút "Lịch sử trò chuyện"
+const CURRENT_CHAT = 'sg-hoi-dap-cuoc'
+const chats = ref<Chat[]>([])
+const chatId = ref(newChatId())
+const chatKey = computed(() => (claims.value ? historyKey(claims.value.tenantId, claims.value.userId) : null))
+let savedSig = ''       // các lượt đã lưu của cuộc đang mở: mở lại một cuộc cũ không làm nó thành mới nhất
+
+function historyStore(): Storage | null {
+  try { return window.localStorage } catch { return null }
+}
+function rememberChat(id: string | null) {
+  try {
+    if (id) sessionStorage.setItem(CURRENT_CHAT, id)
+    else sessionStorage.removeItem(CURRENT_CHAT)
+  } catch { /* trình duyệt chặn lưu trữ */ }
+}
+const signature = (saved: SavedTurn[]) => saved.map((s) => `${s.result.ask_id}:${s.result.answer?.source ?? ''}`).join()
+
+function persist() {
+  const store = historyStore()
+  const key = chatKey.value
+  const saved: SavedTurn[] = turns.value
+    .filter((x) => x.phase === 'shown' && x.result && x.gen !== 'waiting' && x.gen !== 'running')
+    .map((x) => ({ question: x.question, direction: x.direction, year: x.year, document: x.document,
+      ...(x.previous ? { previous: x.previous } : {}), result: x.result! }))
+  const sig = signature(saved)
+  if (!store || !key || !saved.length || sig === savedSig) return
+  savedSig = sig
+  chats.value = putChat(store, key, { id: chatId.value, title: titleOf(saved[0]!.question), updated: Date.now(),
+    turns: saved })
+  rememberChat(chatId.value)
+}
+watch(() => turns.value.map((x) => `${x.key}:${x.phase}:${x.gen}`).join(), persist)
+
+function leaveChat() {
+  for (const ctrl of controllers.values()) ctrl.abort()
+  closeViewer()
+}
+
+function openChat(chat: Chat) {
+  leaveChat()
+  const restored: Turn[] = []
+  for (const s of chat.turns) {
+    try {
+      const result = tidy(s.result)
+      restored.push({
+        key: nextKey++, question: s.question, direction: s.direction, year: s.year, document: s.document,
+        previous: s.previous, phase: 'shown', result, error: '', gen: blocks(result).model ? 'done' : 'idle',
+        genError: '', started: 0, showExtract: hasMask(blocks(result).model?.text), opened: [],
+      })
+    } catch { /* lượt sai dạng: bỏ */ }
+  }
+  chatId.value = chat.id
+  savedSig = signature(chat.turns)
+  turns.value = restored
+  rememberChat(chat.id)
+  say(t('assist.chats.opened', { title: chat.title }))
+}
+
+function freshChat() {
+  leaveChat()
+  turns.value = []
+  chatId.value = newChatId()
+  savedSig = ''
+  rememberChat(null)
+  nextTick(() => field.value?.focus())
+}
+
+function pickChat(id: string) {
+  const chat = chats.value.find((c) => c.id === id)
+  if (chat && !busy.value) openChat(chat)
+}
+
+function removeChat(id: string) {
+  const store = historyStore()
+  const key = chatKey.value
+  if (!store || !key) return
+  chats.value = dropChat(store, key, id)
+  if (id === chatId.value) freshChat()
+}
+
+onMounted(() => {
+  const store = historyStore()
+  const key = chatKey.value
+  if (!store || !key) return
+  chats.value = readChats(store, key)
+  let current: string | null = null
+  try { current = sessionStorage.getItem(CURRENT_CHAT) } catch { /* trình duyệt chặn lưu trữ */ }
+  const chat = current ? chats.value.find((c) => c.id === current) : undefined
+  if (chat && !turns.value.length) openChat(chat)
+})
+
 onMounted(() => window.addEventListener('keydown', onEscape))
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onEscape)
@@ -411,6 +512,10 @@ onBeforeUnmount(() => {
   <div class="sg-ask" :class="{ 'is-empty': !turns.length }">
     <header class="sg-ask-head">
       <h1>{{ t('assist.title') }}</h1>
+      <AssistHistory
+        v-if="allowed" :chats="chats" :current="chatId" :busy="busy" :has-turns="turns.length > 0"
+        @fresh="freshChat" @pick="pickChat" @remove="removeChat"
+      />
     </header>
 
     <!-- trình đọc màn hình: đang tìm, tìm thấy mấy đoạn, đã trả lời, không tìm thấy, lỗi -->
@@ -472,39 +577,12 @@ onBeforeUnmount(() => {
           <div class="sg-turn-a">
             <p class="sg-turn-by">
               <b>{{ t('assist.answerBy') }}</b>
-              <template v-if="turn.result">
-                <span
-                  v-if="searched(turn.result.route)" class="chip bg-stone-100 text-stone-700" data-testid="ask-mode"
-                >
-                  {{ turn.result.semantic ? t('assist.semantic') : t('assist.keyword') }}
-                </span>
-                <span class="tabular-nums">{{ took(turn.result) }}</span>
-              </template>
+              <span v-if="turn.result" class="tabular-nums">{{ took(turn.result) }}</span>
             </p>
-            <!-- bộ định tuyến: trợ lý đã hiểu câu hỏi là loại nào, câu nối tiếp đã ghép với câu trước thành câu gì -->
-            <p
-              v-if="turn.result && understood(turn.result)" class="sg-turn-route" data-testid="ask-route"
-              :data-route="turn.result.route"
-              :title="turn.result.route_reason
-                ? t('assist.routeReason', { code: turn.result.route_reason }) : undefined"
-            >
-              <span>{{ understood(turn.result) }}</span>
-              <span v-if="turn.result.rewritten" data-testid="ask-rewritten">
-                {{ t('assist.rewritten', { text: turn.result.rewritten }) }}
-              </span>
-            </p>
-
             <!-- đang tìm: chỗ của câu trả lời giữ sẵn bằng vài vạch xám -->
             <div v-if="turn.phase === 'searching'" class="sg-turn-wait">
               <p>
-                <svg
-                  class="h-4 w-4 text-brand-700 motion-safe:animate-spin" viewBox="0 0 24 24" fill="none"
-                  aria-hidden="true"
-                >
-                  <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
-                  <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z" />
-                </svg>
-                {{ t('assist.searching') }}
+                <WaitMark motion="trace">{{ t('assist.searching') }}</WaitMark>
               </p>
               <div class="sg-turn-skeleton" aria-hidden="true"><span /><span /><span /></div>
             </div>
@@ -527,12 +605,29 @@ onBeforeUnmount(() => {
               </button>
             </div>
 
+            <!-- mô hình đang viết lời đáp: chỉ dòng trạng thái, không hiện chữ của lượt extract rồi thay -->
+            <div v-else-if="turn.result && modelWriting(turn)" data-testid="ask-generating" class="sg-turn-writing">
+              <!-- dấu ấn một lần khi khối hiện ra, rồi thở tới khi có câu trả lời -->
+              <WaitMark motion="breathe" stamp class="font-medium">
+                {{ turn.gen === 'waiting' ? t('assist.waiting')
+                  : t(writingKey(turn.result), { n: turn.result.sources.length }) }}
+              </WaitMark>
+              <span v-if="turn.gen === 'running'" class="text-stone-500 tabular-nums">
+                {{ t('assist.elapsed', { s: elapsed(turn) }) }}
+              </span>
+              <button type="button" class="btn-secondary ml-auto !px-2.5 !py-1 !text-xs" @click="stop(turn.key)">
+                {{ t('assist.stop') }}
+              </button>
+            </div>
+
             <template v-else-if="turn.result">
               <!-- không có căn cứ: câu giống hệt nhau dù văn bản không tồn tại hay người hỏi không được xem. Câu hỏi
                    ngoài phạm vi (thời tiết, tin tức…): nói thẳng như vậy. Cả hai nói trợ lý trả lời được gì, kèm
                    gợi ý -->
               <div v-if="turn.result.status === 'no_evidence'" class="sg-turn-none" data-testid="ask-none">
-                <p>{{ outOfScope(turn.result) ? t('assist.outOfScope') : t('assist.noEvidence') }}</p>
+                <!-- lời mô hình viết từ lời báo của máy chủ; mô hình không viết được thì câu soạn sẵn -->
+                <p v-if="blocks(turn.result).model">{{ blocks(turn.result).model!.text }}</p>
+                <p v-else>{{ outOfScope(turn.result) ? t('assist.outOfScope') : t('assist.noEvidence') }}</p>
                 <NuxtLink
                   v-if="!outOfScope(turn.result)"
                   :to="{ path: '/tim-kiem', query: { q: turn.question.slice(0, 200) } }"
@@ -541,10 +636,12 @@ onBeforeUnmount(() => {
                   {{ t('assist.openSearch') }}
                 </NuxtLink>
                 <div class="sg-turn-can" data-testid="ask-can">
-                  <p>{{ t('assist.can.title') }}</p>
-                  <ul>
-                    <li v-for="group in SUGGEST_GROUPS" :key="group.route">{{ t(`assist.can.${group.route}`) }}</li>
-                  </ul>
+                  <template v-if="!blocks(turn.result).model">
+                    <p>{{ t('assist.can.title') }}</p>
+                    <ul>
+                      <li v-for="group in SUGGEST_GROUPS" :key="group.route">{{ t(`assist.can.${group.route}`) }}</li>
+                    </ul>
+                  </template>
                   <p>{{ t('assist.suggestTitle') }}</p>
                   <ul class="sg-turn-chips">
                     <li v-for="key in fallbackSuggestions(turn.result.route)" :key="key">
@@ -560,9 +657,6 @@ onBeforeUnmount(() => {
                 <AnswerText
                   :text="blocks(turn.result).direct!.text" :sources="turn.result.sources" :ask="turn.result.ask_id"
                 />
-                <p v-if="blocks(turn.result).direct!.source === 'data'" class="sg-answer-note">
-                  {{ t('assist.dataNote') }}
-                </p>
                 <NuxtLink
                   v-if="turn.result.link" :to="turn.result.link" data-testid="ask-data-link"
                   class="mt-2 inline-block font-medium text-brand-700 underline underline-offset-2"
@@ -572,7 +666,10 @@ onBeforeUnmount(() => {
               </section>
 
               <template v-else>
-                <p v-if="turn.result.status === 'passages_only'" class="moc-note" data-testid="ask-passages">
+                <p
+                  v-if="turn.result.status === 'passages_only' && !modelWriting(turn) && !declined(turn.result)"
+                  class="moc-note" data-testid="ask-passages"
+                >
                   {{ t('assist.passagesOnly') }}
                 </p>
 
@@ -582,24 +679,18 @@ onBeforeUnmount(() => {
                   <AnswerText
                     :text="blocks(turn.result).model!.text" :sources="turn.result.sources" :ask="turn.result.ask_id"
                   />
-                  <p class="sg-answer-note">
-                    <svg
-                      class="h-3.5 w-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"
-                      stroke-width="2" aria-hidden="true"
-                    >
-                      <path
-                        stroke-linecap="round" stroke-linejoin="round"
-                        d="M12 3l1.9 4.6L18.5 9l-4.6 1.9L12 15.5l-1.9-4.6L5.5 9l4.6-1.4L12 3z"
-                      />
-                    </svg>
-                    {{ t('assist.modelNote') }}
-                  </p>
+                  <NuxtLink
+                    v-if="turn.result.link" :to="turn.result.link" data-testid="ask-data-link"
+                    class="mt-2 inline-block font-medium text-brand-700 underline underline-offset-2"
+                  >
+                    {{ t(turn.result.route === 'viec_cua_toi' ? 'assist.openInbox' : 'assist.openList') }}
+                  </NuxtLink>
                   <!-- F4.4: chữ gửi mô hình đã che, mô hình viết nhãn [SĐT-1] thay cho số -->
                   <p v-if="hasMask(blocks(turn.result).model!.text)" class="sg-answer-note" data-testid="ask-masked">
                     {{ t('assist.maskedNote') }}
                   </p>
                   <button
-                    v-if="blocks(turn.result).extract" type="button"
+                    v-if="blocks(turn.result).extract && !isIntro(turn.result)" type="button"
                     class="mt-2 min-h-6 text-[13px] font-medium text-brand-700 underline underline-offset-2"
                     :aria-expanded="turn.showExtract" :aria-controls="`trich-${turn.key}`"
                     @click="turn.showExtract = !turn.showExtract"
@@ -608,44 +699,42 @@ onBeforeUnmount(() => {
                   </button>
                 </section>
 
+                <!-- mô hình đọc các đoạn tìm được, thấy không trả lời câu hỏi -->
+                <section
+                  v-if="!modelWriting(turn) && declined(turn.result)" class="sg-answer" data-testid="ask-declined"
+                >
+                  <p>{{ t('assist.declinedAnswer') }}</p>
+                  <button
+                    v-if="blocks(turn.result).extract || turn.result.sources.length" type="button"
+                    class="mt-2 min-h-6 text-[13px] font-medium text-brand-700 underline underline-offset-2"
+                    :aria-expanded="turn.showExtract" :aria-controls="`trich-${turn.key}`"
+                    @click="turn.showExtract = !turn.showExtract"
+                  >
+                    {{ turn.showExtract ? t('assist.hideFound') : t('assist.showFound') }}
+                  </button>
+                </section>
+
                 <!-- câu trích nguyên văn: là câu trả lời khi không có mô hình, là khối phụ khi có -->
                 <section
-                  v-if="blocks(turn.result).extract && (!blocks(turn.result).model || turn.showExtract)"
+                  v-if="blocks(turn.result).extract && !modelWriting(turn)
+                    && ((!blocks(turn.result).model && !declined(turn.result)) || turn.showExtract)"
                   :id="`trich-${turn.key}`" class="sg-answer" :class="{ 'is-quote': blocks(turn.result).model }"
                   data-testid="ask-extract"
                 >
-                  <h3 class="sg-answer-label">{{ t('assist.extractTitle') }}</h3>
+                  <h3 :class="isIntro(turn.result) ? 'sr-only' : 'sg-answer-label'">{{ t('assist.extractTitle') }}</h3>
+                  <!-- giới thiệu trợ lý: chữ soạn sẵn hiện như tin nhắn, không ngoặc trích, không [n] -->
+                  <p v-if="isIntro(turn.result)" class="whitespace-pre-line">
+                    {{ plainIntro(blocks(turn.result).extract!.text) }}
+                  </p>
                   <AnswerText
-                    :text="blocks(turn.result).extract!.text" :sources="turn.result.sources"
+                    v-else :text="blocks(turn.result).extract!.text" :sources="turn.result.sources"
                     :ask="turn.result.ask_id"
                   />
                 </section>
 
-                <!-- đang viết câu trả lời -->
                 <div
-                  v-if="turn.gen === 'waiting' || turn.gen === 'running'" data-testid="ask-generating"
-                  class="sg-turn-writing"
-                >
-                  <svg
-                    class="h-4 w-4 text-brand-700 motion-safe:animate-spin" viewBox="0 0 24 24" fill="none"
-                    aria-hidden="true"
-                  >
-                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
-                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z" />
-                  </svg>
-                  <span class="font-medium">
-                    {{ turn.gen === 'waiting' ? t('assist.waiting') : t('assist.generating') }}
-                  </span>
-                  <span v-if="turn.gen === 'running'" class="text-stone-500 tabular-nums">
-                    {{ t('assist.elapsed', { s: elapsed(turn) }) }}
-                  </span>
-                  <button type="button" class="btn-secondary ml-auto !px-2.5 !py-1 !text-xs" @click="stop(turn.key)">
-                    {{ t('assist.stop') }}
-                  </button>
-                  <span class="basis-full text-[13px] text-stone-500">{{ t('assist.generatingHint') }}</span>
-                </div>
-                <div
-                  v-else-if="turn.gen === 'stopped' || turn.gen === 'failed'" data-testid="ask-generate-note"
+                  v-if="(turn.gen === 'stopped' || turn.gen === 'failed') && !isIntro(turn.result)"
+                  data-testid="ask-generate-note"
                   class="mt-4 flex flex-wrap items-center gap-3 text-sm text-amber-900"
                 >
                   <span>
@@ -681,7 +770,9 @@ onBeforeUnmount(() => {
 
                 <!-- nguồn: mỗi nguồn một dòng gọn, "Chi tiết" mở đoạn trích -->
                 <section
-                  v-if="turn.result.sources.length" class="sg-sources" :aria-labelledby="`nguon-${turn.key}`"
+                  v-if="turn.result.sources.length && !isIntro(turn.result) && !modelWriting(turn)
+                    && (!declined(turn.result) || turn.showExtract)" class="sg-sources"
+                  :aria-labelledby="`nguon-${turn.key}`"
                 >
                   <h3 :id="`nguon-${turn.key}`" class="sg-sources-title">
                     {{ t('assist.source.title') }} <span class="tabular-nums">({{ turn.result.sources.length }})</span>

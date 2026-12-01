@@ -6,12 +6,13 @@
 Tải tệp lên qua trạm kiểm dịch ClamAV, tải xuống theo quyền, tìm văn bản. Gọi qua cổng APISIX với token Bearer do
 Keycloak cấp (docs/api/README.md).
 
-OpenAPI 3.1.0, 21 thao tác:
+OpenAPI 3.1.0, 22 thao tác:
 
 | Thao tác | Tóm tắt |
 |---|---|
 | `POST /api/files/{file_id}/read` | Đọc văn bản đến vừa tải lên (lớp chữ PDF hoặc OCR), gợi ý thông tin tiếp nhận |
 | `POST /api/documents/ask` | Hỏi đáp trên kho văn bản: câu trích nguyên văn có nguồn, tùy chọn câu trả lời do mô hình viết |
+| `GET /api/sinh/{bang}/{row_id}/pdf` | In một dòng của bảng sinh theo mẫu in (#586) |
 | `POST /api/files` | Tải tệp lên: quét ClamAV, sạch mới lưu |
 | `POST /api/imports/{kind}` | Nạp lô: gửi tệp NDJSON/CSV nhiều văn bản đến (kèm zip tệp đính kèm), xử lý nền |
 | `GET /api/imports/{job_id}` | Trạng thái một lô nạp: đã nhận, đang chờ, đạt, trùng, lỗi |
@@ -85,6 +86,32 @@ Trả về:
 | 503 | `assistant_disabled` · `busy` (kèm `Retry-After: 10`, chờ lượt sinh quá `MOC_ASK_QUEUE_S`) · `search_unavailable` · `database_unavailable` — gồm cả khi chưa ghi được sổ kiểm toán: không ghi được sổ thì không trả lời |  |
 | 422 | Dữ liệu gửi lên sai kiểu, thiếu trường | `application/json` `HTTPValidationError` |
 
+## `GET /api/sinh/{bang}/{row_id}/pdf`
+
+In một dòng của bảng sinh theo mẫu in (#586)
+
+Mẫu (`sinh.mau_in`) và dòng lấy qua /rest/v1 bằng token của người gọi: RLS lọc theo đơn vị. Mẫu là văn bản thuần:
+`{{ten_cot}}`, dòng trống sang đoạn mới, dòng `# ` là tiêu đề.
+
+Tham số:
+
+| Tên | Ở | Bắt buộc | Kiểu | Mô tả |
+|---|---|:-:|---|---|
+| `bang` | đường dẫn | ✓ | `string` | Tên bảng trong schema `sinh`, vd `yeu_cau` |
+| `row_id` | đường dẫn | ✓ | `string` | Cột `id` của dòng (số nguyên dương) |
+| `mau` | query |  | `string` | `id` của mẫu trong `sinh.mau_in` cho bảng này. Mặc định `""`. |
+
+Trả về:
+
+| Mã | Nghĩa | Nội dung |
+|---|---|---|
+| 200 | Trang A4: đơn vị, quốc hiệu, ngày, thân mẫu | `application/pdf` |
+| 400 | Tên bảng, id hay mau sai dạng |  |
+| 401 | Thiếu hoặc sai token |  |
+| 404 | Không có dòng hay mẫu, mẫu của bảng khác, hoặc của đơn vị khác: trả như nhau |  |
+| 503 | Dịch vụ dữ liệu, CSDL chưa sẵn sàng; `busy` (kèm `Retry-After`) khi in quá giờ |  |
+| 422 | Dữ liệu gửi lên sai kiểu, thiếu trường | `application/json` `HTTPValidationError` |
+
 ## `POST /api/files`
 
 Tải tệp lên: quét ClamAV, sạch mới lưu
@@ -133,6 +160,7 @@ Tham số:
 | `kind` | đường dẫn | ✓ | `"incoming"` | Loại lô; hiện có incoming (văn bản đến) |
 | `format` | query |  | `"ndjson", "csv" hoặc null` | Thiếu thì đoán theo đuôi tên tệp (.ndjson, .jsonl, .csv) rồi theo Content-Type |
 | `register` | query |  | `boolean` | Vào sổ từng văn bản sau khi tiếp nhận (cấp số đến, khởi chạy quy trình, báo lãnh đạo). Lô có vào sổ tối đa MOC_IMPORT_REGISTER_MAX_ROWS dòng. Mặc định `false`. |
+| `open_data` | query |  | `string hoặc null` | Mã nguồn dữ liệu công khai mà lô nạp lại (thư mục trong MOC_OPEN_DATA_DIR, vd cong-bao-gddt): tệp các dòng trỏ tới phải có trong manifest.json của nguồn, đúng SHA-256. Lô xong thì ghi phả hệ OpenLineage, job moc.open_data.load.<mã> (#445) |
 | `Idempotency-Key` | header |  | `string hoặc null` | Tùy chọn, 1–200 ký tự ASCII in được: gửi lại cùng khóa trả đúng lô cũ |
 
 Thân yêu cầu `multipart/form-data`:
@@ -153,7 +181,7 @@ Trả về:
 | 403 | `forbidden` — không phải văn thư · `unknown_tenant` |  |
 | 409 | `idempotency_conflict` — cùng Idempotency-Key mà khác tệp, định dạng hoặc register |  |
 | 413 | `too_large` (thân yêu cầu, tệp dữ liệu MOC_IMPORT_DATA_MAX_MB, zip MOC_IMPORT_ZIP_MAX_MB, tổng cỡ tệp các dòng trỏ tới — mỗi lần trỏ tính một lần — MOC_IMPORT_STORE_MAX_MB) · `too_many_rows` (MOC_IMPORT_MAX_ROWS; register=true: MOC_IMPORT_REGISTER_MAX_ROWS) |  |
-| 422 | `infected` / `unscannable` — chính tệp dữ liệu bị trạm quét chặn, đã ghi `file.rejected` vào sổ kiểm toán, không tạo lô |  |
+| 422 | `infected` / `unscannable` — chính tệp dữ liệu bị trạm quét chặn, đã ghi `file.rejected` vào sổ kiểm toán, không tạo lô · `unknown_source` — `open_data` không phải nguồn công khai dùng được trên máy chủ · `open_data_mismatch` — tệp các dòng trỏ tới không có trong manifest của nguồn hoặc khác SHA-256 |  |
 | 429 | `too_many_imports` — đơn vị đã có MOC_IMPORT_MAX_OPEN lô chưa xong (kèm `Retry-After`) |  |
 | 503 | `imports_disabled` (MOC_IMPORT_INTERVAL_S=0) · `busy` (chỗ giữ zip đầy, kèm `Retry-After`) · `scanner_unavailable` · `database_unavailable` |  |
 
@@ -375,7 +403,7 @@ Trả về:
 
 | Mã | Nghĩa | Nội dung |
 |---|---|---|
-| 200 | valid: văn bản đã phát hành; not_found: không có văn bản nào khớp | `application/json` `VerifyOut` |
+| 200 | valid: văn bản đã phát hành, câu trả lời là JSON-LD (thêm @context, @id là URL trang xác thực in trong mã QR, @type; khóa ánh xạ sang Dublin Core Terms, schema.org); not_found: không có văn bản nào khớp | `application/json` `VerifyOut` |
 | 429 | Vượt giới hạn tra cứu theo địa chỉ IP (APISIX) |  |
 | 503 | CSDL không sẵn sàng |  |
 | 422 | Dữ liệu gửi lên sai kiểu, thiếu trường | `application/json` `HTTPValidationError` |
@@ -394,7 +422,7 @@ Trả về:
 
 | Mã | Nghĩa | Nội dung |
 |---|---|---|
-| 200 | valid: văn bản đã phát hành; not_found: không có văn bản nào khớp | `application/json` `VerifyOut` |
+| 200 | valid: văn bản đã phát hành, câu trả lời là JSON-LD (thêm @context, @id là URL trang xác thực in trong mã QR, @type; khóa ánh xạ sang Dublin Core Terms, schema.org); not_found: không có văn bản nào khớp | `application/json` `VerifyOut` |
 | 429 | Vượt giới hạn tra cứu theo địa chỉ IP (APISIX) |  |
 | 503 | CSDL không sẵn sàng |  |
 | 422 | Dữ liệu gửi lên sai kiểu, thiếu trường | `application/json` `HTTPValidationError` |
@@ -611,7 +639,7 @@ Số liệu văn bản đã nộp lưu của đơn vị: DuckDB đọc các bả
 | Trường | Kiểu | Bắt buộc | Mô tả |
 |---|---|:-:|---|
 | `text` | `string` | ✓ | Chữ thuần; mỗi ý kèm [n] trỏ tới `sources[n-1]`. Giao diện hiển thị như chữ, không như HTML |
-| `source` | `"extract", "model", "fixed", "data"` | ✓ | extract: câu trích nguyên văn · model: mô hình viết, máy chủ kiểm và gán [n] theo bằng chứng · fixed: câu cố định cho câu hỏi ngoài phạm vi · data: câu có số từ dữ liệu của người hỏi |
+| `source` | `"extract", "model", "fixed", "data"` | ✓ | extract: câu trích nguyên văn · model: mô hình viết, máy chủ kiểm và gán [n] theo bằng chứng · fixed: câu máy chủ soạn sẵn (ngoài phạm vi, câu hỏi trước) · data: câu có số từ dữ liệu của người hỏi |
 | `model` | `string hoặc null` | ✓ | Mô hình đã viết câu trả lời; null với câu trích |
 
 ### `AskIn`
@@ -640,8 +668,8 @@ Số liệu văn bản đã nộp lưu của đơn vị: DuckDB đọc các bả
 | `ai_available` | `boolean` | ✓ | Mô hình viết câu trả lời đang sẵn sàng (gọi lại với mode=generate) |
 | `warnings` | `"embed_unavailable", "model_unavailable", "model_timeout", "model_rejected", "model_declined"[]` | ✓ |  |
 | `duration_ms` | `integer` | ✓ |  |
-| `route` | `"van_ban", "gioi_thieu", "huong_dan", "ngoai_pham_vi", "viec_cua_toi", "dem_van_ban"` | ✓ | Đường bộ định tuyến đã chọn: van_ban: tìm trong kho văn bản · gioi_thieu: câu về chính trợ lý, câu chào · huong_dan: cách dùng Signet, trả lời từ hướng dẫn sử dụng · ngoai_pham_vi: câu cố định, không tìm · viec_cua_toi: đếm việc trong Hộp việc của người hỏi · dem_van_ban: đếm văn bản người hỏi được xem. Trừ van_ban, huong_dan, các đường không gọi mô hình, cả khi mode=generate |
-| `route_reason` | `string` | ✓ | Mã lý do, máy đọc: `kw:<mẫu>` (mẫu đã khớp) hoặc `mac-dinh` |
+| `route` | `"van_ban", "gioi_thieu", "huong_dan", "ngoai_pham_vi", "viec_cua_toi", "dem_van_ban"` | ✓ | Đường bộ định tuyến đã chọn: van_ban: tìm trong kho văn bản · gioi_thieu: câu về chính trợ lý, câu chào · huong_dan: cách dùng Signet, trả lời từ hướng dẫn sử dụng · ngoai_pham_vi: câu cố định, không tìm · viec_cua_toi: đếm việc trong Hộp việc của người hỏi · dem_van_ban: đếm văn bản người hỏi được xem. Lượt mode=generate của mọi đường đều nhờ mô hình viết lời đáp |
+| `route_reason` | `string` | ✓ | Mã lý do, máy đọc: `llm:<mã>` (mô hình chọn đường), `kw:<mẫu>` (mẫu đã khớp, khi không có bước ý định), `mac-dinh`, `khong-khop-huong-dan`, `khong-thay-van-ban` (kho văn bản không có đoạn nào, trả lời theo hướng dẫn sử dụng), `so-ky-hieu` (câu nêu đúng số ký hiệu của một văn bản: hỏi trong văn bản đó) hoặc `luoi-an-toan` (câu ngắn không rõ ý, không có đoạn nào: trả lời bằng lời giới thiệu) |
 | `rewritten` | `string hoặc null` | ✓ | Câu nối tiếp đã ghép với `previous` thành câu độc lập — câu đem đi tìm. null khi không phải câu nối tiếp |
 | `data` | `object hoặc null` |  | Đường viec_cua_toi, dem_van_ban: các số và bộ lọc của câu trả lời `source: data`, máy đọc. viec_cua_toi: `{kind: tasks, on, tasks, overdue, today, soon, no_due}` · dem_van_ban: `{kind: documents, counts: {in?, out?}, type_code, from, to}` (`to` là ngày sau ngày cuối; null: không lọc theo ngày). null với đường khác |
 | `link` | `string hoặc null` |  | Trang trong Signet xem danh sách đã đếm: `/` (Hộp việc, Lịch hạn), `/van-ban-den`, `/van-ban-di`; null khi không có trang nào hợp |

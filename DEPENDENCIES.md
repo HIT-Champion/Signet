@@ -21,7 +21,8 @@ dưới đây bằng `make copyright`; `scripts/tests/test_copyright_txt.py` bá
    tương thích với Apache-2.0 của Signet. Ngoại lệ chỉ khi ghi ở mục Kiểm tra tương thích giấy phép, kèm lý do và
    phạm vi: giấy phép dễ dãi tương đương một giấy phép OSI (PSF-2.0 là phần đầu của Python-2.0; MIT-CMU là một dạng
    HPND), hoặc dữ liệu, công cụ chỉ chạy lúc dựng (CC-BY-4.0, CC0-1.0). Không thành phần nào, kể cả tùy chọn, được đòi
-   phần mềm nguồn đóng (#452).
+   phần mềm nguồn đóng (#452). Ngoại lệ có ghi là bản online của đội: bước viết câu trả lời gọi một mô hình đóng qua
+   API mở chuẩn OpenAI (#430, mục Dịch vụ quanh dự án bên dưới); gói phát hành và bản tự cài không cần mô hình đó.
 
 ## Cách đọc
 
@@ -47,7 +48,16 @@ dưới đây bằng `make copyright`; `scripts/tests/test_copyright_txt.py` bá
   vòng lặp vô hạn hay ngốn bộ nhớ); nuxt 4.6.3 (27/10, vá GHSA-9v7c-q64q-vv33 và ba GHSA của máy chủ phát triển) và
   node-forge 1.4.1 (27/10, mười một GHSA) cho `apps/office`, joi 17.13.9 (28/10, GHSA-4528-x5fx-h6hg) cho `website/`,
   đều chỉ chạy lúc dựng. Khóa npm sinh lại với `npm install --package-lock-only --before=<giờ ra bản vá>`, nên không
-  gói kéo theo nào mới hơn bản vá.
+  gói kéo theo nào mới hơn bản vá; lần sinh lại này đưa serialize-javascript của `apps/office` lên 7.1.4 (23/10),
+  `website/` vẫn ép 7.1.3.
+  15/11/2026 (#619): opentelemetry 1.45.2 · 0.66b2 (29/10) trong `svc-files`, `svc-workflow`, vá GHSA-mf5v-w3w3-f6cg
+  (13/11, đọc header `traceparent` tốn thời gian bậc hai, chỉ khi bật truy vết); nuxt 4.6.4 (02/11, GHSA-r99w-jh2x-3mg9,
+  GHSA-mjrq-cffv-q4qc) và node-forge 1.4.3 (04/11, bốn GHSA công bố 10/11) cho `apps/office`, chỉ chạy lúc dựng. Khóa
+  npm sinh lại cùng cách, `--before` là giờ ra node-forge 1.4.3. 01/12/2026 (cùng #619): nuxt 4.6.4 vá thêm bốn GHSA
+  công bố 16/11 (ba bản ghi OSV còn khoảng 3.x không có bản vá nên vẫn khớp 4.6.4: ghi vào `osv-scanner.toml`);
+  cross-spawn 7.1.0 (28/11, GHSA-ghv9-86vm-4v8m, chỉ hại trên Windows) cho `apps/office` và `website/`, đúng bản vá chứ
+  không lấy 7.1.1, 7.1.2. glob 13.0.6 của `@vercel/nft` (GHSA-qxr8-q827-836c) chỉ có bản vá ở glob 14: ghi vào
+  `apps/office/osv-scanner.toml` như GHSA-3g3m-2fjr-6pw4.
 - **Digest**: image bên thứ ba trong `docker-compose.yml`, các `Dockerfile` và image Playwright của `make e2e`
   ghi dạng `thẻ@sha256:…`. Docker kéo theo digest (bản đã chạy CI), thẻ chỉ để người đọc: thẻ bị đẩy lại
   (`postgres:16-alpine`, `python:3.13.16-slim`, `clamav/clamav:1.5.4` đã bị đẩy lại sau khi đội kéo) thì
@@ -63,10 +73,10 @@ dưới đây bằng `make copyright`; `scripts/tests/test_copyright_txt.py` bá
 | Thành phần | Phiên bản | Giấy phép | Vai trò | Cách nạp |
 |---|---|---|---|---|
 | [Docker Engine](https://docs.docker.com/engine/) | ≥ 24.0 | Apache-2.0 | Đóng gói và chạy container | Cài sẵn trên máy chủ |
-| [Docker Compose v2](https://github.com/docker/compose) | ≥ 2.20 | Apache-2.0 | Điều phối đa dịch vụ | Plugin của Docker |
+| [Docker Compose v2](https://github.com/docker/compose) | ≥ 2.17 | Apache-2.0 | Điều phối đa dịch vụ | Plugin của Docker |
 | [Caddy](https://caddyserver.com) | ≥ 2.6 | Apache-2.0 | Proxy TLS trên máy chủ: HTTPS, chứng thư Let's Encrypt tự gia hạn ([`docs/trien-khai.md`](docs/trien-khai.md)); không nằm trong Compose | Gói hệ thống của máy chủ (`apt install caddy`) |
 | [Python](https://www.python.org) | ≥ 3.10 | PSF-2.0 | Chạy `make seed`, `make smoke` (chỉ thư viện chuẩn) | Gói hệ thống |
-| [Node.js](https://nodejs.org) | 24.20.0 | MIT | Dựng giao diện thành trang tĩnh, cài gói npm của `app-ca-nhan`, `app-bang-tin`, `app-nghi-phep`, `app-tai-lieu-api` và phông của theme đăng nhập (chỉ ở bước dựng image); image `moc/keycloak-fonts` (#305) dựng trên image này, chạy một lần mỗi lần `up` để chép phông vào volume (chỉ `sh` và lệnh chép, không chạy Node); chạy test `apps/ca-nhan/tests`, `apps/bang-tin/tests`, `apps/nghi-phep/tests` | `node:24.20.0-slim` |
+| [Node.js](https://nodejs.org) | 24.20.0 | MIT | Dựng giao diện thành trang tĩnh, cài gói npm của `app-ca-nhan`, `app-bang-tin`, `app-nghi-phep`, `app-lich-giang`, `app-sinh`, `app-tai-lieu-api` và phông của theme đăng nhập (chỉ ở bước dựng image); image `moc/keycloak-fonts` (#305) dựng trên image này, chạy một lần mỗi lần `up` để chép phông vào volume (chỉ `sh` và lệnh chép, không chạy Node); chạy test `apps/ca-nhan/tests`, `apps/bang-tin/tests`, `apps/nghi-phep/tests`, `apps/sinh/tests` | `node:24.20.0-slim` |
 | [Playwright](https://playwright.dev) | 1.63.0 | Apache-2.0 | Kiểm thử trên trình duyệt thật — `make e2e`, `tests/e2e/` | `mcr.microsoft.com/playwright:v1.63.0-noble` |
 | [axe-core](https://github.com/dequelabs/axe-core), @axe-core/playwright | 4.13.0 | MPL-2.0 | Kiểm trợ năng tự động theo WCAG 2.0, 2.1 mức A, AA trong e2e (`tests/e2e/tro-nang.spec.ts`, #246); chỉ dùng trong test, dùng nguyên bản, không vào gói phát hành | npm, `tests/e2e/package-lock.json` |
 | [GNU Make](https://www.gnu.org/software/make/) | ≥ 4.0 | GPL-3.0+ | Điều phối lệnh (công cụ dựng, không liên kết vào sản phẩm) | Gói hệ thống |
@@ -134,6 +144,9 @@ tương ứng.
 | [Apache APISIX](https://apisix.apache.org) | 3.18.0 | Apache-2.0 | Cổng API: cửa duy nhất ra Internet, kiểm JWT tại biên, giới hạn tốc độ | `apache/apisix:3.18.0-debian`, dựng thành `moc/apisix` chỉ thêm tệp WAF (`platform/apisix/Dockerfile`, F3.15) | 1 |
 | [PostgreSQL](https://www.postgresql.org) | 16 | PostgreSQL License | Cơ sở dữ liệu quan hệ chính (QĐ-002) | `postgres:16-alpine` | 1 |
 | [Hasura GraphQL Engine (CE)](https://github.com/hasura/graphql-engine) | v2.51.0 | Apache-2.0 | Tự sinh API GraphQL, phân quyền cấp dòng, Actions, Event Triggers (luồng `core.app_events` tới webhook của ứng dụng cài bằng `moc app install`; `hasura-cli` có sẵn trong image áp metadata trộn) | `hasura/graphql-engine:v2.51.0-ce.cli-migrations-v3` | 1 |
+| [PostgREST](https://github.com/PostgREST/postgrest) | v14.18 | MIT | API REST `/rest/v1` tự sinh từ schema `sinh` (bảng tạo trong Studio); quyền theo GRANT và RLS của khung `sinh_khung`, token Keycloak kiểm bằng JWKS do `rest-init` ghi ra tệp (#566) | `postgrest/postgrest:v14.18` | 4 |
+| [Supabase Studio](https://github.com/supabase/supabase) | 2026.10.12 | Apache-2.0 | Trình tạo bảng, cột cho người vận hành nền tảng (profile `studio`, chỉ nghe 127.0.0.1, không qua APISIX); nối CSDL bằng vai trò `moc_studio`, tắt telemetry và trợ lý AI (#566) | `supabase/studio:2026.10.12-sha-3699278` | 4 |
+| [postgres-meta](https://github.com/supabase/postgres-meta) | v0.100.0 | Apache-2.0 | API quản lý schema mà Studio gọi (profile `studio`), nối bằng vai trò `moc_studio` (#566) | `supabase/postgres-meta:v0.100.0` | 4 |
 | [Flowable (REST)](https://github.com/flowable/flowable-engine) | 8.0.0 | Apache-2.0 | Động cơ quy trình BPMN | `flowable/flowable-rest:8.0.0` | 1 |
 | [SeaweedFS](https://github.com/seaweedfs/seaweedfs) | 4.48 | Apache-2.0 | Lưu trữ đối tượng chuẩn S3 | `chrislusf/seaweedfs:4.48` | 1 |
 | [ClamAV](https://www.clamav.net) | 1.5.4 | GPL-2.0 | Quét mã độc tệp tải lên (dịch vụ độc lập) | `clamav/clamav:1.5.4` | 1 |
@@ -159,9 +172,9 @@ Thư viện được cài qua `npm` với `package-lock.json`; phiên bản dư�
 
 | Thành phần | Phiên bản | Giấy phép | Vai trò | Cách nạp | Phase |
 |---|---|---|---|---|---|
-| [Nuxt](https://nuxt.com) | 4.6.3 | MIT | Khung ứng dụng web (chế độ SPA, dựng thành trang tĩnh) | npm | 1 |
+| [Nuxt](https://nuxt.com) | 4.6.4 | MIT | Khung ứng dụng web (chế độ SPA, dựng thành trang tĩnh) | npm | 1 |
 | [Vue](https://vuejs.org) | 3.5 | MIT | Thư viện giao diện (qua Nuxt) | npm | 1 |
-| [oidc-client-ts](https://github.com/authts/oidc-client-ts) | 3.5.0 | Apache-2.0 | Đăng nhập OIDC (Authorization Code + PKCE) với Keycloak; `app-ca-nhan`, `app-bang-tin`, `app-nghi-phep`, `app-tai-lieu-api` dùng bản dựng sẵn cho trình duyệt của cùng gói (`dist/browser/oidc-client-ts.min.js`, đã gồm jwt-decode 4.0.0, MIT) — không thêm gói nào | npm | 1 |
+| [oidc-client-ts](https://github.com/authts/oidc-client-ts) | 3.5.0 | Apache-2.0 | Đăng nhập OIDC (Authorization Code + PKCE) với Keycloak; `app-ca-nhan`, `app-bang-tin`, `app-nghi-phep`, `app-lich-giang`, `app-sinh`, `app-tai-lieu-api` dùng bản dựng sẵn cho trình duyệt của cùng gói (`dist/browser/oidc-client-ts.min.js`, đã gồm jwt-decode 4.0.0, MIT) — không thêm gói nào | npm | 1 |
 | [Swagger UI](https://github.com/swagger-api/swagger-ui) (`swagger-ui-dist`) | 5.33.2 | Apache-2.0 | Trang Tài liệu API `/tai-lieu-api/` (`app-tai-lieu-api`, #357): đọc và gọi thử API lõi, API Văn phòng điện tử từ OpenAPI. Dùng nguyên `swagger-ui-bundle.js`, `swagger-ui.css` của gói, kèm `LICENSE`, `NOTICE`; bản dựng sẵn đã gồm các thư viện swagger-ui dùng: React, Redux, Immutable và đa số còn lại MIT, swagger-client Apache-2.0, DOMPurify MPL-2.0 hoặc Apache-2.0, sha.js, ieee754 BSD-3-Clause, zenscroll Unlicense (đều được OSI phê duyệt). Gói kéo theo `@scarf/scarf` 1.4.0 (Apache-2.0), chỉ có bước postinstall gửi số liệu sử dụng: cài bằng `npm ci --ignore-scripts` nên không chạy, không vào image. Trang không gọi CDN | npm, ghim trong `package-lock.json` của `apps/tai-lieu-api` | 3 |
 | [vue-i18n](https://vue-i18n.intlify.dev) | 11.4.14 | MIT | Song ngữ Việt / Anh | npm | 1 |
 | [Tailwind CSS](https://tailwindcss.com) (+ `@tailwindcss/vite`) | 4.3.3 | MIT | Định dạng giao diện | npm | 1 |
@@ -191,13 +204,13 @@ Centrifugo bằng WebSocket có sẵn của trình duyệt (`app/composables/use
 của Centrifugo), không dùng thư viện `centrifuge`: nó kéo theo `protobufjs` (có script chạy lúc cài) và hơn chục
 gói khác, trong khi giao diện chỉ cần nhận tin.
 
-## Dịch vụ tự viết (`services/`, `cli/`)
+## Dịch vụ tự viết (`services/`)
 
 Thư viện Python cài qua `pip` với tệp khóa phiên bản.
 
 | Thành phần | Phiên bản | Giấy phép | Vai trò | Cách nạp | Phase |
 |---|---|---|---|---|---|
-| [FastAPI](https://fastapi.tiangolo.com) | 0.143 | MIT | Khung viết `svc-files`, `svc-workflow`, `svc-ai` (kéo theo Starlette, Pydantic — BSD-3, MIT) | pip | 1 |
+| [FastAPI](https://fastapi.tiangolo.com) | 0.143 | MIT | Khung viết `svc-files`, `svc-workflow` (kéo theo Starlette, Pydantic — BSD-3, MIT) | pip | 1 |
 | [uvicorn](https://uvicorn.dev) | 0.54 | BSD-3-Clause | Máy chủ ASGI chạy các dịch vụ | pip | 1 |
 | [httpx2](https://github.com/pydantic/httpx2) (+ httpcore2, truststore) | 2.13 | BSD-3-Clause (truststore: MIT) | Gọi Hasura, Flowable, Keycloak, Meilisearch | pip | 1 |
 | [python-multipart](https://github.com/Kludex/python-multipart) | 0.0.32 | Apache-2.0 | Đọc tệp tải lên (`svc-files`) | pip | 1 |
@@ -213,7 +226,7 @@ Thư viện Python cài qua `pip` với tệp khóa phiên bản.
 | [jsonschema](https://github.com/python-jsonschema/jsonschema) (+ referencing, jsonschema-specifications, rpds-py, attrs) | 4.26 | MIT | `svc-workflow` kiểm lại dữ liệu form theo JSON Schema dùng chung (`schemas/`) | pip | 2 |
 | [DuckDB](https://duckdb.org) | 1.5.6 | MIT | Nộp lưu hồ sơ (F3.8, `svc-files`): ghi bảng văn bản, giao việc, dòng thời gian thành Parquet (nén zstd) và đọc lại cho phòng đọc. Một wheel nhúng, không kéo thêm gói Python, không chạy máy chủ riêng | pip | 3 |
 | [pyHanko](https://github.com/MatthiasValvekens/pyHanko) (+ pyhanko-certvalidator, asn1crypto, tzlocal, lxml, aiohttp và 7 gói con, oscrypto, uritools, certifi; tzdata chỉ trên Windows) | 0.37.0 · 0.32.1 | MIT (lxml BSD-3, aiohttp Apache-2.0/MIT, certifi MPL-2.0, aiohappyeyeballs PSF-2.0) | Ký số PAdES bản phát hành bằng khóa trong Transit, kiểm chữ ký (svc-files, F4.5, chỉ minh họa) | pip | 4 |
-| [OpenTelemetry Python](https://opentelemetry.io/docs/languages/python/) (SDK, exporter OTLP/HTTP, instrumentation FastAPI và httpx2, kéo theo protobuf, requests, wrapt…) | 1.45.1 · 0.66b1 | Apache-2.0 (protobuf BSD-3, wrapt BSD-2, asgiref BSD-3, urllib3 MIT) | Truy vết phân tán (#364): `svc-files`, `svc-workflow` ghi span của yêu cầu APISIX đã chọn, che theo danh sách trắng rồi gửi Jaeger (`tracing.py`). Chỉ nạp khi `MOC_TRACE_RATIO` > 0 | pip | 4 |
+| [OpenTelemetry Python](https://opentelemetry.io/docs/languages/python/) (SDK, exporter OTLP/HTTP, instrumentation FastAPI và httpx2, kéo theo protobuf, requests, wrapt…) | 1.45.2 · 0.66b2 | Apache-2.0 (protobuf BSD-3, wrapt BSD-2, asgiref BSD-3, urllib3 MIT) | Truy vết phân tán (#364): `svc-files`, `svc-workflow` ghi span của yêu cầu APISIX đã chọn, che theo danh sách trắng rồi gửi Jaeger (`tracing.py`). Chỉ nạp khi `MOC_TRACE_RATIO` > 0 | pip | 4 |
 
 **Ký số văn bản đi (F4.5, chỉ minh họa)** thêm một gói khai trực tiếp, pyHanko, cùng các gói nó kéo theo. Ghim bản mới
 nhất phát hành trước 06/10/2026 (quy tắc hai tuần); ngày lấy từ PyPI (lần tải lên đầu tiên của bản đó), giấy phép từ
@@ -249,13 +262,13 @@ ngày lấy từ PyPI, giấy phép từ METADATA. Tắt (mặc định) thì kh
 
 | Gói | Bản | Phát hành | Giấy phép | Vì sao có |
 |---|---|---|---|---|
-| opentelemetry-sdk | 1.45.1 | 06/10/2026 | Apache-2.0 | Khai trực tiếp: TracerProvider, lấy mẫu theo cha, xử lý lô |
-| opentelemetry-exporter-otlp-proto-http | 1.45.1 | 06/10/2026 | Apache-2.0 | Khai trực tiếp: gửi span tới Jaeger qua OTLP/HTTP |
-| opentelemetry-instrumentation-fastapi | 0.66b1 | 06/10/2026 | Apache-2.0 | Khai trực tiếp: span cho mỗi route |
-| opentelemetry-instrumentation-httpx | 0.66b1 | 06/10/2026 | Apache-2.0 | Khai trực tiếp: span cho lời gọi httpx2 (`HTTPX2ClientInstrumentor`) |
-| opentelemetry-exporter-otlp-proto-common, opentelemetry-proto | 1.45.1 | 06/10/2026 | Apache-2.0 | Exporter: mã hóa span sang protobuf |
-| opentelemetry-exporter-http-transport, opentelemetry-exporter-otlp-common | 0.66b1 | 06/10/2026 | Apache-2.0 | Exporter |
-| opentelemetry-instrumentation, -instrumentation-asgi, -semantic-conventions, -util-http | 0.66b1 | 06/10/2026 | Apache-2.0 | Instrumentation FastAPI, httpx |
+| opentelemetry-sdk | 1.45.2 | 29/10/2026 | Apache-2.0 | Khai trực tiếp: TracerProvider, lấy mẫu theo cha, xử lý lô |
+| opentelemetry-exporter-otlp-proto-http | 1.45.2 | 29/10/2026 | Apache-2.0 | Khai trực tiếp: gửi span tới Jaeger qua OTLP/HTTP |
+| opentelemetry-instrumentation-fastapi | 0.66b2 | 29/10/2026 | Apache-2.0 | Khai trực tiếp: span cho mỗi route |
+| opentelemetry-instrumentation-httpx | 0.66b2 | 29/10/2026 | Apache-2.0 | Khai trực tiếp: span cho lời gọi httpx2 (`HTTPX2ClientInstrumentor`) |
+| opentelemetry-exporter-otlp-proto-common, opentelemetry-proto | 1.45.2 | 29/10/2026 | Apache-2.0 | Exporter: mã hóa span sang protobuf |
+| opentelemetry-exporter-http-transport, opentelemetry-exporter-otlp-common | 0.66b2 | 29/10/2026 | Apache-2.0 | Exporter |
+| opentelemetry-instrumentation, -instrumentation-asgi, -semantic-conventions, -util-http | 0.66b2 | 29/10/2026 | Apache-2.0 | Instrumentation FastAPI, httpx |
 | asgiref | 3.12.1 | 14/07/2026 | BSD-3-Clause | Instrumentation ASGI; 3.13.0 (23/10) quá mới |
 | protobuf | 7.36.2 | 17/09/2026 | BSD-3-Clause | opentelemetry-proto |
 | googleapis-common-protos | 1.75.5 | 29/09/2026 | Apache-2.0 | Exporter; 1.76.0 (22/10) quá mới |
@@ -266,7 +279,7 @@ ngày lấy từ PyPI, giấy phép từ METADATA. Tắt (mặc định) thì kh
 | wrapt | 2.5.0 | 27/09/2026 | BSD-2-Clause | Instrumentation; 2.5.1 (14/10) quá mới |
 | packaging | 26.3 | 04/08/2026 | Apache-2.0 OR BSD-2-Clause | Instrumentation |
 
-`opentelemetry-api` 1.45.1 đã có trong khóa từ trước (FastAPI kéo theo), giữ nguyên.
+`opentelemetry-api` đã có trong khóa từ trước (FastAPI kéo theo); 15/11 nâng cùng cả nhóm lên 1.45.2 (#619).
 
 Phiên bản cụ thể kèm băm nằm ở `requirements.txt` của từng dịch vụ; image dịch vụ dựng từ
 `python:3.13.16-slim` (PSF-2.0). Image `svc-files` cài thêm từ kho Debian: Pango (LGPL-2.1+, nạp động lúc
@@ -275,11 +288,13 @@ NĐ 30/2020 quy định, có đủ dấu tiếng Việt; từ F4.1 thêm Tessera
 gọi bằng dòng lệnh trong tiến trình con, không thêm gói Python. pip của image nền chỉ dùng lúc dựng: cài xong thư
 viện thì gỡ khỏi image, cùng các bản sao thư viện nó mang theo (`pip/_vendor`: certifi, urllib3, msgpack, setuptools
 bản cũ có lỗ hổng đã có bản sửa). Còn lại wheel pip trong `ensurepip/_bundled` của image nền (cùng các bản sao đó, nằm
-trong tệp nén): không cài, không nạp lúc chạy, Trivy không tính.
+trong tệp nén): không cài, không nạp lúc chạy; lần quét image bằng Trivy chạy tay ngày 23/10/2026 không báo chúng. CI
+không chạy Trivy, chỉ quét tệp khóa bằng OSV-Scanner.
 
-Phần máy chủ của Bảng tin (`apps/bang-tin`) và máy chủ trang của Đơn nghỉ phép (`apps/nghi-phep`) dựng từ cùng image
-`python:3.13.16-slim`, chỉ thư viện chuẩn, không cài gói nào. `moc app` đọc manifest bằng bộ đọc YAML tự viết, chỉ
-thư viện chuẩn (`scripts/yaml_nho.py`): không thêm PyYAML vào thư mục cài; test so kết quả với PyYAML khi máy có sẵn.
+Phần máy chủ của Bảng tin (`apps/bang-tin`), máy chủ trang của Đơn nghỉ phép (`apps/nghi-phep`), của Đổi, bù lịch
+giảng (`apps/lich-giang`) và của Ứng dụng sinh từ bảng (`apps/sinh`) dựng từ cùng image `python:3.13.16-slim`, chỉ
+thư viện chuẩn, không cài gói nào. `moc app` đọc manifest bằng bộ đọc YAML tự viết, chỉ thư viện chuẩn
+(`scripts/yaml_nho.py`): không thêm PyYAML vào thư mục cài; test so kết quả với PyYAML khi máy có sẵn.
 
 ## Vận hành và bốn nguyên lý thiết kế
 
@@ -464,9 +479,17 @@ demo của đội, hoặc là lựa chọn của đơn vị cài đặt:
   lệnh `make` và script trong repo, chạy được trên máy riêng; trang tài liệu dựng tại chỗ bằng `npm run build` trong
   `website/`.
 - **API viết câu trả lời chuẩn OpenAI (#430):** tắt mặc định. Giao thức mở, đích có thể là máy chủ nguồn mở của đơn vị
-  (vLLM Apache-2.0, llama.cpp MIT); gửi tới dịch vụ đám mây là quyết định của đơn vị, và chỉ câu hỏi cùng các đoạn căn
-  cứ đã che thông tin cá nhân rời máy ([`docs/van-hanh.md`](docs/van-hanh.md), mục Trợ lý hỏi đáp qua API ngoài).
-  Khi bật, tên, phiên bản và giấy phép của mô hình phía đích do đơn vị chọn và tự chịu trách nhiệm; bản dự thi giữ
-  mặc định, dùng Ollama tại chỗ.
+  (vLLM Apache-2.0, llama.cpp MIT); gửi tới dịch vụ đám mây là quyết định của đơn vị. Chỉ câu hỏi cùng các đoạn căn cứ
+  rời máy, đã che số CCCD/CMND, số điện thoại, email, số tài khoản; họ tên và địa chỉ không được che
+  ([`docs/van-hanh.md`](docs/van-hanh.md), mục Trợ lý hỏi đáp qua API ngoài).
+  Khi bật, tên, phiên bản và giấy phép của mô hình phía đích do đơn vị chọn và tự chịu trách nhiệm. Gói phát hành và
+  bản tự cài giữ mặc định, dùng Ollama tại chỗ; bản online của đội bật API này (`MOC_ASK_API=openai`, mô hình
+  `gpt-6-luna-wd`, không phải mô hình nguồn mở), xem mục Chạy thử của [`README.md`](README.md).
+- **API nhúng chuẩn OpenAI (#498):** tắt mặc định, độc lập với API viết câu trả lời. Cùng giao thức mở (`/embeddings`),
+  đích có thể là vLLM, llama.cpp của đơn vị hay Azure AI Foundry, dịch vụ đám mây. Khi bật, mọi đoạn văn bản không hạn
+  chế trong chỉ mục của trợ lý, câu hỏi và trích yếu văn bản đến, che như trên, rời máy
+  ([`docs/van-hanh.md`](docs/van-hanh.md), mục Nhúng qua API ngoài); mô hình phía đích do đơn vị chọn và tự chịu trách
+  nhiệm. Gói phát hành và bản tự cài giữ mặc định, nhúng bằng Qwen3-Embedding trong Ollama tại chỗ; bản online (v1.4.0,
+  kiểm ngày 02/11/2026) cũng nhúng tại chỗ, chỉ bước viết câu trả lời đi API ngoài.
 - **Nơi tải về:** image từ Docker Hub, Quay.io; trọng số mô hình từ thư viện của Ollama, nguồn gốc là Hugging Face (mục
   Trí tuệ nhân tạo).

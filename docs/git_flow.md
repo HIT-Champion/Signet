@@ -47,7 +47,7 @@ hành (chuyển mục CHANGELOG) làm bằng một PR vào `develop`, rồi PR t
 |---|---|---|---|
 | `develop` | **Nhánh mặc định**: mã mới nhất, **luôn chạy được** | Không ai push trực tiếp | Squash merge từ PR |
 | `main` | Chỉ các bản đã phát hành; mỗi commit gộp trên `main` mang một thẻ | Không ai push trực tiếp | Merge commit từ PR phát hành (mục 6) |
-| `deploy` | Cho máy chủ bật reconciler GitOps: đúng phiên bản máy đó chạy. Chưa tạo, vì bản online của đội nâng bằng gói (mục 7) | Backend | Theo thẻ phát hành (mục 7) |
+| `deploy` | Cho máy chủ bật reconciler GitOps theo nhánh: đúng phiên bản máy đó chạy. Chưa tạo, vì bản online của đội theo thẻ phát hành trên `main` (mục 7) | Backend | Theo thẻ phát hành (mục 7) |
 | `<loại>/<issue>-<mô-tả>` | Nhánh làm việc tách từ `develop`, sống **≤ 3 ngày** | Người làm issue | Commit, push thoải mái |
 | `hotfix/X.Y.Z` | Sửa gấp một lỗi của bản đã phát hành, tách từ `main` | Người sửa | PR vào `main`, rồi gộp ngược vào `develop` |
 | Thẻ `vX.Y.Z` | Bản phát hành, gắn trên `main` | Backend | `make release` (mục 6); không sửa, không xóa được |
@@ -130,8 +130,10 @@ biến môi trường để ở PR và tài liệu của tính năng.
 | `ca-nhan` | `apps/ca-nhan` — Không gian cá nhân P.A.R.A, ứng dụng thứ hai trên lõi | Frontend |
 | `bang-tin` | `apps/bang-tin` — Bảng tin đơn vị, ứng dụng thứ ba, cắm bằng `moc app install` | Frontend · Backend |
 | `nghi-phep` | `apps/nghi-phep` — Đơn nghỉ phép, ứng dụng thứ tư, quy trình chạy trên lõi (#301) | Frontend · Backend |
-| `ai` | `svc-ai`: RAG, OCR, tác tử | AI |
-| `data` | Kestra, nóng → lạnh, lineage | AI |
+| `lich-giang` | `apps/lich-giang` — Đổi, bù lịch giảng, ứng dụng ngành (Tầng 3), hai cấp duyệt trên lõi | Frontend · Backend |
+| `sinh` | `apps/sinh` — Ứng dụng sinh từ bảng: menu, danh sách, biểu mẫu dựng từ `/rest/v1` của PostgREST (#560) | Frontend |
+| `ai` | Trợ lý hỏi đáp, đọc văn bản đến, OCR trong `svc-files` (`assist/`, `docread/`, `ocr.py`); Ollama | AI |
+| `data` | Nạp lô và nguồn công khai (`imports/`, `open_data.py`), nộp lưu nóng → lạnh (`archive.py`), phả hệ (`lineage.py`) | AI |
 | `ops` | Compose, reconciler, sao lưu, giám sát, OpenBao | Backend |
 | `cli` | Lệnh `scripts/moc.py` | Backend |
 | `scripts` | Các kịch bản khác trong `scripts/`: seed, smoke, demo, phát hành | Ai cũng được |
@@ -189,8 +191,8 @@ trình soạn thảo mở sẵn mẫu; các dòng bắt đầu bằng `#` tự b
 # <loại>(<phạm vi>): <mô tả ngắn bằng tiếng Anh, không chấm cuối; cả dòng ≤ 72 ký tự>
 #
 # Loại:    feat fix perf refactor docs test build ci chore revert
-# Phạm vi: gateway auth db workflow files realtime office ca-nhan bang-tin nghi-phep ai data ops cli scripts e2e ci
-#          deps docs release
+# Phạm vi: gateway auth db workflow files realtime office ca-nhan bang-tin nghi-phep lich-giang sinh ai data ops cli
+#          scripts e2e ci deps docs release
 #
 # Thân (tùy chọn, tiếng Anh): VÌ SAO thay đổi. Xuống dòng ở 72 ký tự.
 #
@@ -306,9 +308,9 @@ gh pr create --base develop --fill               # 5. mở PR vào develop (nhá
 ## 6. Phát hành
 
 Lịch: `v0.1.0` 18/10 · `v1.0.0` 23/10 · `v1.1.0` 25/10 · `v1.2.0` 27/10 · `v1.2.1` 28/10, bản vá · `v1.3.0` 30/10, bản
-cho vòng trường · `v1.4.0` 31/10, bản online tự nâng theo bản phát hành (bảy bản đã phát hành) · `v1.5.0` 03/12, bản
-nộp chấm (mục 8). Các lệnh dưới đây lấy `1.1.0` làm ví dụ. Gói phát hành tên `signet-X.Y.Z.tar.gz` từ `v1.1.0`; gói của
-`v0.1.0`, `v1.0.0` giữ tên cũ `moc-X.Y.Z.tar.gz` (không gắn lại thẻ đã đẩy).
+cho vòng trường · `v1.4.0` 31/10, bản online tự nâng theo bản phát hành · `v1.5.0` 01/12, bản nộp chấm (tám bản đã
+phát hành; mục 8). Các lệnh dưới đây lấy `1.1.0` làm ví dụ. Gói phát hành tên `signet-X.Y.Z.tar.gz` từ `v1.1.0`; gói
+của `v0.1.0`, `v1.0.0` giữ tên cũ `moc-X.Y.Z.tar.gz` (không gắn lại thẻ đã đẩy).
 
 Đây là lúc duy nhất `main` nhận thay đổi.
 
@@ -317,21 +319,26 @@ nộp chấm (mục 8). Các lệnh dưới đây lấy `1.1.0` làm ví dụ. G
 #    "[Chưa phát hành]" trong CHANGELOG.md sang "## [1.1.0] - <ngày phát hành>", viết 3–8 dòng tóm tắt ngay dưới
 #    tiêu đề đó (trang Release hiện phần này, phần còn lại gập lại), để lại tiêu đề
 #    "## [Chưa phát hành]" trống (CI đòi có mục này)
-#    tiêu đề PR: chore(release): chốt ghi chép thay đổi v1.1.0  → review → squash merge vào develop
+#    tiêu đề PR: chore(release): finalize the changelog for v1.1.0  → review → squash merge vào develop
 
 # 2. PR phát hành develop → main, tiêu đề đúng "chore(release): v1.1.0"
-gh pr create --base main --head develop --title "chore(release): v1.1.0" --body "Phát hành v1.1.0"
+gh pr create --base main --head develop --title "chore(release): v1.1.0" --body "Release v1.1.0"
 #    CI kiểm: nguồn là develop, CHANGELOG có mục [1.1.0] có dòng thay đổi, thẻ v1.1.0 chưa có
 #    → review → Create a merge commit
 
 # 3. Gắn thẻ trên main mới nhất, cây làm việc sạch:
 git switch main && git pull
-make release VERSION=1.1.0       # tạo thẻ v1.1.0 + gói .tar.gz + .sha256 trong dist/ để kiểm tra
+# Ký thẻ (máy chủ đặt MOC_GITOPS_ALLOWED_SIGNERS chỉ nhận thẻ ký SSH, van-hanh.md mục GitOps, #492) — một lần:
+#   git config --global gpg.format ssh && git config --global user.signingkey ~/.ssh/id_ed25519.pub
+make release VERSION=1.1.0       # tạo thẻ v1.1.0 (có khóa thì git tag -s); thẻ không ký SSH (không khóa, khóa GPG)
+#    thì cảnh báo trước dòng "Bước tiếp theo": máy chủ sẽ không nâng — gỡ thẻ, đặt khóa SSH như trên, chạy lại (#514)
+#    + gói .tar.gz + .sha256 trong dist/ để kiểm tra
 #    rồi kiểm chính gói vừa đóng (scripts/kiem_goi.py, xem dưới): không đạt thì gỡ thẻ v1.1.0, xóa gói, in từng lỗi —
 #    sửa qua PR như thường rồi chạy lại
 
 # 4. Đẩy thẻ — GitHub Actions kiểm thẻ nằm trên main, chưa có Release, đóng gói và kiểm lại gói bằng cùng
-#    scripts/kiem_goi.py, rồi mới tạo Release kèm .tar.gz, SBOM .cdx.json (make sbom) và .sha256 của cả hai
+#    scripts/kiem_goi.py, rồi mới tạo Release kèm .tar.gz, SBOM .cdx.json (make sbom) và .sha256 của cả hai;
+#    song song, job image dựng image của đội kèm SBOM, provenance và đẩy lên GHCR (xem dưới)
 git push origin v1.1.0
 
 # 5. Gộp ngược main vào develop để thẻ nằm trong lịch sử develop. Không làm thì bản clone develop (nhánh mặc định)
@@ -348,13 +355,13 @@ git fetch origin && git switch -c hotfix/1.1.1 origin/main
 # sửa, commit "fix(…): …"; thêm mục "## [1.1.1] - <ngày>" ngay dưới "## [Chưa phát hành]" của CHANGELOG.md,
 # ghi dòng sửa vào đó
 git push -u origin hotfix/1.1.1
-gh pr create --base main --title "chore(release): v1.1.1" --body "Sửa gấp …"   # → review → merge commit
+gh pr create --base main --title "chore(release): v1.1.1" --body "Urgent fix …"   # → review → merge commit
 git switch main && git pull && make release VERSION=1.1.1 && git push origin v1.1.1
 # gộp ngược vào develop qua một nhánh riêng (không sửa thẳng develop hay main được):
 git switch -c chore/gop-nguoc-1-1-1 origin/develop && git merge --no-ff origin/main
 #    CHANGELOG.md xung đột ở đầu tệp thì giữ cả mục [Chưa phát hành] của develop lẫn mục [1.1.1]
 git push -u origin chore/gop-nguoc-1-1-1
-gh pr create --base develop --title "chore(release): gộp ngược v1.1.1 vào develop" --body ""
+gh pr create --base develop --title "chore(release): merge v1.1.1 back into develop" --body ""
 #    → review → Create a merge commit (không squash: giữ quan hệ cha con để lần phát hành sau không xung đột)
 ```
 
@@ -376,6 +383,15 @@ gh pr create --base develop --title "chore(release): gộp ngược v1.1.1 vào 
 - Phiên bản trong gói: `git archive` điền thẻ vào dòng cuối của `VERSION` (`.gitattributes`: `VERSION export-subst`),
   `make install` từ gói giải nén đọc dòng đó, không cần đặt tay `MOC_VERSION`; bản clone git vẫn lấy `git describe`.
   Gói cũ chưa có tệp `VERSION` (đến `v1.1.0`) thì vẫn đặt tay.
+- **Image trên GHCR** (job `image` của `release.yml`, #344): cùng lần đẩy thẻ, mỗi image mà `docker-compose.yml`
+  dựng (`build:`) được dựng lại bằng `docker buildx build --sbom=true --provenance=mode=max` và đẩy lên
+  `ghcr.io/hit-champion/signet/<tên>:X.Y.Z` (vd `svc-workflow`, `app-office`), kèm SBOM và provenance SLSA của
+  BuildKit (`docker buildx imagetools inspect <image> --format '{{json .SBOM}}'`). Job chạy song song với job gói nguồn,
+  một image hỏng không chặn Release. Chỉ dùng docker CLI và `GITHUB_TOKEN`; quyền `packages: write` chỉ ở job này. PR
+  sửa `release.yml` chạy job image để dựng thử, không đẩy: image xuất ra tệp OCI, bước "Kiểm SBOM và provenance trong
+  image" đòi đủ hai attestation. `make up` vẫn dựng từ mã nguồn (PoF #4); image trên GHCR
+  là cách cài thêm. Gói mới trên GHCR mặc định riêng tư: người quản trị repo đổi sang công khai một lần ở trang
+  Packages.
 - Không xóa hay gắn lại thẻ đã đẩy — ruleset thẻ `v*` chặn hẳn, `release.yml` và `release.sh` cũng từ
   chối phát hành lại. Phát hành nhầm thì ra bản vá `vX.Y.Z+1`.
 
@@ -383,12 +399,19 @@ gh pr create --base develop --title "chore(release): gộp ngược v1.1.1 vào 
 
 ## 7. Đưa lên server (nhánh `deploy`)
 
-Có hai cách. Bản online của đội (signet.htechcs.com) dùng cách thứ nhất: tải gói của thẻ trên trang Release rồi chạy
-`scripts/nang_cap.sh nang` (`trien-khai.md` mục 7). Cách này sao lưu trước, kiểm sau khi nâng và lùi về được. Máy đó
-không bật reconciler nên repo chưa có nhánh `deploy`.
+Có ba cách, cách nào cũng đi qua `scripts/nang_cap.sh nang` hoặc `install.sh` của đúng thẻ:
 
-Cách thứ hai dành cho máy chủ bật reconciler GitOps (`van-hanh.md` mục GitOps): reconciler kéo nhánh `deploy` mỗi 60
-giây. Chỉ Backend (@Vanvuong2005827) đẩy nhánh này.
+1. **Theo thẻ phát hành** — bản online của đội (signet.htechcs.com) dùng cách này từ 31/10 (#344). Reconciler chạy mỗi
+   phút bằng cron của người dùng `moc` (máy Windows qua WSL2 không có systemd, `trien-khai.md` mục 7), đặt
+   `MOC_GITOPS_BRANCH=main`, `MOC_GITOPS_FOLLOW=release`, `MOC_GITOPS_MODE=nang-cap`. Thẻ `vX.Y.Z` mới trên `main` là
+   bản online tự nâng: sao lưu, nâng, kiểm (có smoke), lỗi sau khi sao lưu thì tự lùi về bản trước (`van-hanh.md` mục
+   GitOps). Người phát hành không làm gì thêm sau khi đẩy thẻ; job "Kiểm bản online qua HTTPS" sau Release kiểm lại từ
+   bên ngoài. Smoke tạo văn bản thử trên bản online ở mỗi lần nâng. Bảo trì tay thì tắt dòng cron trước (`crontab -e`,
+   thêm `#`).
+2. **Nâng tay** — tải gói của thẻ trên trang Release rồi chạy `scripts/nang_cap.sh nang` (`trien-khai.md` mục 7): sao
+   lưu trước, kiểm sau khi nâng, lùi về được. Bản online dùng cách này tới `v1.4.0`.
+3. **Nhánh `deploy`** — cho máy chủ bật reconciler GitOps theo nhánh (`van-hanh.md` mục GitOps): reconciler kéo nhánh
+   `deploy` mỗi 60 giây. Chỉ Backend (@Vanvuong2005827) đẩy nhánh này. Repo chưa có nhánh `deploy`.
 
 ```bash
 git fetch origin
@@ -421,7 +444,7 @@ git verify-commit HEAD                            # thấy Good "git" signature 
 | **30/10** | Phát hành `v1.3.0`, bản cho vòng trường 01/11 (#419); bản nộp chấm 03/12 đổi thành `v1.4.0` |
 | **31/10** | Phát hành `v1.4.0`: vá pypdf, bản online tự nâng theo bản phát hành (#471); bản nộp chấm 03/12 đổi thành `v1.5.0` |
 | **26/11** | Đóng băng tính năng: chỉ nhận PR `fix`, `docs`, `test`, `chore(release)` |
-| **03/12** | Phát hành `v1.5.0`, bản nộp chấm. Sau đó mỗi PR sửa lỗi gộp vào `develop` đi kèm một bản vá `v1.5.x` trước 17:00 06/12: lúc chấm, `develop` (nhánh mặc định, giám khảo clone) và `main` cùng nội dung |
+| **01/12** | Phát hành `v1.5.0`, bản nộp chấm (kế hoạch 03/12). Sau đó mỗi PR sửa lỗi gộp vào `develop` đi kèm một bản vá `v1.5.x` trước 17:00 06/12: lúc chấm, `develop` (nhánh mặc định, giám khảo clone) và `main` cùng nội dung |
 | **05/12 → 10/12** | Không đẩy `deploy` trừ khi cả đội đồng ý (sự cố chặn demo) |
 | **17:00 06/12** | **Không push bất cứ gì lên repo này** — kể cả nhánh mới. Slide, video làm ở repo riêng |
 

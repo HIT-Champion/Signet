@@ -90,10 +90,21 @@ export function cleanQuestion(s: string): string {
   return s.normalize('NFC').replace(/\s+/gu, ' ').replace(/[\p{Cc}\p{Cf}]/gu, '').replace(/ {2,}/g, ' ').trim()
 }
 
-/** Kết quả lượt extract có đáng nhờ mô hình viết câu trả lời không: mô hình sẵn sàng, có đoạn trích làm căn cứ, và
- *  đường của câu hỏi có lượt viết (giới thiệu trợ lý, ngoài phạm vi, đường dữ liệu không bao giờ gọi mô hình). */
-export function needsGenerate(res: Pick<AskResult, 'status' | 'ai_available' | 'sources' | 'route'>): boolean {
-  return res.ai_available === true && res.status !== 'no_evidence' && res.sources.length > 0 && generates(res.route)
+/** Sau lượt extract, mô hình viết lời đáp cho mọi câu khi mô hình sẵn sàng: văn bản, hướng dẫn tổng hợp từ các đoạn
+ *  tìm được; giới thiệu từ tệp "Giới thiệu trợ lý"; đếm văn bản, việc của tôi, ngoài phạm vi, không tìm thấy, câu hỏi
+ *  trước thì diễn đạt lại kết quả máy chủ đã soạn. Mô hình không viết được thì giữ chữ của lượt extract. */
+export function needsGenerate(res: Pick<AskResult, 'ai_available'>): boolean {
+  return res.ai_available === true
+}
+
+/** Dòng trạng thái lúc mô hình viết, khớp việc đang làm: soạn từ đoạn văn bản, từ hướng dẫn sử dụng, từ dữ liệu
+ *  của người hỏi, hay trả lời thẳng (lời chào, ngoài phạm vi, không tìm thấy). Tham số ``n``: số đoạn tìm được. */
+export function writingKey(res: Pick<AskResult, 'route' | 'status'>): string {
+  if (res.status === 'no_evidence' || res.route === 'gioi_thieu' || res.route === 'ngoai_pham_vi') {
+    return 'assist.writing.reply'
+  }
+  if (res.route === 'viec_cua_toi' || res.route === 'dem_van_ban') return 'assist.writing.data'
+  return res.route === 'huong_dan' ? 'assist.writing.guide' : 'assist.writing.documents'
 }
 
 /** Ba khối hiện được: câu trả lời do mô hình viết (đã qua kiểm trích dẫn), câu trích nguyên văn, và câu trả lời thẳng
@@ -126,7 +137,7 @@ export function tidy(res: AskResult): AskResult {
     : []
   const warnings = Array.isArray(res.warnings) ? [...new Set(res.warnings.filter((w) => typeof w === 'string'))] : []
   const out: AskResult = { ...res, sources, warnings, answer: res.answer ?? null, extract: res.extract ?? null }
-  // bộ định tuyến: máy chủ cũ không trả route thì để trống (trang không hiện dòng "Đã hiểu là"); giá trị lạ coi như
+  // bộ định tuyến: máy chủ cũ không trả route thì để trống (dòng chờ nói chung chung); giá trị lạ coi như
   // van_ban, đúng hợp đồng API
   if (res.route === undefined || res.route === null) delete out.route
   else out.route = ROUTES.includes(res.route) ? res.route : 'van_ban'
@@ -146,16 +157,25 @@ export const DATA_LINKS: readonly string[] = ['/', '/van-ban-den', '/van-ban-di'
 export const ROUTES: readonly AskRoute[] = ['van_ban', 'gioi_thieu', 'huong_dan', 'ngoai_pham_vi', 'viec_cua_toi',
   'dem_van_ban']
 
-/** Đường có tìm đoạn trong kho (văn bản, giới thiệu trợ lý, hướng dẫn sử dụng): có nguồn, có thể nhờ mô hình viết.
- *  Máy chủ chưa có bộ định tuyến (không có route) thì mọi câu là văn bản như trước. */
+/** Đường có tìm đoạn trong kho văn bản hay hướng dẫn sử dụng. Giới thiệu trợ lý (lời chào, câu chưa rõ ý) hiện như
+ *  một tin nhắn. Máy chủ chưa có bộ định tuyến (không có route) thì mọi câu là văn bản như trước. */
 export function searched(route: AskRoute | undefined): boolean {
-  return route === undefined || route === 'van_ban' || route === 'gioi_thieu' || route === 'huong_dan'
+  return route === undefined || route === 'van_ban' || route === 'huong_dan'
 }
 
-/** Đường có lượt mô hình viết câu trả lời: văn bản và hướng dẫn sử dụng. Giới thiệu trợ lý chỉ trả câu trích của tệp
- *  "Giới thiệu trợ lý", không có lượt generate. */
-export function generates(route: AskRoute | undefined): boolean {
-  return route === undefined || route === 'van_ban' || route === 'huong_dan'
+/** Lời đáp của đường giới thiệu trợ lý hiện như tin nhắn: không nhãn "Câu trích nguyên văn", không danh sách nguồn. */
+export function isIntro(res: Pick<AskResult, 'route'>): boolean {
+  return res.route === 'gioi_thieu'
+}
+
+/** Mô hình đọc các đoạn tìm được và thấy chúng không trả lời câu hỏi (du_can_cu: false): tìm trúng chỗ sai. */
+export function declined(res: Pick<AskResult, 'answer' | 'extract' | 'warnings'>): boolean {
+  return !blocks(res).model && res.warnings.includes('model_declined')
+}
+
+/** Câu trích của tệp Giới thiệu trợ lý (“…” [1]) thành chữ thường để hiện như tin nhắn. */
+export function plainIntro(text: string): string {
+  return text.replace(/^“([\s\S]*)”\s*\[\d+\]$/u, '$1')
 }
 
 // Gợi ý ở trang trống, chia theo loại câu; mỗi câu đã thử qua bộ định tuyến của svc-files ra đúng đường của nhóm. Thứ

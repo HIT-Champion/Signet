@@ -15,6 +15,7 @@
     "more": "Load more"
   },
   "nav": {
+    "home": "Home",
     "inbox": "My tasks",
     "incoming": "Incoming documents",
     "receive": "Receive document",
@@ -30,7 +31,8 @@
     "metrics": "Metrics",
     "feedback": "Feedback",
     "selfCheck": "Self-assessment",
-    "sensors": "Sensor map"
+    "sensors": "Sensor map",
+    "monitor": "Process monitor"
   },
   "role": {
     "clerk": "Clerk",
@@ -125,9 +127,11 @@
     "tab": {
       "received": "To register",
       "active": "In progress",
+      "overdue": "Overdue",
       "done": "Done",
       "all": "All"
     },
+    "overdueHint": "Incoming not finished (including awaiting registration or direction) and past the deadline, longest overdue first. The Overdue figure on the Overview page leaves out restricted documents.",
     "number": "No.",
     "symbol": "Reference",
     "issuer": "Issuer",
@@ -353,6 +357,17 @@
       "hint": "The attached file has the same SHA-256 as the source snapshot. The system never calls the source at run time.",
       "statusLink": "See data age",
       "stale": "The snapshot is {n} day old, past its refresh limit. | The snapshot is {n} days old, past its refresh limit."
+    },
+    "process": {
+      "title": "Process diagram",
+      "label": "BPMN process diagram of this document. The list of steps is right below the diagram.",
+      "hint": "The Flowable process of this document: steps passed or waiting, branches taken, deadline timers fired.",
+      "loading": "Loading the diagram…",
+      "none": "This document has no process yet.",
+      "done": "Passed",
+      "active": "Waiting",
+      "todo": "Not reached",
+      "steps": "Steps"
     }
   },
   "form": {
@@ -459,12 +474,8 @@
       "viec_cua_toi": "your tasks",
       "dem_van_ban": "document counts"
     },
-    "understood": "Understood as a question about: {route}",
-    "rewritten": "· Searched for: {text}",
-    "routeReason": "Reason code: {code}",
     "outOfScope": "This is outside what the assistant covers: it does not look up weather, news or general knowledge, and does not write texts for you.",
     "directTitle": "Answer",
-    "dataNote": "Counted directly in the data you are allowed to see, without a language model.",
     "openInbox": "Open the inbox",
     "openList": "Open the document list",
     "label": "Question",
@@ -482,29 +493,40 @@
     "year": "Year",
     "anyYear": "Any year",
     "yearValue": "Year {year}",
-    "searching": "Searching the documents…",
-    "generating": "Writing an answer from the passages (may take up to 40 seconds)",
+    "searching": "Reading your question and finding sources…",
     "elapsed": "{s} s",
-    "generatingHint": "The verbatim quote above is ready to use — press Stop or Esc if you do not want to wait.",
     "waiting": "Waiting for the previous answer to finish…",
+    "writing": {
+      "documents": "Writing an answer from the {n} passage(s) found…",
+      "guide": "Writing an answer from the user guide…",
+      "data": "Writing an answer from your data…",
+      "reply": "The assistant is replying…"
+    },
     "stop": "Stop",
     "stopped": "Stopped writing the answer — showing the verbatim quote.",
     "generateFailed": "Could not write an answer: {reason}",
     "retryGenerate": "Write the answer again",
     "extractTitle": "Verbatim quote",
     "modelTitle": "Assistant answer",
-    "modelNote": "Written by a language model — check the sources before relying on it",
     "maskedNote": "Phone numbers, ID numbers, emails and bank account numbers are masked before the text is sent to the model — the real values are in the source documents: see the verbatim quote and the sources below.",
+    "declinedAnswer": "None of the documents you can view answers this question. Try being more specific: the document name, its number, a clause or the task.",
+    "showFound": "Show the passages found",
+    "hideFound": "Hide the passages found",
     "showExtract": "Show the verbatim quote",
     "hideExtract": "Hide the verbatim quote",
     "passagesOnly": "No short answer could be quoted — see the related passages below.",
     "noEvidence": "No document you are allowed to see covers this. Try rephrasing, or use Search.",
     "openSearch": "Search with this question",
-    "keyword": "Keyword search",
-    "semantic": "Keyword and meaning search",
     "took": "{s} s",
     "history": "Questions in this session",
-    "historyNote": "Questions and answers stay on this page only and are not stored on the server — reloading the page clears them.",
+    "historyNote": "Chat history is kept only in this browser, for your account — not on the server; signing out deletes it.",
+    "chats": {
+      "new": "New chat",
+      "open": "Chat history ({n})",
+      "turns": "{n} question(s)",
+      "remove": "Delete chat “{title}”",
+      "opened": "Reopened the chat “{title}”."
+    },
     "scope": {
       "title": "Asking about one document only",
       "chip": "In {label}",
@@ -790,6 +812,7 @@
       "quy-trinh": "Workflow",
       "luu-tru": "File storage",
       "tim-kiem": "Search",
+      "api-du-lieu": "Data API",
       "tro-ly-ai": "AI assistant"
     },
     "checkedAt": "Checked at {time}",
@@ -927,6 +950,9 @@
       "register": {
         "printed": "Printed register"
       },
+      "period": {
+        "closed": "Reporting period closed"
+      },
       "case_file": {
         "archived": "Case file archived",
         "read": "Archived case file read",
@@ -959,7 +985,8 @@
         "case_files": "Case file",
         "case_file_documents": "Document in case file",
         "dispatches": "Inter-unit dispatch",
-        "maturity_assessments": "H-P-D-I self-assessment"
+        "maturity_assessments": "H-P-D-I self-assessment",
+        "period_closes": "Closed reporting period"
       },
       "core": {
         "files": "Uploaded file",
@@ -1248,14 +1275,18 @@
     "openHint": "Awaiting registration, direction or processing",
     "overdue": "Overdue",
     "overdueHint": "Not finished (including awaiting registration) and past the deadline",
+    "overdueList": "View the list",
     "urgent": "Urgent not finished",
     "urgentHint": "Urgent, very urgent, express",
     "avgDays": "Average days",
     "daysValue": "{n} days",
-    "avgHint": "From registration to done, last 12 months · {done} documents",
+    "avgHint": "From registration to done, last {months} months · {done} documents",
+    "period": "Period for the monthly figures",
+    "lastMonths": "Last {n} months",
     "noneDone": "No document has been finished yet",
     "byStatus": "Incoming documents by status",
     "byDepartment": "Incoming in progress by lead department",
+    "departmentHint": "Counts documents in progress only. Overdue documents still awaiting registration or direction appear only in the Overdue figure above, so the Overdue column can add up to less.",
     "processing": "Processing time by month finished",
     "outgoing": "Outgoing documents issued by month",
     "inTime": "On schedule",
@@ -1279,6 +1310,21 @@
     "average": "Average",
     "status": "Status",
     "underHour": "under 1 hour"
+  },
+  "periodClose": {
+    "title": "Close a reporting period",
+    "hint": "Close a past month: the figures are written once and cannot be changed or deleted; their hash goes into the audit log. Open and overdue incoming documents are counted when you close, not at the end of the month: close at the very start of the next month for figures closest to the end of the period.",
+    "month": "Month to close",
+    "submit": "Close period",
+    "confirm": "Close the figures for {month}? Once closed they cannot be changed or deleted.",
+    "closed": "Figures for {month} closed.",
+    "empty": "No period closed yet.",
+    "period": "Period",
+    "closedAt": "Closed at",
+    "open": "Open when closed",
+    "overdue": "Overdue when closed",
+    "done": "Done in period",
+    "sha256": "SHA-256 hash"
   },
   "archiveBoard": {
     "title": "Archived documents (cold store)",
@@ -1409,28 +1455,71 @@
     "feedbackValue": "Average score {avg}/5 over {n} feedback",
     "feedbackLink": "View feedback"
   },
+  "monitor": {
+    "title": "Process monitor",
+    "subtitle": "Every Flowable process instance of your unit: documents and requests of all apps",
+    "forbidden": "Only unit directors can open this page.",
+    "hint": "Every document and every request submitted runs as a process instance. The list refreshes every 15 seconds, the open instance every 5 seconds.",
+    "filter": "Filter by state",
+    "state": {
+      "running": "Running",
+      "finished": "Finished",
+      "all": "All"
+    },
+    "total": "{n} instances",
+    "empty": "No process instances.",
+    "list": "Process instances",
+    "col": {
+      "process": "Process",
+      "version": "Version",
+      "startedBy": "Started by",
+      "startedAt": "Started",
+      "current": "Waiting at",
+      "status": "Status"
+    },
+    "app": "app {app}",
+    "unclaimed": "not claimed",
+    "prev": "Previous",
+    "next": "Next",
+    "page": "Page {page} of {pages}",
+    "detail": "Instance details",
+    "instanceId": "Instance id",
+    "deployed": "process {key}, deployed version {version}",
+    "noDiagram": "The deployed BPMN has no layout (DI), so there is no diagram; the steps are listed below.",
+    "steps": "Steps over time",
+    "waiting": "waiting",
+    "kind": {
+      "startEvent": "start",
+      "endEvent": "end",
+      "userTask": "user task",
+      "serviceTask": "automatic task",
+      "boundaryEvent": "timer or boundary event"
+    }
+  },
   "lineage": {
     "nav": "Data lineage",
     "title": "Data lineage",
-    "subtitle": "Which view each Overview chart reads and which tables each view reads — computed from the database catalog when the page opens, not declared by hand — plus the latest archiving run. Names of tables, views and edges only, no document data.",
+    "subtitle": "Which view each Overview chart reads and which tables each view reads — computed from the database catalog when the page opens, not declared by hand — plus the latest archiving run and public data loads. Names of tables, views and edges only, no document data.",
     "source": "Data source",
     "sourceOf": "Data source: {chart}",
     "kpis": "Summary cards",
     "chart": "Chart",
     "allCharts": "All charts",
     "graph": "Lineage graph",
-    "graphHint": "Data flows left to right: table → view → chart; table → Parquet → archive package. Dashed: the last archiving step writing back to the database. Hover a node to see its full name.",
+    "graphHint": "Data flows left to right: public source → load → table; table → view → chart; table → Parquet → archive package. Dashed: the last archiving step writing back to the database. Hover a node to see its full name.",
     "kind": {
       "chart": "Chart",
       "view": "View",
       "table": "Table",
-      "job": "Archiving step",
-      "object": "Stored object (S3)"
+      "job": "Processing step (archiving, data load)",
+      "object": "Stored object (S3)",
+      "source": "Public data source"
     },
     "edge": {
       "read": "reads",
       "archive": "archiving",
-      "commit": "archiving writes to the database"
+      "commit": "archiving writes to the database",
+      "load": "public data load"
     },
     "sourceKind": {
       "table": "table",
@@ -1456,7 +1545,8 @@
       "files": "Copy files hot → cold",
       "tables": "Tables → Parquet + checks",
       "manifest": "Build package (manifest)",
-      "commit": "Write back to database"
+      "commit": "Write back to database",
+      "open_data": "Public data load"
     },
     "inputs": "Inputs",
     "outputs": "Outputs",
@@ -1465,7 +1555,13 @@
     "reports": "All report views ({n})",
     "reportsHint": "Every office.v_… view in the database, including views no Overview chart uses yet (e.g. those of the Metrics page).",
     "usedBy": "Used by",
-    "export": "Download OpenLineage (.jsonl)"
+    "export": "Download OpenLineage (.jsonl)",
+    "loads": "Latest public data loads",
+    "loadsHint": "One row per source: the snapshot files the load used (svc-files checked their SHA-256 against the source's manifest) and the number of new documents written to office.documents.",
+    "loadsNone": "No public data load of your unit has recorded lineage yet.",
+    "loadSource": "Source",
+    "loadNew": "New documents",
+    "loadAt": "Finished at"
   },
   "quality": {
     "status": {

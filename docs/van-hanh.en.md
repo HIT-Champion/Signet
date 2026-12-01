@@ -4,8 +4,9 @@
 
 *Translator's note: other documents linked from this guide are in Vietnamese unless they have an English version.*
 
-Administrator tasks on a running installation: adding a unit, backup and restore, the secrets vault, GitOps and
-self-healing, monitoring, the system status page, the internal wiki, automation with Node-RED, IT/OT convergence. First
+Administrator tasks on a running installation: adding a unit, staff leaving, backup and restore, incident response, the
+secrets vault, GitOps and self-healing, monitoring, the system status page, the internal wiki, automation with
+Node-RED, IT/OT convergence. First
 install: [README](../README.en.md), section "Building from source"; moving to a server with a domain name and HTTPS:
 [`trien-khai.md`](trien-khai.md). The operations command is `python3 scripts/moc.py …` (the technical codename `moc`
 is kept from the product's former name).
@@ -17,8 +18,8 @@ A unit is added with one command on the server, and the command can be run again
 parts are added):
 
 ```bash
-python3 scripts/moc.py tenant create --code KTCK --name "Khoa Cơ khí" \
-    --parent-name "Trường Đại học Công nghiệp" --place-name "Hà Nội" --head-title "Trưởng khoa" \
+python3 scripts/moc.py tenant create --code KTCK --name "Trường Cơ khí – Ô tô" --short-name "Trường CK – ÔT" \
+    --parent-name "Đại học Công nghiệp Hà Nội" --place-name "Hà Nội" --head-title "Hiệu trưởng" \
     --department "VP=Văn phòng khoa" --department "ĐT=Tổ Đào tạo" \
     --admin quantrick --admin-name "Lê Văn Cường" --admin-email quantri@ck.example.edu.vn --dry-run
 # drop --dry-run to do it for real; then:
@@ -43,8 +44,34 @@ python3 scripts/moc.py tenant check KTCK     # do the Organization, its members 
   §1. The one exception is the key that digitally signs outgoing documents (F4.5, demonstration only), which belongs
   to each unit so that the certificate can say which unit issued the document; `svc-files` creates it in the vault the
   first time the unit issues a document.
+- `--short-name` (optional, #466): a short name for narrow places of the interface, stored in
+  `core.tenants.short_name`, such as the office app's top bar (hovering shows the full name, #521); without it `--name`
+  is used, never cut short automatically. To rename a unit, run `tenant create` again with the same `--code` and the
+  new `--name` (and `--short-name`); running it again without `--short-name` keeps the old short name. On the first
+  signature after a rename, `svc-files` rotates the unit's signing key in the vault and requests a certificate with the
+  new name (#520, #595; log event `office.signing.key_rotated`); documents signed before still verify, since the old
+  certificate is inside the PDF.
 - If the internal wiki is on, also run `python3 scripts/moc.py wiki sync` so that the new unit gets its own space
   (section Internal wiki); until then, people of the new unit can only read the wiki's start page.
+
+## Staff leaving
+
+The operator disables the account in Keycloak (the `/admin` console, opened as in [`trien-khai.md`](trien-khai.md)
+section 7): in Signet's realm, open the person under **Users**, switch off **Enabled** and save; then sign out the
+person's open sessions on the **Sessions** tab. Do not delete the account: a disabled account keeps its name in the
+audit log and on timelines.
+
+- A disabled person cannot sign in again or refresh a token.
+- An access token already issued stays usable until it expires, **at most 300 seconds** (`accessTokenLifespan` in
+  `platform/keycloak/realm/moc-realm.json`): APISIX and the services check the token signature locally against the
+  realm's public keys (JWKS) and do not ask Keycloak on each request. A lower `accessTokenLifespan` cuts access sooner,
+  at the cost of browsers refreshing tokens more often. The 300 seconds are the configured limit, not measured; when an
+  open realtime notification connection gets closed has not been checked either.
+- Within one directory sync cycle (15 seconds by default, `MOC_DIRECTORY_SYNC_INTERVAL_S`), `svc-workflow` marks the
+  person `enabled = false` in `core.users` (this change goes into the audit log). From then on email, SMS and Zalo
+  notifications are not sent to them, and the steps that pick recipients automatically (notifications, assignment
+  suggestions) skip them.
+- Not automatic: the person's unfinished tasks are not handed over; whoever assigned them has to reassign.
 
 ## Backup and restore
 
@@ -81,8 +108,63 @@ python3 scripts/moc.py backup restore 20261020-020000   # restore one specific s
   first and started again afterwards. Snapshots from before the wiki existed leave the current wiki as it is.
 - Node-RED automation (profile `tu-dong`): the `tu_dong_data` volume goes into the same snapshot in the same way
   (Node-RED pauses while it is copied, is stopped before a restore and started again afterwards).
+- Apps generated from tables (`sinh` schema): the tables go into the same snapshot as the business database; their
+  PostgreSQL roles (`authenticator`, `moc_studio`, `moc_harness`, the five user roles) are recreated before a restore,
+  in the same step as the `moc_appdb_*` roles of manifest-installed apps.
 - A finished backup writes a `system.backed_up` row to the audit log; the system status page shows the time of the
   latest snapshot from that row. If the row cannot be written, the command only warns, and the backup is still usable.
+
+### How much data can be lost, how long a restore takes (RPO, RTO), and the 3-2-1 rule
+
+- **The data you can lose (RPO)** equals the gap between two backups. With a nightly backup as in
+  [`trien-khai.md`](trien-khai.md) section 7, the RPO is at most 24 hours: a restore loses every change made between
+  the latest snapshot and the incident. To lose less, have cron run `backup create` more often; each later run adds
+  only what changed and pauses writes for a few seconds while the databases are dumped.
+- **The time to restore (RTO)** is measured by CI on every run, in job `chay-thu`, phần `sao-luu`, bước "Sao lưu, xóa dữ
+  liệu, khôi phục rồi kiểm lại" (the restore drill). It is the time `backup restore` takes from start until every
+  service is healthy again, printed in the job summary. Four CI runs on `develop` on 3 November 2026 measured 75 to 87
+  seconds. It is measured on CI's small sample data: real data takes restic longer to copy back, and the figure leaves
+  out the time to notice the incident and decide to restore. For the unit's own figure, rehearse on another machine with
+  the real repository.
+- **The 3-2-1 rule** (three copies of the data, on two kinds of media, one copy outside the unit): Signet makes the
+  second copy itself (the restic repository). The operator does the rest: put the repository on another disk or a NAS
+  (`MOC_BACKUP_DIR`, above) and copy it outside the unit (`rsync`). While the repository shares a disk with the data,
+  or no copy sits outside the unit, the rule is not met. A copy of `.env` (repository key, vault key) must also be kept
+  outside, apart from the repository.
+
+## Incident response
+
+When you suspect an intrusion or ransomware (encrypted files, data changed in odd ways), go through the four steps
+below in order, and write down the time and what was done at each step.
+
+1. **Isolate.** If self-healing or GitOps is on (section GitOps and self-healing), pause the reconciler first
+   (`sudo systemctl stop moc-reconcile.timer`; on a WSL2 machine, disable the `reconcile.py` line in the crontab of the
+   `moc` user), or within a minute it brings back the services you just stopped. Then cut access from the Internet:
+   stop the tunnel (`docker compose --profile tunnel stop cloudflared`) or block the port at the firewall. If you
+   suspect the server itself is taken over, copy the logs to another machine
+   (`docker compose logs --timestamps --no-color > incident-log.txt`), stop everything with `docker compose stop` and
+   unplug the network. Do not use `make down`: it removes the containers, and their logs go with them (unless
+   centralised logs are on). Disable the accounts that may have leaked (section Staff leaving). Delete nothing yet:
+   the volumes, the logs and the backup repository are needed in the next steps.
+2. **Scope.** `make audit` recomputes the audit log outside the database and compares it with the anchors: if the
+   chain still matches, rows up to the latest anchor were not changed or deleted behind your back; a broken row is
+   printed. See who did what on the unit administrator's Audit log page, in the centralised logs if they are on
+   (section Centralised logs) and in the alerts (section Monitoring). Run `python3 scripts/moc.py backup list` to pick
+   the last snapshot taken before the incident began.
+3. **Clean.** Reinstall the exact release in use (`make install`, [`trien-khai.md`](trien-khai.md)); with GitOps on,
+   the reconciler puts hand-edited installed files back to the right commit once it runs again. If the server was
+   taken over as root, build a new machine, install the release, copy `.env` from the copy kept off the server and
+   restore there in step 4. Change secrets that may have leaked as in section Secrets vault. **Do not change
+   `MOC_OPENBAO_SEAL_KEY`** (the vault would no longer open) **or `MOC_BACKUP_PASSWORD`** (the existing backup
+   repository could no longer be read).
+4. **Restore.** `python3 scripts/moc.py backup restore <snapshot>` with the snapshot picked in step 2: the command
+   checks that the repository reads back in full, asks again, and only then replaces the data and records the restore
+   in the audit log. Then run `make audit`, check the system status page, reopen access and turn the reconciler back on
+   (`sudo systemctl start moc-reconcile.timer`; on a WSL2 machine, remove the `#` from the crontab line). Tell users
+   which period of data was lost, from the snapshot to the incident.
+
+After the incident, write a report: when it was found, which snapshot was restored, which period of data was lost,
+the cause. If personal data was involved, report it as the rules on personal data protection require.
 
 ## Secrets vault
 
@@ -140,10 +222,10 @@ The limits, stated plainly:
   `--publish` write unsigned lines. Old unsigned anchors are still valid when checked. Once the vault is upgraded,
   `svc-files` signs from the next anchoring round, without a restart: the new policy applies at once to the token in
   use.
-- Upgrading an old vault by hand, once: first stop the reconciler timer as in the GitOps section below, take a backup
-  (`python3 scripts/moc.py backup create`), then from the source folder of the installed version run
-  `scripts/nang_cap.sh ket /opt/moc`. If the vault already has the `moc-anchor` key (`/api/verify/anchor-key.pem`
-  returns the public key), the script does nothing. The steps:
+- Upgrading an old vault by hand, once: first stop the reconciler (systemd timer or cron line, as in the GitOps
+  section below), take a backup (`python3 scripts/moc.py backup create`), then from the source folder of the installed
+  version run `scripts/nang_cap.sh ket /opt/moc`. If the vault already has the `moc-anchor` key
+  (`/api/verify/anchor-key.pem` returns the public key), the script does nothing. The steps:
   1. Temporarily add, at the end of the installation's `platform/openbao/openbao.hcl`, a listener that listens only
      inside the container (`127.0.0.1:8210`, `disable_unauthed_generate_root_endpoints = false`): this turns back on
      the endpoint that creates a root token from the recovery key, which OpenBao turns off by default since 2.5.3; the
@@ -323,7 +405,8 @@ The limits, stated plainly:
 
 `scripts/reconcile.py` brings the running system back to the state declared in git, one round per call. On the
 server, a systemd timer calls it every 60 seconds (sample files in [`platform/systemd/`](../platform/systemd/); it runs
-on the server, not in a container: no container gets the Docker socket mounted). Each round:
+on the server, not in a container: no container gets the Docker socket mounted); on a machine without systemd (WSL2),
+the `moc` user's cron calls it every minute ([`trien-khai.md`](trien-khai.md) section 7). Each round:
 
 - **Self-healing**: an unhealthy container is restarted; a service declared in compose whose container is missing or
   stopped is brought up again (`docker compose up -d` for exactly those services). The one-off service
@@ -338,7 +421,9 @@ on the server, not in a container: no container gets the Docker socket mounted).
   running before. A commit that fails to apply is not retried every minute; the reconciler waits for the next commit.
 
 ```bash
-# on the server, after make install PREFIX=/opt/moc; the moc operator user is in the docker group
+# on the server, after make install PREFIX=/opt/moc; the moc operator user is in the docker group. The deploy branch
+# must exist on GitHub: the repo has none yet, so -b deploy fails until it is created (docs/git_flow.md section 7)
+sudo install -d -o moc -g moc /opt/moc-src      # the reconciler runs as moc, and moc cannot create folders in /opt
 git clone -b deploy https://github.com/HIT-Champion/Signet.git /opt/moc-src
 echo "MOC_GITOPS_DIR=/opt/moc-src" >> /opt/moc/.env
 python3 /opt/moc/scripts/reconcile.py          # try one round
@@ -355,7 +440,9 @@ sudo cp platform/systemd/moc-reconcile.* /etc/systemd/system/ && sudo systemctl 
   again), or when a service is paused on purpose. A service still paused by a backup that was killed hard is started
   again by the reconciler.
 - For manual maintenance (`docker compose down`, trying a configuration change), stop the timer first: `sudo systemctl
-  stop moc-reconcile.timer`, otherwise the reconciler brings everything back within a minute.
+  stop moc-reconcile.timer`, otherwise the reconciler brings everything back within a minute. When the reconciler runs
+  from cron, put `#` in front of the cron line (`crontab -e`): `scripts/nang_cap.sh` only detects a running systemd
+  timer, not a cron line.
 - `make smoke` and `make demo-tu-phuc-hoi` call `reconcile.py --heal-only`: self-healing only, no new commits pulled.
 - **Apply signed commits only** (recommended on a real server): set `MOC_GITOPS_ALLOWED_SIGNERS` to an
   allowed_signers file listing the SSH keys of the people allowed to push the `deploy` branch. The reconciler runs
@@ -369,7 +456,7 @@ sudo cp platform/systemd/moc-reconcile.* /etc/systemd/system/ && sudo systemctl 
 # is in ssh-agent; without an agent, point to the private key file ~/.ssh/id_ed25519)
 git config --global gpg.format ssh && git config --global user.signingkey ~/.ssh/id_ed25519.pub
 # server: the list of allowed keys (only root can edit it; id_ed25519.pub copied from the pusher's machine), then enable
-sudo install -d /etc/moc && echo "vuong@hvl namespaces=\"git\" $(cat id_ed25519.pub)" |
+sudo install -d /etc/moc && echo "releaser@example namespaces=\"git\" $(cat id_ed25519.pub)" |
   sudo tee /etc/moc/allowed_signers
 echo "MOC_GITOPS_ALLOWED_SIGNERS=/etc/moc/allowed_signers" >> /opt/moc/.env
 ```
@@ -388,15 +475,29 @@ echo "MOC_GITOPS_ALLOWED_SIGNERS=/etc/moc/allowed_signers" >> /opt/moc/.env
   the installation (`/api/status`) is the tag whose tree matches the `deploy vX.Y.Z` commit, not `X.Y.Z-1-g…`. On the
   first run, when the running installation already matches the tag at the head of `deploy` (same tree), the reconciler
   only records it and does not stop the site to reinstall. Enable it together with `MOC_GITOPS_ALLOWED_SIGNERS`.
+  Smoke signs in with the sample accounts through the `moc-cli` client and writes test data, so the checks run smoke
+  only when the installation enables that client (`MOC_CLI_CLIENT_ENABLED=true`, a demo machine). A machine with real
+  data (`MOC_CLI_CLIENT_ENABLED=false`, `trien-khai.md` section 3) skips smoke, and the remaining read-only checks still
+  decide between success and rollback (#491). Set `MOC_NANG_CAP_SMOKE=khong` in `.env` so a demo machine does not
+  write test data on every upgrade either, or `co` to always run it.
 - **Every release upgrades production** (`MOC_GITOPS_FOLLOW=release` with `MOC_GITOPS_BRANCH=main`): the reconciler
   applies the newest `vX.Y.Z` tag reachable from `main` instead of the branch head. Untagged commits on `main`, `-rc`
   tags and tags not yet on `main` are never applied. With `MOC_GITOPS_ALLOWED_SIGNERS` set, the tag's signature is
-  checked (`git verify-tag`), because merge commits on `main` carry GitHub's OpenPGP signature: the releaser tags with
-  `git tag -s` using an SSH key on the list. Without it, anyone who can push a `v*` tag to GitHub can put a version on
-  the server: restrict that with a ruleset on tags.
+  checked (`git verify-tag`), because merge commits on `main` carry GitHub's OpenPGP signature: the tag must be signed
+  with an SSH key on the list. `make release` (`scripts/release.sh`) signs the tag (`git tag -s`) when the release
+  manager has a signing key. Before the first release, set an SSH key on the release manager's machine as above:
+  `git config gpg.format ssh` and `git config user.signingkey ~/.ssh/id_ed25519.pub` (without `gpg.format ssh`, git
+  signs with GPG). The reconciler rejects any tag without an SSH signature, and the old version keeps running: no key
+  set (the tag is still made, unsigned), a GPG key (the tag is signed but the server does not upgrade), or git signing
+  on its own because of `tag.forceSignAnnotated`. In all three cases `release.sh` warns right before the "Bước tiếp
+  theo" (next step) line that pushes the tag; then delete the tag (`git tag -d vX.Y.Z`), remove `dist/signet-X.Y.Z.*`,
+  set an SSH key and run it again (#492, #514). Tags up to `v1.4.0` were made before this step and are unsigned.
+  Without `MOC_GITOPS_ALLOWED_SIGNERS`, anyone who can push a `v*` tag to GitHub can put a version on the server:
+  restrict that with a ruleset on tags.
 
 ```bash
 # production: every release on main upgrades the site, with a backup and automatic rollback
+sudo install -d -o moc -g moc /opt/moc-src      # as above: moc cannot create folders in /opt
 git clone -b main https://github.com/HIT-Champion/Signet.git /opt/moc-src
 printf '%s\n' MOC_GITOPS_DIR=/opt/moc-src MOC_GITOPS_BRANCH=main MOC_GITOPS_FOLLOW=release \
   MOC_GITOPS_MODE=nang-cap >> /opt/moc/.env
@@ -409,33 +510,37 @@ git switch deploy && git merge -S --no-ff vX.Y.Z -m "deploy vX.Y.Z" && git push 
 ## Malware scanning (ClamAV)
 
 Every uploaded file goes through ClamAV before it is stored. The `clamav` container downloads new signatures by itself
-(freshclam, once a day); the operator has nothing to do. There is one limitation (#287): each time clamd reloads its
-signatures, it stops scanning until the reload is done. Measured: about 10 seconds on the CI machine, 8 seconds with a
-test container on the machine that runs the online instance; a busy or weak machine may take up to about 1 minute. The
-reason is that compose sets `ConcurrentDatabaseReload no` to save RAM (#288 measures this choice again). Clamd reloads
-at two moments:
+(freshclam, once a day); the operator has nothing to do. Each time there are new signatures, clamd loads the new set
+alongside the old one and keeps scanning with the old set until the new one is ready (compose leaves
+`ConcurrentDatabaseReload` at the ClamAV default), so uploads do not wait. Clamd reloads at two moments:
 
 - once a day, right after freshclam downloads a new signature version;
 - about 10 minutes after ClamAV starts (`make up`, an upgrade, a machine restart), if freshclam happened to download a
   new version at startup.
 
+**RAM nearly doubles during a reload**, because clamd holds both signature sets until the reload is done. Measured on
+the CI machine (#288, ClamAV 1.5.4, 3.6 million signatures): 956 MiB normally, up to 1.9 GiB for about 10 seconds
+during a reload, then back to 956 MiB. A busy or weak machine may take longer to reload. On an 8 GB machine running the
+default profiles (about 4.6 GiB), the reload adds about 0.93 GiB, an estimated 5.5 GiB in all (two measurements on two
+machines added up, not yet run on a real 8 GB machine); with the language model on, plan on 16 GB as in `README.md`,
+System requirements.
+
 How to recognise it and what to do:
 
 - **What users see:** the file stays at "Uploading and scanning for malware…". After 60 seconds
   (`CLAMAV_TIMEOUT_S` of `svc-files`) it reports that the malware scanner is not ready (`503 scanner_unavailable`), and
-  the file has not been stored. The status page may show "Malware scanning" as down during that time.
+  the file has not been stored. A signature reload no longer causes this; the cause is that clamd has not finished its
+  first load after starting (about 1 minute), or the `clamav` container is not running. If the machine runs short of
+  RAM during a reload, the operating system may stop clamd (OOM): an 8 GB machine with the language model on uses
+  about 7.8 GiB, and about 0.93 GiB more during a reload goes over 8 GB. The status page may show "Malware scanning" as
+  down during that time.
 - **What to do:** wait about 1 minute, then upload again. Nothing needs restarting: restarting `clamav` only makes it
   load the signatures again from the start.
 - **How to spot it in the logs:** on the server, in the install folder, run `docker compose logs clamav`. When a reload
   starts there is a line "SelfCheck: Database modification detected. Forcing reload" or "Clamd successfully notified
-  about the update", then "Reading databases from /var/lib/clamav". When it is done there is "Database correctly
-  reloaded".
-- **Testing uploads right after an upgrade:** a log line "daily.cld updated" (or "daily.cvd updated") with "Clamd was
-  NOT notified" means clamd will reload by itself about 10 minutes after startup. To test right away, make it reload
-  now: run `docker compose exec -T clamav clamdscan --reload`, wait for the line "Database correctly reloaded", and only
-  then upload.
-- **Downloading new signatures now, without waiting for the daily round.** For example before an upgrade, so that the
-  signatures are already the newest at restart and clamd does not have to reload midway. The command:
+  about the update", then "Reading databases from /var/lib/clamav". When it is done there are "Database correctly
+  reloaded" and "Activating the newly loaded database".
+- **Downloading new signatures now, without waiting for the daily round.** The command:
 
   ```bash
   docker compose exec -T clamav freshclam --log=/tmp/freshclam-tay.log
@@ -446,8 +551,8 @@ How to recognise it and what to do:
   - **Running as root is still safe.** The command drops root privileges according to `DatabaseOwner`, so the
     signature files still belong to the `clamav` user and the background freshclam can keep updating them.
   - **If there is a new version, clamd reloads at once.** freshclam reports "Clamd successfully notified about the
-    update"; uploads stop until the log shows "Database correctly reloaded". Measured with a test container on the
-    machine that runs the online instance: about 8 seconds; it may take longer while the machine is busy.
+    update"; during the reload uploads are still scanned with the old set, and when it is done the log shows "Database
+    correctly reloaded".
   - **Already up to date:** the command only reports "database is up-to-date".
   - **Still a lock error:** the background freshclam may be updating by itself; wait 1 minute and run it again.
 
@@ -574,7 +679,7 @@ circulars of the Ministry of Education and Training on higher education, as publ
   mount `/srv/du-lieu-mo`, checks the SHA-256 and reports in `GET /api/status` (key `open_data`: `ok`, `stale` past
   `max_age_days`, `broken` when a file is missing or its hash differs) and on `/trang-thai`. If the source goes
   offline Signet keeps using the latest snapshot, and the status page shows how many days old the data is.
-- **Import:** `make seed` imports each file as an incoming document of the IT faculty through the batch import API
+- **Import:** `make seed` imports each file as an incoming document of the School of ICT through the batch import API
   (CSV + zip, ClamAV, as a clerk would), type "Thông tư" (migration `1792281604000_document_type_tt`). On a copy that
   already has its sample data run `python3 scripts/moc.py du-lieu-mo nap`; running it again creates no duplicates. The
   document page recognises a document from a public source because the SHA-256 of its attachment matches the
@@ -608,7 +713,8 @@ then `docker compose up -d` (recreates `openbao`, `svc-files`). To change the ke
 
 - **What leaves the machine:** only the answer-writing call: the question and at most 4 source passages, **masked**
   first (phone numbers, citizen ID numbers, email addresses, bank account numbers; F4.4). Semantic search (the
-  embedding model) and incoming-document summaries stay in Ollama; without the `ai` profile the assistant searches by
+  embedding model) stays in Ollama unless embedding also goes through an external API (below); incoming-document
+  summaries always stay in Ollama. Without the `ai` profile and without an embedding API the assistant searches by
   keyword and only the writing step uses the API. An open-weight model (Apache-2.0) running locally remains the
   recommended default: sending documents to a cloud service is the unit's own decision about its data.
 - **Same checks:** the output is forced to a JSON Schema (`response_format`), and Signet still checks every sentence
@@ -623,6 +729,44 @@ then `docker compose up -d` (recreates `openbao`, `svc-files`). To change the ke
   403) or model name (404) counts as not ready until the next probe. Log events `office.assist.ai_ready`,
   `office.assist.ai_unavailable` carry `"where": "external"` and the HTTP code, never the key.
 - **Audit log:** the `assistant.answered` row records `model` and `model_where` (`local`: Ollama; `external`: the API).
+
+### Embeddings through an external API
+
+Semantic search can also move from Ollama to an embedding server that speaks the OpenAI API (#498): Azure AI Foundry,
+vLLM, llama.cpp or a cloud service. It is independent of `MOC_ASK_API`: turn on embedding only, writing only, or both.
+Set in `.env`:
+
+```
+MOC_EMBED_API=openai
+MOC_EMBED_API_URL=https://name.openai.azure.com/openai/v1
+MOC_EMBED_API_MODEL=<model name; on Azure, the deployment name>
+MOC_EMBED_API_DIMS=<dimensions, e.g. 1024; empty sends none>
+MOC_EMBED_API_KEY=<key, empty if the server needs none>
+```
+
+then `docker compose up -d`. The key is kept like `MOC_ASK_API_KEY` (above): a `svc-files` secret in the vault; to
+change it, `docker compose up -d` then `docker compose restart svc-files`.
+
+- **What leaves the machine:** more than the writing step. The background loop sends **every passage in the
+  assistant's index** to be embedded, including documents nobody has asked about; on top of that, users' questions,
+  and incoming-document subjects when the assignment agent looks for similar documents (F4.3). All of it is **masked**
+  as above (phone numbers, citizen ID numbers, email addresses, bank account numbers). Restricted documents have no
+  passages in the index, so they never leave. The incoming-document reader (`moc-doc-reader`, which suggests the
+  subject) stays in Ollama.
+- **Re-embedding the store:** `svc-files` names the embedder after the model and the dimensions, so switching from
+  Ollama, changing the model or changing `MOC_EMBED_API_DIMS` drops the old vectors and embeds every passage again;
+  meanwhile passages without a vector are still found by keyword.
+- **Dimensions:** when `MOC_EMBED_API_DIMS` is set it is sent as the `dimensions` parameter and is the dimension
+  stored in Meilisearch; when empty nothing is sent, the dimension is `MOC_AI_EMBED_DIMS`, and it must match what the
+  model returns. A wrong dimension makes `svc-files` log `office.assist.embed_dims_mismatch` and turn embedding off
+  until the variable is fixed and the service restarted; the assistant still searches by keyword.
+- **Model name, URL:** `MOC_EMBED_API_MODEL` is required and does not fall back to `MOC_AI_EMBED_MODEL` (that is the
+  model compose pulls into Ollama); without it, or with a URL that is not `http(s)://`, `svc-files` stops at start-up.
+  An `http://` URL logs `config.warning`, as for the writing step.
+- **Readiness:** `GET {MOC_EMBED_API_URL}/models`, then one sample embedding, at start-up and every 60 seconds; a wrong
+  key or model name (401, 403, 404) counts as not ready until the next probe, while 429, 5xx and timeouts make the
+  background loop retry that batch. Log events `office.assist.ai_ready`, `office.assist.ai_unavailable` (with
+  `"kind": "embed"`) and `office.assist.embed_failed` all carry `"where": "external"`, never the key.
 
 ## System status page
 
@@ -640,8 +784,9 @@ portal and the sidebar after sign-in all link here. While open, the page refresh
   question answering are unavailable for the time being, and the rest still runs. The AI assistant is *Off* when the
   `ai` profile is not on, question answering is turned off, or Ollama does not answer: the page cannot tell these three
   cases apart, so if it shows *Off* while the `ai` profile is on, look at `docker compose logs ollama`. The assistant
-  still searches by keyword. When answers are written through an external API (section below), the component's
-  software reads "API ngoài".
+  still searches by keyword. When answers are written or passages embedded through an external API (section Assistant
+  answers through an external API, above), the component's software reads "API ngoài", or "Ollama, API ngoài" when the
+  other part still runs in Ollama.
 - **What it does not reveal:** only fixed labels and states; no host names, IP addresses, internal URLs, per-component
   versions, user or document counts, or error messages. The specific reason is in the `svc-files` log (event
   `core.status.changed`, written when a component changes state): `docker compose logs svc-files | grep
@@ -836,8 +981,8 @@ make logs-down                     # off: 9 services back to json-file, stops Ve
 - **Installation** (`make install`): if `MOC_EXTRA_PROFILES` has `logs`, `install.sh` writes `COMPOSE_FILE` (the
   override file) into the installation's `.env`, so both `docker compose` typed by hand and the reconciler load it; the
   installation's `.env` must have `MOC_LOGS_PASSWORD`; run `python3 scripts/log_tap_trung.py init` in the install folder
-  once to set the log retention. The reconciler only brings back the `core` and `app` profiles: Vector and Parseable
-  restart by themselves thanks to `restart: unless-stopped`, but are not self-healed when their container is lost.
+  once to set the log retention. The reconciler goes with every profile in `MOC_EXTRA_PROFILES` (GitOps section, #351),
+  so Vector and Parseable are self-healed too when their container is lost or stopped, like the other services.
 - **Checking the configuration** needs nothing turned on and no network, only the repository's files mounted (CI can
   run the same commands):
 
@@ -1097,6 +1242,73 @@ python3 scripts/moc.py tu-dong robot remove CNTT  # removes it; issued tokens wo
   Import → choose the file; open the tab, fill in `ROBOT_ID`, `ROBOT_SECRET` (secret variables, encrypted with
   `MOC_TU_DONG_SECRET`) in the tab's Environment section; enable the tab, Deploy. One robot per unit: to run them for
   another unit, duplicate the tab and fill in that unit's robot.
+
+## Apps generated from tables (Supabase Studio)
+
+The `studio` profile (off by default, #566) adds **Supabase Studio** and **postgres-meta**: platform operators
+create tables and add columns in the `sinh` schema through a web UI. The `rest` service (PostgREST, `core` profile,
+always on) serves a REST API at `/rest/v1/<table>` right away, through the gateway, to holders of a Keycloak token;
+users work on the `/sinh` page (installed with `moc app install apps/sinh/app.yaml`). How to use it and what the
+harness enforces: [`them-ung-dung.md`](them-ung-dung.md) section 8 (Vietnamese); the decision:
+[`architecture.md`](architecture.md) QĐ-014.
+
+```bash
+# keep it on: add studio to MOC_EXTRA_PROFILES in .env (e.g. MOC_EXTRA_PROFILES=tunnel,studio), then
+make up
+# from the operator's machine (Studio listens only on 127.0.0.1:MOC_STUDIO_PORT, default 3400, on the server):
+ssh -L 3400:127.0.0.1:3400 server    # then open http://localhost:3400
+```
+
+- **Only platform operators use Studio.** Studio connects to the database as `moc_studio`, the owner of every table in
+  `sinh`: row-level security does not filter the table owner, so Studio sees the rows of every unit and can run SQL in
+  `sinh`. Do not give unit administrators the tunnel. Self-hosted Studio has no sign-in of its own: whoever reaches
+  `127.0.0.1:3400` on the server can use it, with the rights of `moc_studio`. `moc_studio` cannot see the `core`,
+  `office` or `personal` schemas.
+- **Not through the gateway.** Studio has no APISIX route; APISIX is still the only public port. `/rest/v1` through
+  APISIX requires a Keycloak token (no token: `401`) and goes through the WAF like every route. The gateway returns
+  `403` for `PATCH` and `DELETE` on `/rest/v1/<table>` without a filter (rules 10091, 10092, #588), but only with
+  `MOC_WAF=On`: with `DetectionOnly` or `Off`, an unfiltered `DELETE` removes every row of the caller's unit in that
+  table ([`platform/apisix/README.md`](../platform/apisix/README.md), `MOC_WAF` switch section).
+- **The harness cancels commands that remove its protection.** Disabling RLS, dropping or altering the `moc_don_vi` or
+  `moc_mo` policies, disabling or dropping the harness triggers, dropping or renaming the `tenant_id`, `created_by` or
+  `created_at` columns, `drop schema sinh`, creating views, functions, procedures or rules in `sinh`: the command is
+  cancelled and Studio shows an error starting with `khung:`. That is by design, not an incident.
+- **Every DDL command from Studio, drops included, writes one audit log row** (`action = 'ddl'`, `entity = 'sinh'`, no
+  unit): which command, on which object, when, and by which database role. Through Studio the role is always
+  `moc_studio`: Studio has no login of its own, so the log cannot tell which operator. `make audit` checks those rows
+  too.
+- **No outbound calls.** Studio's AI assistant is off (`OPENAI_API_KEY` empty; it only accepts OpenAI) and telemetry is
+  off (`NEXT_TELEMETRY_DISABLED=1`). The CI test rig on 4 November 2026 saw no outbound connection from Studio.
+- **New keys** in `.env`: `MOC_REST_DB_PASSWORD` (password of `authenticator`, the role PostgREST connects as),
+  `MOC_STUDIO_DB_PASSWORD` (password of `moc_studio`), `MOC_STUDIO_META_KEY` (encrypts the connection string between
+  Studio and postgres-meta), `MOC_STUDIO_JWT_SECRET` (Studio's internal JWT); port `MOC_STUDIO_PORT` (default 3400).
+  `make env` generates them for a new install. On an older `.env`, `make up`, `make check` and the `make *-up` targets
+  add the missing keys with random values and print none (#574); `make install` (upgrades included) appends missing
+  lines to the install's `.env`.
+- **Keycloak signing keys.** PostgREST does not fetch keys by itself as Hasura does: the one-shot `rest-init` service
+  runs after Hasura has applied the migrations: it enables login and sets the passwords of `authenticator` and
+  `moc_studio`, then fetches the realm's JWKS into a file that PostgREST reads; `rest` waits for `rest-init` to finish.
+  `rest-init` runs again on every `make up` or upgrade. After rotating the signing key in Keycloak mid-way, run
+  `docker compose up -d --force-recreate rest-init rest` in the install directory; until then tokens signed with the new
+  key get `401` on `/rest/v1`, GraphQL keeps working. There is no automatic reload yet.
+- **Query time limit.** The five user roles have `statement_timeout = 5s` (migration `1792281604500_sinh_bao_cao`): a
+  report or any query through `/rest/v1` that runs longer stops, and PostgREST returns `500` with code `57014`. Role
+  settings are not in pg_dump: `moc backup restore` applies them again right after it recreates the roles. Studio
+  (`moc_studio`) and Hasura are not under this limit.
+- **Printing** from templates runs in `svc-files` (`/api/sinh/…`), no new service: `svc-files` calls PostgREST on the
+  internal network (`MOC_REST_URL`, default `http://rest:3000`) with the user's token. At most 2 PDFs render at once;
+  waiting or rendering past 20 seconds returns `503`.
+- **Backup.** Tables in `sinh` live in the business database and go into `moc backup` like any table. The new roles
+  (`authenticator`, `moc_studio`, `moc_harness`, the five user roles) are not in pg_dump: `moc backup restore`
+  recreates them (a fixed list, safe to rerun) before a restore; `rest-init` sets their passwords and login again at
+  start-up. `rest` and `meta` pause while the database is dumped.
+- **Resources.** Measured in CI on 4 November 2026 on the full system with sample data (#568): `rest` 25 MiB, `studio`
+  190 MiB, `meta` 114 MiB; limits 128 MiB, 512 MiB, 256 MiB. PostgREST also has an admin port 3001 (`/ready`), inside
+  the compose network only, used by `/api/status`.
+- **Limits.** Tables and columns created in Studio are not in git, only their DDL rows in the audit log; to rebuild on
+  another machine, restore the whole database with `moc backup restore`: there is no export command for the `sinh`
+  schema alone. The `sinh` schema is shared by all units.
+  Generated tables have no approval workflow, attachments or notifications yet.
 
 ## IT/OT convergence
 

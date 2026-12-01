@@ -48,6 +48,21 @@ type Query {
 }
 
 type Query {
+  "Sơ đồ BPMN quy trình của một văn bản kèm trạng thái từng bước (#603); không đọc được văn bản thì document_not_found"
+  documentProcess(documentId: uuid!): DocumentProcess!
+}
+
+type Query {
+  "Giám sát quy trình (#603): phiên Flowable của đơn vị, mới nhất trước. state running (mặc định) | finished | all"
+  processInstances(state: String, offset: Int, limit: Int): ProcessInstancePage!
+}
+
+type Query {
+  "Một phiên của đơn vị: sơ đồ vẽ từ BPMN của đúng bản đã deploy (null khi không có DI), các bước theo thời gian"
+  processInstance(id: String!): ProcessInstanceDetail!
+}
+
+type Query {
   "Kênh SMS, Zalo bản cài đã cấu hình cho thông báo, kèm trạng thái của người gọi; rỗng khi chưa cấu hình kênh nào"
   myChannels: [MyChannel!]!
 }
@@ -113,6 +128,90 @@ type OtSensor {
   value: Float
   observed_at: timestamptz
   flags: [String!]!
+}
+
+# Sơ đồ quy trình (#603): tọa độ lấy từ BPMN DI của tệp quy trình, gốc ở góc trên trái; width, height là khung vẽ.
+# state của hình và đường: done (đã qua) | active (đang chờ) | "" (chưa tới) — luật ở svc_workflow/so_do.py
+type DocumentProcess {
+  "van-ban-den hoặc van-ban-di"
+  key: String!
+  width: Float!
+  height: Float!
+  nodes: [ProcessNode!]!
+  edges: [ProcessEdge!]!
+}
+
+type ProcessNode {
+  id: String!
+  "Tên thẻ BPMN: startEvent, endEvent, userTask, serviceTask, exclusiveGateway, parallelGateway, boundaryEvent"
+  kind: String!
+  name: String
+  x: Float!
+  y: Float!
+  w: Float!
+  h: Float!
+  state: String!
+}
+
+type ProcessEdge {
+  id: String!
+  name: String
+  "Các điểm gãy x1, y1, x2, y2, …"
+  points: [Float!]!
+  state: String!
+}
+
+# Giám sát quy trình (#603), hợp đồng K6: chỉ khung quy trình và tên người theo danh bạ — không biến thô, dữ liệu form
+# hay trích yếu văn bản. Luật ở svc_workflow/giam_sat.py
+type ProcessInstancePage {
+  total: Int!
+  items: [ProcessInstanceRow!]!
+}
+
+type ProcessInstanceRow {
+  "id phiên Flowable"
+  id: String!
+  "van-ban-den, van-ban-di hoặc <ứng dụng>.<khóa>"
+  key: String!
+  name: String
+  "Bản deploy của định nghĩa quy trình: 1, 2, …"
+  version: Int!
+  "Tên ứng dụng (phần trước dấu chấm của key); null với quy trình Văn phòng"
+  app: String
+  startedAt: String!
+  "null: đang chạy"
+  endedAt: String
+  "Đã xong vì bị hủy, không phải tới sự kiện kết thúc"
+  cancelled: Boolean!
+  "Tên người gửi theo danh bạ; null khi quy trình không ghi (văn bản đến) hay danh bạ không có"
+  startedBy: String
+  "Bước đang chờ; rỗng khi đã xong"
+  current: [CurrentStep!]!
+}
+
+type CurrentStep {
+  name: String!
+  "Tên người đã nhận việc; null: chưa ai nhận"
+  assignee: String
+  since: String!
+}
+
+type ProcessInstanceDetail {
+  instance: ProcessInstanceRow!
+  diagram: DocumentProcess
+  "Theo thời gian bắt đầu; không có đường đi, gateway, boundary chưa bắn"
+  steps: [ProcessStep!]!
+}
+
+type ProcessStep {
+  "id phần tử BPMN, lặp lại khi một bước chạy lại"
+  id: String!
+  "Loại phần tử theo Flowable: startEvent, userTask, serviceTask, boundaryEvent, endEvent…"
+  kind: String!
+  name: String
+  startedAt: String!
+  endedAt: String
+  assignee: String
 }
 
 "Kết quả notifyFromFlow: số người vừa nhận thông báo (người đã có thông báo cùng khóa không tính)"

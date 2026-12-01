@@ -1,6 +1,6 @@
 # Kiến trúc Signet
 
-> Cập nhật 25/10/2026, theo nhánh `develop` sau bản `v1.0.0`. Tài liệu trả lời bốn câu: hệ thống gồm những gì, chạy thế
+> Cập nhật 31/10/2026, theo nhánh `develop` sau bản `v1.4.0`. Tài liệu trả lời bốn câu: hệ thống gồm những gì, chạy thế
 > nào, vì sao chọn như vậy, chỗ nào còn yếu. Mức hoàn thiện từng tính năng kèm bằng chứng:
 > [`muc-hoan-thien.md`](muc-hoan-thien.md) — lệch với tài liệu này thì `muc-hoan-thien.md` là bản đúng. Phiên bản, giấy
 > phép, thành phần đã loại: [`DEPENDENCIES.md`](../DEPENDENCIES.md). Cắm thêm ứng dụng:
@@ -14,7 +14,8 @@
 >    `svc-workflow`. Tầng 2 là bốn không gian H-P-D-I có giao diện, mỗi màn hình thuộc một không gian (bảng ở
 >    [`README.md`](../README.md) mục "Kiến trúc"; thành phần theo không gian ở §3): Văn phòng điện tử (một ứng dụng có
 >    màn ở cả bốn không gian), Không gian cá nhân P.A.R.A (hai trang tĩnh), trang tài liệu API, và Bảng tin đơn vị, Nghỉ
->    phép (cắm bằng `moc app install`). Tầng 3, ứng dụng ngành, đề không bắt buộc và Signet chưa làm.
+>    phép (cắm bằng `moc app install`). Tầng 3, ứng dụng ngành, đề không bắt buộc: Đổi, bù lịch giảng
+>    (`apps/lich-giang`) cắm cùng cách.
 > 2. **Chạy thế nào.** Mọi yêu cầu vào qua một cổng APISIX có kiểm token. Dữ liệu có cấu trúc đi qua Hasura, quyền tới
 >    từng dòng; tệp đi qua `svc-files`, quét ClamAV trước khi lưu; bước quy trình do Flowable giữ.
 > 3. **Vì sao chọn vậy.** Không viết lại phần mềm đã có, chạy trên một máy 8 GB, không dịch vụ trả phí (§1); từng lựa
@@ -71,13 +72,14 @@ chạy, chuỗi đó đi như sau: danh tính Keycloak [H] đi trong token tới
 văn bản, giao việc và sự kiện đó qua Hasura, đúng quyền người xem; tác tử [I] có danh tính riêng (vai trò Hasura
 `agent`), việc của nó vào sổ kiểm toán, và nó chỉ gợi ý — người quyết.
 
-Profile của `docker-compose.yml` chia theo **tầng**, không theo trục: `core` là Tầng 1 (15 dịch vụ, trong đó
-`keycloak-fonts` chạy một lần rồi thoát), `app` là Tầng 2 (`app-office`, `app-ca-nhan`, `app-tai-lieu-api`); `make up`
-bật cả hai. Phần tùy chọn có profile riêng: `ai` (Ollama), `iot` (Scorpio, PostGIS), `logs` (Vector, Parseable), `trace`
-(Jaeger), `mail` (Mailpit), `tunnel` (cloudflared); `ai-pull`, `iot-sim`, `backup` chỉ dùng khi gọi `make ai-model`,
-`make demo-it-ot`, `make backup` hay `make restore`. Kế hoạch dời việc đổi profile sang Phase 1, dự kiến
-`core / app / ops / ai` ([`ke-hoach-phat-trien.md`](du-thi/ke-hoach-phat-trien.md), cuối Phase 0); hiện là `core`, `app`
-cộng các phần tùy chọn ở trên, không có profile `ops`.
+Profile của `docker-compose.yml` chia theo **tầng**, không theo trục: `core` là Tầng 1 (18 dịch vụ, trong đó
+`keycloak-fonts`, `rest-init` chạy một lần rồi thoát), `app` là Tầng 2 (`app-office`, `app-ca-nhan`,
+`app-tai-lieu-api`); `make up` bật cả hai. Phần tùy chọn có profile riêng: `ai` (Ollama), `iot` (Scorpio, PostGIS),
+`logs` (Vector, Parseable), `trace` (Jaeger), `wiki` (DokuWiki), `tu-dong` (Node-RED), `mail` (Mailpit), `tunnel`
+(cloudflared), `studio` (Supabase Studio, postgres-meta; QĐ-014); `ai-pull`, `iot-sim`, `backup` chỉ dùng khi gọi
+`make ai-model`, `make demo-it-ot`, `make backup` hay `make restore`. Kế hoạch dời việc đổi profile sang Phase 1, dự
+kiến `core / app / ops / ai` ([`ke-hoach-phat-trien.md`](du-thi/ke-hoach-phat-trien.md), cuối Phase 0); hiện là `core`,
+`app` cộng các phần tùy chọn ở trên, không có profile `ops`.
 
 ### 1.3. Ràng buộc tài nguyên
 
@@ -100,10 +102,13 @@ của ba câu, đúng mức đã kiểm:
 | 2. Cài dưới một giờ | **Chưa đo** với người ngoài đội trên máy sạch | `ROADMAP.md`, giai đoạn 5 |
 | 3. Không dịch vụ trả phí bắt buộc | Đạt | [`trien-khai.md`](trien-khai.md) §5, §5b |
 
-- **Câu 1.** `make up` bật profile `core` và `app` (19 dịch vụ, 18 chạy liên tục). Đo bằng `docker stats` trên bản
+- **Câu 1.** `make up` bật profile `core` và `app` (21 dịch vụ, 19 chạy liên tục). Đo bằng `docker stats` trên bản
   online 1.3.0 ngày 31/10/2026: khoảng 4,6 GiB, chưa bật mô hình; số đo cũ 3,2–3,5 GB lấy từ trước khi thêm vài dịch
   vụ. Máy đề xuất 4 vCPU, 8 GB RAM, 40 GB đĩa. Bật mô hình ngôn ngữ (profile `ai`, Ollama giới hạn mặc định 6 GB — dịch
-  vụ `ollama` trong `docker-compose.yml`) thêm khoảng 3,2 GiB khi đã nạp hai mô hình mặc định, cần máy 16 GB.
+  vụ `ollama` trong `docker-compose.yml`) thêm khoảng 3,2 GiB khi đã nạp hai mô hình mặc định, cần máy 16 GB. Từ #569,
+  `rest` (PostgREST) thêm khoảng 25 MiB vào profile mặc định; bật profile `studio` thêm khoảng 300 MiB (Studio 190 MiB,
+  postgres-meta 114 MiB). Hai số này đo trong CI ngày 04/11/2026 trên hệ thống đầy đủ với dữ liệu mẫu (job e2e của
+  #568), chưa đo trên bản online.
 - **Câu 2.** Cài từ mã nguồn bằng `make env`, `make up`, `make seed`; `make install PREFIX=…` cài ra ngoài thư mục mã
   nguồn (F1.8).
 - **Câu 3.** Mô hình chạy tại chỗ; Cloudflare Tunnel chỉ là một cách lên mạng (profile `tunnel`, tắt mặc định), máy có
@@ -125,13 +130,13 @@ flowchart LR
     U2["Người nhận văn bản<br/>quét QR, không đăng nhập"]
   end
   GW{{"APISIX 3.18 — cổng duy nhất mở ra ngoài<br/>WAF · kiểm JWT · giới hạn tốc độ<br/>X-Request-Id · quản trị: 404"}}
-  subgraph TANG2["Tầng 2 — ứng dụng, trang tĩnh (profile app; mạng apps: chỉ tới APISIX)"]
-    OFF["app-office<br/>Văn phòng điện tử · Nuxt 4"]
-    CN["app-ca-nhan<br/>Không gian cá nhân P.A.R.A"]
-    TL["app-tai-lieu-api<br/>Tài liệu API · Swagger UI"]
-    APP["ứng dụng cắm bằng manifest<br/>Bảng tin, Nghỉ phép (moc app install)"]
-    NR["Node-RED · profile tu-dong<br/>flow tự động, chỉ người vận hành soạn"]
-    WK["DokuWiki · profile wiki<br/>wiki nội bộ từng đơn vị"]
+  T3["Tầng 3 — ứng dụng ngành (đề không bắt buộc)<br/>app-lich-giang · Đổi, bù lịch giảng · cắm bằng moc app install"]
+  subgraph TANG2["Tầng 2 — bốn không gian H-P-D-I có giao diện (profile app; mạng apps: chỉ tới APISIX)"]
+    OFF["app-office · Văn phòng điện tử · Nuxt 4<br/>màn hình ở cả bốn không gian [H] [P] [D] [I], bảng ở README"]
+    CN["[H] app-ca-nhan<br/>Không gian cá nhân P.A.R.A"]
+    TL["[D] app-tai-lieu-api<br/>Tài liệu API · Swagger UI"]
+    APP["ứng dụng cắm bằng manifest (moc app install)<br/>[H] Bảng tin · [P] Nghỉ phép · [D] Ứng dụng sinh (/sinh)"]
+    WK["[H] DokuWiki · profile wiki<br/>wiki nội bộ từng đơn vị"]
   end
   subgraph TANG1["Tầng 1 — lõi không giao diện (profile core)"]
     subgraph KGH["[H] Nhân sự"]
@@ -144,7 +149,8 @@ flowchart LR
     end
     subgraph KGD["[D] Dữ liệu"]
       HA["Hasura 2.51 CE<br/>GraphQL, quyền từng dòng"]
-      PG[("PostgreSQL 16<br/>core · office · personal")]
+      PG[("PostgreSQL 16<br/>core · office · personal · sinh")]
+      RS["PostgREST 14.18<br/>REST cho schema sinh, RLS"]
       MS["Meilisearch 1.54<br/>tìm toàn văn"]
       SW[("SeaweedFS 4.48<br/>kho tệp S3")]
       SC["Scorpio 6.0 NGSI-LD<br/>cảm biến IoT · profile iot"]
@@ -159,36 +165,43 @@ flowchart LR
     end
     subgraph VANHANH["Vận hành"]
       PM["Prometheus + Grafana<br/>Alertmanager"]
+      NR["Node-RED 5.0 · profile tu-dong<br/>kịch bản tự động, chỉ người vận hành soạn"]
       JG["Jaeger 2.22<br/>truy vết · profile trace"]
       LG["Vector 0.59 + Parseable 3.2<br/>log tập trung · profile logs"]
       BK["restic 0.19<br/>sao lưu · moc backup"]
+      ST["Supabase Studio + postgres-meta<br/>profile studio · chỉ 127.0.0.1"]
     end
   end
   subgraph NGOAI["Ngoài hệ thống — kênh thông báo, tắt mặc định"]
     EM["Máy chủ thư SMTP<br/>webhook Mattermost, Slack, ntfy"]
     SMS["SMS Gateway for Android<br/>điện thoại có SIM cùng LAN"]
-    ZL["Zalo Bot Platform<br/>bot của đơn vị"]
+    ZL["Zalo Bot Platform<br/>một bot cho cả bản cài"]
   end
   U1 --> GW
   U2 --> GW
   GW -->|"/*"| OFF
   GW -->|"/ca-nhan, /ca-nhan/*"| CN
   GW -->|"/tai-lieu-api, /tai-lieu-api/*"| TL
-  GW -->|"/bang-tin/*, /nghi-phep/* — route thêm lúc cài"| APP
-  APP -->|"token, GraphQL: chỉ qua cổng"| GW
+  GW -->|"/bang-tin/*, /nghi-phep/*, /sinh/* — route thêm lúc cài"| APP
+  GW -->|"/lich-giang/* — route thêm lúc cài"| T3
+  APP -->|"token, GraphQL, /rest/v1: chỉ qua cổng"| GW
+  T3 -->|"token: chỉ qua cổng, API quy trình chung"| GW
   GW -.->|"/tu-dong, /tu-dong/* · WebSocket"| NR
   NR -.->|"OIDC, token robot, GraphQL<br/>(Action notifyFromFlow): chỉ qua cổng"| GW
   GW -.->|"/wiki, /wiki/*"| WK
   WK -.->|"OIDC: chỉ qua cổng"| GW
   GW -->|"/realms/moc, /realms/moc/*, /resources/*"| KC
   GW -->|"/v1/graphql"| HA
+  GW -->|"/rest/v1, /rest/v1/*"| RS
   GW -->|"/api/files, /api/files/*, /api/search,<br/>/api/documents/*, /api/registers/*"| SF
   GW -->|"/api/case-files/*, /api/imports, /api/imports/*"| SF
   GW -->|"/api/verify, /api/verify/*, /api/status<br/>không cần token"| SF
   GW -->|"/realtime · WebSocket"| CE
   GW -->|"/api/workflow/* — quy trình của ứng dụng cắm thêm"| WF
-  HA -->|"6 Actions"| WF
+  HA -->|"9 Actions"| WF
   HA -->|"SQL"| PG
+  RS -->|"SQL: authenticator → vai trò người dùng"| PG
+  ST -.->|"SQL: moc_studio, người vận hành"| PG
   WF -->|"REST, external worker"| FL
   WF -->|"đẩy thông báo"| CE
   WF -->|"GraphQL: vai trò service, agent"| HA
@@ -254,8 +267,8 @@ vụ của đội nằm chung "Nền chung" vì cả hai phục vụ nhiều kh�
 |---|---|
 | Nền chung | APISIX 3.18.0 · `svc-files`, `svc-workflow` (Python 3.13, FastAPI 0.143) · ClamAV 1.5.4 · OpenBao 2.7.1 · sổ kiểm toán chuỗi băm · pyHanko 0.37.0 · bộ che thông tin cá nhân |
 | [H] Nhân sự | Keycloak 26.7.5 · Không gian cá nhân P.A.R.A (ứng dụng thứ hai) · DokuWiki 2026-07-14c (profile `wiki`) |
-| [P] Quy trình | Flowable REST 8.0.0 · 6 Hasura Actions · JSON Schema dùng chung (Ajv 8.20.0, jsonschema 4.26) · Centrifugo 6.9.7 · hộp thư đi trong CSDL · nạp lô · Mailpit v1.31.4 (demo) · Node-RED 5.0.8 (profile `tu-dong`) |
-| [D] Dữ liệu | PostgreSQL 16 · Hasura CE v2.51.0 · SeaweedFS 4.48 · Meilisearch CE v1.54.3 · DuckDB 1.5.6 · phả hệ OpenLineage · dashboard ECharts 6.1.0 · Scorpio 6.0.2 và PostGIS 16-3.5 (profile `iot`) |
+| [P] Quy trình | Flowable REST 8.0.0 · 9 Hasura Actions · JSON Schema dùng chung (Ajv 8.20.0, jsonschema 4.26) · Centrifugo 6.9.7 · hộp thư đi trong CSDL · nạp lô · Mailpit v1.31.4 (demo) · Node-RED 5.0.8 (profile `tu-dong`) |
+| [D] Dữ liệu | PostgreSQL 16 · Hasura CE v2.51.0 · SeaweedFS 4.48 · Meilisearch CE v1.54.3 · DuckDB 1.5.6 · phả hệ OpenLineage · dashboard ECharts 6.1.0 · Scorpio 6.0.2 và PostGIS 16-3.5 (profile `iot`) · PostgREST v14.18 · Supabase Studio, postgres-meta v0.100.0 (profile `studio`) |
 | [I] Trí tuệ | Ollama 0.35.1 (profile `ai`) · Qwen3-1.7B, Qwen3-Embedding-0.6B · Tesseract 5.5.0 · truy xuất có nguồn tự viết · ba tác tử |
 | Vận hành | Prometheus 3.15.0, Alertmanager 0.34.1, Grafana OSS 13.2.3 · Vector 0.59.0, Parseable 3.2.4 (profile `logs`) · restic 0.19.1 · reconciler GitOps · cloudflared 2026.10.0 (profile `tunnel`) |
 
@@ -269,7 +282,7 @@ vụ của đội nằm chung "Nền chung" vì cả hai phục vụ nhiều kh�
 | Apache APISIX | 3.18.0 | Cổng duy nhất: danh sách trắng đường dẫn, kiểm JWT ở biên, giới hạn tốc độ, gắn `X-Request-Id`, xuất chỉ số cho Prometheus | ② | `platform/apisix/` | F1.2 Hoàn thiện |
 | Coraza + OWASP CRS | Coraza 3.3.3, CRS 4.14.0 (coraza-proxy-wasm 0.6.0) | Tường lửa ứng dụng web trong APISIX (plugin proxy-wasm, global rule): soi mọi yêu cầu trước khi kiểm token, chặn mặc định (QĐ-013) | ② | `platform/apisix/` | F3.15 Dùng được |
 | `svc-files` *(mã của đội)* | Python 3.13, FastAPI 0.143 | Cửa duy nhất của tệp, tìm kiếm, dựng PDF, cổng xác thực, trạng thái hệ thống, tác tử đọc văn bản đến và trợ lý hỏi đáp. Phân loại từng module: §4.3 | ① ④ | `services/svc-files/` | nhiều mã F — xem từng thành phần ở các bảng dưới |
-| `svc-workflow` *(mã của đội)* | Python 3.13, FastAPI 0.143 | 6 Hasura Actions, nối Flowable, nhắc hạn, liên thông, thông báo đa kênh, đồng bộ danh bạ Keycloak → `core.users`, tác tử gợi ý giao việc. Phân loại: §4.3 | ⑤ ⑦ | `services/svc-workflow/` | F1.4 Hoàn thiện |
+| `svc-workflow` *(mã của đội)* | Python 3.13, FastAPI 0.143 | 9 Hasura Actions, nối Flowable, nhắc hạn, liên thông, thông báo đa kênh, đồng bộ danh bạ Keycloak → `core.users`, tác tử gợi ý giao việc. Phân loại: §4.3 | ⑤ ⑦ | `services/svc-workflow/` | F1.4 Hoàn thiện |
 | ClamAV | 1.5.4 | Quét mọi tệp trước khi ghi (giao thức INSTREAM qua TCP); không trả lời thì từ chối, không lưu | ① | `svc_files/clamav.py` | F1.6, F3.1 Hoàn thiện |
 | OpenBao | 2.7.1 | Két bí mật (static seal, AppRole cho hai dịch vụ), khóa transit `moc-files` mã hóa tệp của văn bản hạn chế, PKI nội bộ và khóa ký của từng đơn vị | ① | `platform/openbao/`, `svc_files/sealed.py`, `svc_files/signing.py` | F3.2 Hoàn thiện (mục 3 xếp két ở mức Dùng được); F3.7 Hoàn thiện |
 | Sổ kiểm toán chuỗi băm *(mã của đội)* | — | Trigger `core.audit()` ghi mọi thay đổi vào `core.audit_log` nối chuỗi băm; mốc đầu chuỗi neo ra bucket khóa ghi; `make audit` kiểm lại | ⑥ | `db/migrations/default/1792281600100_core_schema/`, `svc_files/anchors.py`, `scripts/audit_chain.py` | F2.12 Hoàn thiện |
@@ -289,7 +302,7 @@ vụ của đội nằm chung "Nền chung" vì cả hai phục vụ nhiều kh�
 | Thành phần | Phiên bản | Vai trò trong Signet | Cụm | Ở đâu trong repo | Mức |
 |---|---|---|---|---|---|
 | Flowable REST | 8.0.0 | Động cơ BPMN cho `van-ban-den`, `van-ban-di`: giữ bước và người phải làm, timer nhắc hạn; việc tự động giao ra ngoài cho `svc-workflow` (QĐ-009) | ⑤ | `services/svc-workflow/processes/` | F1.4, F2.3, F2.4 Hoàn thiện |
-| Hasura Actions | Hasura 2.51.0 | Cửa ghi nghiệp vụ: `receiveIncoming`, `registerIncoming`, `submitOutgoing`, `completeTask` (cùng truy vấn hộp việc `myTasks` và sơ đồ cảm biến `otSensorMap` của F3.10) → `svc-workflow`, kèm biến phiên lấy từ JWT | ⑤ | `db/metadata/actions.yaml` | F1.4 Hoàn thiện |
+| Hasura Actions | Hasura 2.51.0 | Cửa ghi nghiệp vụ: `receiveIncoming`, `registerIncoming`, `submitOutgoing`, `completeTask` (cùng truy vấn hộp việc `myTasks` và sơ đồ cảm biến `otSensorMap` của F3.10); kênh thông báo người dùng tự bật `myChannels`, `setMyChannel` (#365); `notifyFromFlow` cho robot Node-RED, vai trò `tu_dong` (#366) → `svc-workflow`, kèm biến phiên lấy từ JWT | ⑤ | `db/metadata/actions.yaml` | F1.4 Hoàn thiện |
 | JSON Schema dùng chung | Ajv 8.20.0 (giao diện), jsonschema 4.26 (`svc-workflow`) | Poka-yoke ba lớp: form, máy chủ, ràng buộc CSDL theo cùng một tệp schema | — | `schemas/` | F2.2 Hoàn thiện |
 | Centrifugo | 6.9.7 | Đẩy thông báo từng người qua WebSocket `/realtime`, tự kiểm token Keycloak | ⑦ | `platform/centrifugo/config.yaml`, `svc_workflow/notify.py` | F2.5 Hoàn thiện |
 | Hộp thư đi trong CSDL *(mã của đội)* | — | Liên thông văn bản giữa đơn vị (`office.dispatches`); email SMTP, webhook Mattermost, Slack, ntfy, SMS, Zalo (`core.notification_deliveries`, tắt mặc định; SMS, Zalo do từng người tự bật) (QĐ-008) | ⑦ | `svc_workflow/dispatch.py`, `svc_workflow/channels.py` | F3.12 Hoàn thiện; định tuyến thông báo đa kênh: Một phần (mục 3) |
@@ -303,6 +316,9 @@ vụ của đội nằm chung "Nền chung" vì cả hai phục vụ nhiều kh�
 |---|---|---|---|---|---|
 | PostgreSQL | 16 | Một máy chủ CSDL: CSDL `moc` (schema `core`, `office`, `personal`), CSDL riêng `keycloak`, `flowable` (QĐ-002) | ③ | `db/migrations/default/`, `db/initdb/` | F1.3 Hoàn thiện |
 | Hasura GraphQL Engine CE | v2.51.0 | GraphQL tự sinh, quyền theo vai trò và đơn vị tới từng dòng; khóa quản trị không bao giờ đi từ ngoài vào | ③ | `db/metadata/` | F1.3 Hoàn thiện |
+| PostgREST | v14.18 | REST và OpenAPI tự sinh từ bảng trong schema `sinh` (`/rest/v1`); vai trò CSDL lấy từ token Keycloak, cách ly đơn vị bằng RLS của khung | ③ | dịch vụ `rest` trong `docker-compose.yml` | F1.11 Dùng được |
+| Supabase Studio, postgres-meta | 2026.10.12, v0.100.0 | Người vận hành nền tảng tạo bảng, thêm cột trong `sinh` (profile `studio`, chỉ nghe `127.0.0.1`); nối CSDL bằng `moc_studio` | ③ | dịch vụ `studio`, `meta` | F1.11 Dùng được |
+| Khung ứng dụng sinh *(mã của đội)* | — | Gắn đơn vị, RLS, sổ kiểm toán vào mọi bảng của `sinh`; hủy lệnh gỡ các bảo vệ đó | ② ③ ⑥ | `db/migrations/default/1792281604400_sinh_khung/` | F1.11 Dùng được |
 | SeaweedFS | 4.48 | Kho tệp S3: bucket nóng `moc-files`; bucket lạnh `moc-cold` có Object Lock cho mốc neo sổ kiểm toán và gói nộp lưu (QĐ-010) | ④ | `svc_files/storage.py`, `svc_files/anchors.py`, `svc_files/archive.py` | F1.5 Hoàn thiện |
 | Meilisearch CE | v1.54.3 | Tìm toàn văn văn bản, cả chữ trong PDF; chỉ mục đoạn `chunks` của trợ lý hỏi đáp (tìm lai từ khóa và véc-tơ). Chỉ trả id, Hasura quyết ai đọc được | ④ | `svc_files/search.py`, `svc_files/texts.py`, `svc_files/assist/meili.py` | F1.7, F2.7 Hoàn thiện |
 | DuckDB | 1.5.6, thư viện trong `svc-files` | Ghi bảng của hồ sơ nộp lưu thành Parquet; phòng đọc đọc lại; trang Điều hành đếm văn bản đã nộp lưu trên các gói (#304) | ③ ④ | `svc_files/archive.py`, `svc_files/archive_stats.py` | F3.8 Hoàn thiện (giao diện hồ sơ, phòng đọc: #124) |
@@ -327,7 +343,7 @@ vụ của đội nằm chung "Nền chung" vì cả hai phục vụ nhiều kh�
 | Prometheus, Alertmanager, Grafana OSS | 3.15.0, 0.34.1, 13.2.3 | Thu chỉ số của APISIX và trạng thái từng thành phần (`GET /metrics` của svc-files) mỗi 15 giây, tính luật cảnh báo; Alertmanager gọi svc-workflow để cảnh báo thành thông báo cho quản trị đơn vị (#284); Grafana chỉ nghe 127.0.0.1 | ⑥ | `platform/monitoring/` | F3.13 Dùng được |
 | Vector, Parseable | 0.59.0, 3.2.4 | Log tập trung của 9 dịch vụ, che lần hai, tra theo `X-Request-Id` (profile `logs`, tắt mặc định) | ⑥ | `platform/logs/` | F3.14 Dùng được |
 | restic | 0.19.1 | Sao lưu mã hóa CSDL, tệp, két (`make backup`, `make restore`) | ⑥ | `scripts/backup.py` | F3.4 Hoàn thiện |
-| Reconciler GitOps *(mã của đội)* | systemd timer | Mỗi 60 giây khởi động lại container unhealthy, dựng lại container bị mất; khi bật GitOps thì cài commit mới của nhánh `deploy`, kiểm chữ ký commit nếu đặt `MOC_GITOPS_ALLOWED_SIGNERS` | ⑥ | `scripts/reconcile.py`, `platform/systemd/` | F3.3 Hoàn thiện |
+| Reconciler GitOps *(mã của đội)* | systemd timer hoặc cron | Mỗi 60 giây khởi động lại container unhealthy, dựng lại container bị mất; khi bật GitOps thì cài commit mới của nhánh `deploy`, hoặc thẻ `vX.Y.Z` mới nhất trên `main` khi `MOC_GITOPS_FOLLOW=release`; `MOC_GITOPS_MODE=nang-cap` nâng có sao lưu và smoke, lỗi thì tự lùi về bản trước (#344, #467); kiểm chữ ký commit hoặc thẻ nếu đặt `MOC_GITOPS_ALLOWED_SIGNERS`. Hướng dẫn: `docs/van-hanh.md` | ⑥ | `scripts/reconcile.py`, `platform/systemd/` | F3.3 Hoàn thiện |
 | cloudflared | 2026.10.0 | Cloudflare Tunnel cho máy không có IP công khai (profile `tunnel`, tùy chọn) | — | dịch vụ `cloudflared` trong `docker-compose.yml` | F1.9 Hoàn thiện (tunnel chưa kiểm trong CI) |
 
 F4.7 (#121) — tự chẩn đoán mức trưởng thành H-P-D-I cho lãnh đạo (Dùng được): bảng
@@ -340,13 +356,13 @@ F4.7 (#121) — tự chẩn đoán mức trưởng thành H-P-D-I cho lãnh đ�
 | Khe cắm trong kế hoạch | Hiện trạng | Đang lấp bằng | Nguồn |
 |---|---|---|---|
 | [H] Quản trị tri thức (wiki) | Tùy chọn (profile `wiki`, tắt mặc định) | DokuWiki ở `/wiki/`: mỗi đơn vị một không gian riêng, đăng nhập Keycloak (#367); trợ lý hỏi đáp trên kho văn bản của Văn phòng điện tử (F4.2). Chưa có không gian chung cả trường, trang wiki không vào tìm kiếm của Văn phòng | `docs/van-hanh.md` mục Wiki nội bộ; `ROADMAP.md` giai đoạn 1, 4 |
-| [H] Chat nội bộ | **Chưa có** | Chuông thông báo (Centrifugo, F2.5), email, webhook tới Mattermost, Slack, ntfy, SMS, Zalo — một chiều, tắt mặc định | `ROADMAP.md` giai đoạn 1; `muc-hoan-thien.md` §3, cụm ⑦ |
+| [H] Chat nội bộ | **Chưa có** | Chuông thông báo (Centrifugo, F2.5), email, webhook tới Mattermost, Slack, ntfy, SMS, Zalo — một chiều, tắt mặc định. Chat Matrix đăng nhập Keycloak (#368) để sau khi nộp | `ROADMAP.md` giai đoạn 1; `muc-hoan-thien.md` §3, cụm ⑦ |
 | [H] Cổng nội bộ | Một phần | Các ứng dụng chung một phiên SSO, cùng tên miền sau APISIX; trang Ứng dụng (`/ung-dung`) của Văn phòng mở các ứng dụng khác, các ứng dụng kia có liên kết về Văn phòng; chưa có trang cổng riêng | `ROADMAP.md` giai đoạn 1 |
-| [P] Biểu mẫu low-code | Một phần | Form của ứng dụng cắm bằng manifest khai bằng JSON Schema, trang tự dựng form (Đơn nghỉ phép, #312); form của Văn phòng viết trong mã theo JSON Schema dùng chung; khuôn văn bản đi viết trong `svc_files/render.py`; chưa có trình dựng form (#303) | `ROADMAP.md` giai đoạn 2 |
+| [P] Biểu mẫu low-code | Một phần | Tạo bảng trong Studio là có form: trang `/sinh` dựng ô theo kiểu cột, nhãn hai thứ tiếng lấy từ chú thích của bảng, cột (F1.11, #303); form của ứng dụng cắm bằng manifest khai bằng JSON Schema, trang tự dựng form (Đơn nghỉ phép, #312); form của Văn phòng viết trong mã theo JSON Schema dùng chung, dựng từ schema để sau khi nộp cùng việc tách Văn phòng khỏi lõi (#324); khuôn văn bản đi viết trong `svc_files/render.py`; trang Dựng form (`/ung-dung/dung-form`, #403) cho quản trị đơn vị khai trường, xem trước, tải tệp JSON Schema cho ứng dụng cắm | `ROADMAP.md` giai đoạn 2 |
 | [P] Tự động hóa, kịch bản serverless (⑤) | Một phần (profile `tu-dong`, tắt mặc định) | Node-RED ở `/tu-dong/` cho người vận hành nền tảng: đăng nhập Keycloak, chỉ vai trò `operator`, flow tới lõi qua APISIX bằng robot của đơn vị, hai flow mẫu (#366); chưa có webhook, bước BPMN gọi flow; vòng nền của lõi vẫn viết cứng trong `svc-files`, `svc-workflow` | `muc-hoan-thien.md` §3; `van-hanh.md` mục Tự động hóa bằng Node-RED |
 | [P] Trục streaming sự kiện (⑥) | Một phần | Luồng `core.app_events` (đến, vào sổ, phát hành; không văn bản hạn chế) qua Hasura Event Triggers tới ứng dụng cài bằng `moc app install`; chưa phải broker: không phát lại, không bảo đảm thứ tự. Bảng sự kiện, hộp thư đi trong PostgreSQL (QĐ-008); Centrifugo chỉ đẩy tới trình duyệt | `muc-hoan-thien.md` §3, [`them-ung-dung.md`](them-ung-dung.md) mục 1 |
 | [D] Thu thập, làm sạch, đồng bộ sang kho phân tích | **Chưa có** | Chặn dữ liệu bẩn ngay ở điểm nhập (Poka-yoke ba lớp); dashboard đọc thẳng view trên CSDL nghiệp vụ | `ROADMAP.md` giai đoạn 3 |
-| [D] BI riêng | **Chưa có** (chủ ý) | Trang `/dieu-hanh` (ECharts) đọc view `office.v_*` qua Hasura. Metabase bị loại: bản nguồn mở không đăng nhập bằng Keycloak được, đọc thẳng CSDL bỏ qua quyền đơn vị | `DEPENDENCIES.md` |
+| [D] BI riêng | **Chưa có** (chủ ý) | Trang `/dieu-hanh` (ECharts) đọc view `office.v_*` qua Hasura; bảng sinh có báo cáo khai báo bằng dữ liệu ở `/sinh` (`sinh.bao_cao`, #587). Metabase bị loại: bản nguồn mở không đăng nhập bằng Keycloak được, đọc thẳng CSDL bỏ qua quyền đơn vị | `DEPENDENCIES.md` |
 | [D] Lớp ngữ nghĩa báo cáo, số liệu chuỗi thời gian (③) | Một phần | Mỗi báo cáo một view viết tay; `office.archived_document_facts` giữ số liệu của văn bản đã nộp lưu | `muc-hoan-thien.md` §3 |
 | [I] Kho véc-tơ riêng | Không dùng (chủ ý) | Chỉ mục đoạn `chunks` trên Meilisearch sẵn có (QĐ-004) | `DEPENDENCIES.md` |
 | [I] Cổng giám sát tác tử | **Chưa có** màn riêng | Dòng của tác tử trong sổ kiểm toán; số đo từng tác tử ở [`danh-gia-ai.md`](danh-gia-ai.md) | `ROADMAP.md` giai đoạn 4 |
@@ -396,7 +412,7 @@ flowchart TB
   end
   subgraph WFX["svc-workflow — một tiến trình"]
     WFL["Lõi<br/>flowable · openbao · pii"]:::loi
-    WFN["Dáng nghiệp vụ<br/>directory · notify · hasura<br/>channels · schemas"]:::nv
+    WFN["Dáng nghiệp vụ<br/>directory · notify · hasura<br/>channels · schemas<br/>subscriptions · tu_dong"]:::nv
     WFV["Văn phòng<br/>workflow · forms · sla · dispatch · advisor<br/>suggest · ot · files · BPMN văn bản"]:::vp
   end
   subgraph DB["PostgreSQL — CSDL moc"]
@@ -410,6 +426,7 @@ flowchart TB
   OFF -->|"/api/files, /api/search,<br/>/api/documents/ask"| SFN
   OFF -->|"/api/registers/*, /api/verify,<br/>xem trước, đọc văn bản đến"| SFV
   OFF -->|"6 Actions qua Hasura"| WFV
+  OFF -->|"myChannels, setMyChannel qua Hasura"| WFN
   OFF -->|"/v1/graphql"| OFFICE
   SFN --> SFL
   SFV --> SFL
@@ -447,7 +464,8 @@ hai phần rõ rệt thì xếp từng phần; `__init__.py` chỉ có chú thí
 Sau `9147e0f` có thêm bốn route công khai: `/api/verify/ca.pem` của #158, nộp lưu và xem tệp phòng đọc của #124 là của
 Văn phòng; `/api/verify/anchor-key.pem` của #158 là của lõi (khóa công khai ký mốc neo sổ kiểm toán, cùng nhóm với
 `anchors.py`). Thêm nữa có Action `otSensorMap` của IT/OT (#183) và `imageclean.py` (#150); §4.4 và §4.7 đếm theo mã
-hiện tại.
+hiện tại. Nhóm của mọi mô-đun theo mã hiện tại nằm ở `NHOM` trong
+[`scripts/ranh_gioi_loi.py`](../scripts/ranh_gioi_loi.py) (#484); test buộc mô-đun mới phải được xếp nhóm.
 
 | Nhóm | `svc-files` | `svc-workflow` | Route công khai của `svc-files` (16) | CSDL |
 |---|---|---|---|---|
@@ -487,6 +505,7 @@ hiện tại.
 | `assist/chunks.py`, `assist/index.py`, `assist/scope.py`, `assist/answer.py`, `assist/retrieve.py`, `assist/vi.py`, `assist/api.py` (route `POST /api/documents/ask`) | Dáng nghiệp vụ | Cắt đoạn, đồng bộ chỉ mục, lọc trước theo quyền, trả lời có trích dẫn; điều kiện "văn bản đủ điều kiện" và bộ lọc theo vai trò viết lại đúng `office.document_visible`. Trước #302 `vi.py`, `retrieve.py` import `fold`, `INVISIBLE_RE` từ `docread/`, nay từ `vntext.py` |
 | `imports/api.py` (route `/api/imports`, `/api/imports/*`), `imports/store.py` | Dáng nghiệp vụ | API lô, bảng `core.import_jobs`, `core.import_rows` dùng chung; viết cứng `Kind = Literal["incoming"]` và câu dò trùng trên `office_documents` |
 | `signing.py` | Dáng nghiệp vụ | Ký PAdES bằng khóa của đơn vị trong két; sự kiện nhật ký `office.signing.*`; chỉ `/internal/issue` gọi |
+| `sinh_print.py`, route `GET /api/sinh/{bang}/{id}/pdf` | Dáng nghiệp vụ | In một dòng của bảng sinh theo mẫu văn bản thuần ở `sinh.mau_in` (#586); dòng và mẫu lấy qua PostgREST bằng token người gọi nên RLS lọc đơn vị. Khung A4 theo NĐ 30 (quốc hiệu, tiêu ngữ, ngày) là phần dáng văn thư |
 | `lineage.py` | Dáng nghiệp vụ | Dựng sự kiện OpenLineage, ghi `core.lineage_events`; tên job `moc.case_file.archive` và cột các bảng Parquet của Văn phòng viết trong mã |
 | `render.py`, route `POST /internal/issue`, `GET /api/documents/{document_id}/preview` | Văn phòng | PDF văn bản đi theo thể thức NĐ 30/2020 (WeasyPrint), mã QR, mã tra cứu |
 | route `GET /api/verify`, `GET /api/verify/{code}` (router `verify` của `office/api.py`) | Văn phòng | Chỉ đọc `office.issued_documents`; mã tra cứu do `/internal/issue` và `office_number_outgoing` sinh. README gọi đây là con dấu "kiểm chứng được từ bên ngoài" của lõi, nhưng gỡ Văn phòng thì route không còn gì để trả |
@@ -498,7 +517,7 @@ hiện tại.
 | `IncomingHandler` và hai mutation `receiveIncoming`, `registerIncoming` trong `imports/runner.py` | Văn phòng | Mỗi dòng của lô văn bản đến đi đúng đường tiếp nhận lẻ rồi vào sổ |
 | `assist/similar.py`, route `POST /internal/similar-documents` | Văn phòng | Chỉ phục vụ tác tử gợi ý giao việc của `svc-workflow` (F4.3) |
 | `office/api.py` | Văn phòng | Lớp `Office` dựng tác tử đọc văn bản đến, bucket lạnh, vòng nộp lưu, `ArchiveStats`; `routers()` trả ba `APIRouter` (`documents`, `verify`, `case_files`) với 12 route Văn phòng trước khai thẳng trong `app.py` (#302) |
-| `app.py`, `config.py` | Trộn | `create_app` dựng thành phần lõi, khai thẳng 5 route lõi và dáng nghiệp vụ (tải lên, tải về, tìm kiếm, `/api/status`, `anchor-key.pem`), gắn trợ lý qua `install()`. Phần Văn phòng (`office/api.py`, đọc văn bản đến, `similar`, nạp lô) chỉ dựng, gắn route, chạy vòng nền khi `MOC_OFFICE_ENABLED` bật (#302); vẫn import cả khi tắt. `Settings` chứa biến của cả ba nhóm |
+| `app.py`, `config.py` | Trộn | `create_app` dựng thành phần lõi, khai thẳng 5 route lõi và dáng nghiệp vụ (tải lên, tải về, tìm kiếm, `/api/status`, `anchor-key.pem`), gắn trợ lý qua `install()`. Phần Văn phòng (`office/api.py`, đọc văn bản đến, `similar`, nạp lô) chỉ dựng, gắn route, chạy vòng nền khi `MOC_OFFICE_ENABLED` bật (#302); vẫn import cả khi tắt. `Settings` chứa biến của cả ba nhóm. Route nội bộ `GET /internal/app-files/{file_id}` (#618) là của lõi: trả tệp đính kèm form của ứng dụng cho `svc-workflow` (token tài khoản dịch vụ), chỉ tệp thường, không mã hóa, của đúng đơn vị |
 
 `svc-workflow` (`services/svc-workflow/src/svc_workflow/`):
 
@@ -520,10 +539,14 @@ hiện tại.
 | `files.py` | Văn phòng | Gọi `/internal/issue`, `/internal/dispatch-file`, `/internal/similar-documents` của `svc-files` |
 | `processes/*.bpmn20.xml` | Văn phòng | Hai quy trình `van-ban-den`, `van-ban-di` |
 | `office/api.py` | Văn phòng | Lớp `Office` theo khuôn `Part`: gắn `/actions/{name}`, `/ot/notify/{tenant}`, triển khai BPMN văn bản, sáu vòng định kỳ của Văn phòng (#302) |
-| `apps/` (`bpmn.py`, `forms.py`, `bundle.py`, `deploy.py`, `auth.py`, `api.py`) | Lõi | Quy trình của ứng dụng cắm bằng manifest (#301): kiểm BPMN theo danh sách trắng và form JSON Schema, triển khai lên Flowable với tiền tố `<tên>.`, API chung `/api/workflow/<tên>/…` chỉ nhận token của client `app-<tên>`. Không biết ứng dụng cụ thể nào, luôn bật, không theo `MOC_OFFICE_ENABLED` |
+| `apps/` (`bpmn.py`, `forms.py`, `bundle.py`, `deploy.py`, `auth.py`, `api.py`, `files.py`) | Lõi | Quy trình của ứng dụng cắm bằng manifest (#301): kiểm BPMN theo danh sách trắng và form JSON Schema, triển khai lên Flowable với tiền tố `<tên>.`, API chung `/api/workflow/<tên>/…` chỉ nhận token của client `app-<tên>`. Trường tệp của form (`x-moc-file`, #618): tệp phải thuộc đơn vị và người gửi, tải về qua `/internal/app-files` của `svc-files` (`files.py`). Không biết ứng dụng cụ thể nào, luôn bật, không theo `MOC_OFFICE_ENABLED` |
+| `so_do.py` | Lõi | Sơ đồ một phiên: bố cục từ phần DI của BPMN, trạng thái từng bước từ lịch sử của Flowable (#603); không biết quy trình nào. Action `documentProcess` của Văn phòng và Giám sát quy trình cùng dùng |
+| `giam_sat.py` | Lõi | Giám sát quy trình (#620): Action `processInstances`, `processInstance`, chỉ vai trò `director`; mọi phiên của đơn vị (biến `tenantId`), cả văn bản lẫn đơn của ứng dụng; không đọc bảng của Văn phòng. Dính: Action đi qua route `/actions/{name}` của `office/api.py`, nên chỉ có khi bật Văn phòng (`MOC_OFFICE_ENABLED`) |
+| `service_token.py` | Lõi | Token client credentials của `svc-workflow` (Keycloak) để gọi API nội bộ của `svc-files`, kèm lỗi chung khi gọi; tệp đính kèm form của ứng dụng và Văn phòng cùng dùng |
 | `alerts.py`, route `POST /ops/alerts` | Lõi | Cảnh báo vận hành Alertmanager gửi sang (#284) → thông báo `ops.alert` cho vai trò `tenant_admin` của mọi đơn vị, không gắn văn bản; phần chung, gắn cả khi tắt Văn phòng |
-| `tu_dong.py`, route `POST /actions/tu-dong/{name}` | Lõi | Action `notifyFromFlow` của robot flow Node-RED (vai trò Hasura `tu_dong`, #366) → thông báo `flow.message` cho người của đơn vị robot theo vai trò; kèm văn bản thì chỉ `director`, `clerk`; cùng khóa không báo lại |
+| `tu_dong.py`, route `POST /actions/tu-dong/{name}` | Dáng nghiệp vụ | Kiểm kê #484: kèm văn bản thì đọc `office_documents_by_pk`, vai trò văn thư viết cứng. Action `notifyFromFlow` của robot flow Node-RED (vai trò Hasura `tu_dong`, #366) → thông báo `flow.message` cho người của đơn vị robot theo vai trò; kèm văn bản thì chỉ `director`, `clerk`; cùng khóa không báo lại |
 | `parts.py` | Lõi | Khuôn `Part` (`install`, `jobs`, `aclose`) để gắn một phần nghiệp vụ; vòng định kỳ, triển khai BPMN có thử lại, định dạng lỗi Hasura Action; không biết phần cụ thể nào |
+| `thoi_gian.py` | Lõi | Thời hạn ISO 8601, ngày nghỉ lễ (#489): `config.py` đọc cấu hình bằng nó; `sla.py`, `suggest.py` của Văn phòng dùng lại, đúng chiều Văn phòng → lõi |
 | `app.py`, `config.py` | Trộn | `create_app` dựng phần chung (danh bạ, thông báo: hai vòng định kỳ) và quy trình của ứng dụng (`apps/`, #301); chỉ dựng và gắn phần Văn phòng khi `MOC_OFFICE_ENABLED` bật (#302). Gói tự mô tả là "Hasura Actions của Văn phòng điện tử" (`__init__.py`) |
 
 CSDL và metadata Hasura:
@@ -543,14 +566,24 @@ CSDL và metadata Hasura:
 - `core.notifications`: `document_id` là id văn bản (không khóa ngoại).
 - `core.file_texts`: hàm `core.file_texts_skip_restricted` đọc `office.documents`, `office.document_files`.
 - `core.import_jobs`, `core.import_rows`: `kind` chỉ nhận `incoming`.
-- `core.audit_overview` (cột nào hiện trên màn Sổ kiểm toán): viết cứng tên cột, hành động của Văn phòng; 9 migration
-  định nghĩa lại hàm này, từ `1792281600700_audit_anchors` tới `1792281602800_import_jobs`, phần lớn là của Văn phòng.
+- `core.audit_overview` (cột nào hiện trên màn Sổ kiểm toán): viết cứng tên cột, hành động của Văn phòng; 10 migration
+  định nghĩa lại hàm này, từ `1792281600700_audit_anchors` tới `1792281604100_assistant_route`, phần lớn là của Văn
+  phòng.
 
 </details>
 
 ### 4.4. Chỗ dính đã biết
 
-Danh sách phải gỡ trước khi tách (§4.7), kiểm được bằng `git grep`:
+Danh sách phải gỡ trước khi tách (§4.7). Kiểm kê tự động trên mã hiện tại: `python3 scripts/ranh_gioi_loi.py` đọc mã
+Python của hai dịch vụ, migration và metadata Hasura, in mọi chỗ lõi → Văn phòng theo năm mặt (import, dữ liệu, CSDL,
+metadata, vai trò); danh sách đã biết ở [`scripts/ranh_gioi_loi.txt`](../scripts/ranh_gioi_loi.txt), nhóm theo thứ tự
+tách. `make test` (CI) là chốt chặn lùi: chỗ dính mới thì đỏ, chỗ đã gỡ mà danh sách còn cũng đỏ, nên chỗ dính mới chỉ
+vào danh sách khi PR nói rõ vì sao chưa tránh được (như #445: `lineage.py` ghi tên đầu ra `office.documents` của lượt
+nạp, nhóm 5, gỡ cùng loại lô nạp cố định); mô-đun nhóm lõi không được có chỗ dính nào (#484). Kiểm kê #484 thêm bốn chỗ
+ngoài những gì đã viết dưới đây: trigger `notifications_restricted` trên `core.notifications` chạy hàm
+`office.notifications_restricted` (che nội dung văn bản hạn chế trong thông báo, phải còn tác dụng sau mọi bước tách);
+`tu_dong.py` đọc `office.documents` khi robot báo kèm văn bản; `config.py` của `svc-workflow` import `sla.py`,
+`suggest.py` của Văn phòng; quyền Hasura của tám bảng `core` và bảy mô-đun dùng chung viết cứng vai trò văn thư.
 
 - **Mã.** Theo `docs/api/openapi/svc-files.json` có 20 route công khai — 2 lõi, 8 dáng nghiệp vụ, 10 Văn phòng — cộng
   3 route nội bộ đều của Văn phòng. Đã gỡ ở #302. Bước 1 của §4.7: mô-đun dáng nghiệp vụ không còn gọi vào gói
@@ -559,9 +592,10 @@ Danh sách phải gỡ trước khi tách (§4.7), kiểm được bằng `git g
   `svc_files/office/hasura.py`, `svc_workflow/office/queries.py`. Bước 2: 12 route Văn phòng của `svc-files` sang ba
   `APIRouter` trong `svc_files/office/api.py`; Actions, `/ot/notify/{tenant}`, BPMN và vòng định kỳ của Văn phòng trong
   `svc-workflow` sang lớp `Office` (`svc_workflow/office/api.py`, khuôn `parts.py`); cả hai chỉ gắn khi
-  `MOC_OFFICE_ENABLED` bật. Còn lại: `app.py` của hai dịch vụ vẫn import gói Văn phòng (cùng WeasyPrint, pyHanko…) cả
-  khi tắt; khi tắt, `svc-files` vẫn dò két cho ký số lúc khởi động và `/readyz` báo `"ai": false` (cờ này lấy từ tác
-  tử đọc văn bản đến).
+  `MOC_OFFICE_ENABLED` bật. Từ #489 `app.py` của hai dịch vụ chỉ nạp gói Văn phòng (cùng WeasyPrint) bên trong
+  `create_app` khi cờ bật, `config.py` của `svc-workflow` không còn kéo theo `sla.py`, `suggest.py`; test mỗi dịch vụ
+  kiểm trong tiến trình riêng rằng tắt cờ thì không mô-đun Văn phòng nào được nạp. Còn lại: khi tắt, `svc-files`
+  vẫn dò két cho ký số lúc khởi động và `/readyz` báo `"ai": false` (cờ này lấy từ tác tử đọc văn bản đến).
 - **Phạm vi.** Tìm kiếm, đọc chữ PDF, chỉ mục đoạn của trợ lý chọn dữ liệu từ `office.documents`,
   `office.document_files`: tệp của ứng dụng khác (vd trong `personal`) không tìm được, trợ lý không đọc tới.
 - **Tệp và quyền xem tệp.** Route `/api/files` có nhánh `restricted` của văn bản hạn chế. Bộ lọc quyền của `core.files`
@@ -573,7 +607,7 @@ Danh sách phải gỡ trước khi tách (§4.7), kiểm được bằng `git g
 - **CSDL.** Hàm `core.file_texts_skip_restricted` nằm ở schema `core` mà đọc `office.documents`,
   `office.document_files`; trigger `core.app_events_publish()` trên `office.document_events` đọc `office.documents`, và
   `core.app_events.kind` chỉ nhận ba loại `office.document.*` (migration `1792281603200_app_registry`); migration
-  `1792281600500_outgoing` của Văn phòng thêm ba cột vào `core.tenants`; 9 migration định nghĩa lại
+  `1792281600500_outgoing` của Văn phòng thêm ba cột vào `core.tenants`; 10 migration định nghĩa lại
   `core.audit_overview` mỗi khi thêm loại dòng sổ; `core.import_jobs.kind` chỉ nhận `incoming`.
 - **Metadata Hasura.** `core_files.yaml`, `core_audit_log.yaml` trỏ sang `office` — ngược với quy tắc đặt cho ứng dụng
   mới: "không thêm quan hệ vào metadata của lõi" ([`them-ung-dung.md`](them-ung-dung.md) §3, bước 6).
@@ -633,7 +667,8 @@ Bước 1–2 đã làm ở #302; bước 3–5 là việc sau `v1.5.0`, chưa x
 **Tiêu chí xong** — kiểm được, không cần tin lời:
 
 1. Gói lõi không import gói nào của Văn phòng (`git grep` các dòng `from .docread`, `from .render`… trong mô-đun lõi
-   không in gì). **Đạt ở #302**, trừ chỗ ráp: `app.py` của hai dịch vụ (nhóm "Trộn" ở §4.3) còn import `office`.
+   không in gì). **Đạt ở #302**; chỗ ráp `app.py` của hai dịch vụ (nhóm "Trộn" ở §4.3) chỉ nạp `office` khi cờ bật
+   từ #489.
 2. Không còn hàm, cột, quan hệ metadata nào của `core` trỏ sang `office`; quyền xem `core.files` không phụ thuộc bảng
    nào của `office`.
 3. Vai trò của một ứng dụng là của ứng dụng đó: ứng dụng mới khai vai trò riêng mà không sửa `core.users.role` hay
@@ -642,6 +677,9 @@ Bước 1–2 đã làm ở #302; bước 3–5 là việc sau `v1.5.0`, chưa x
    `make demo-ca-nhan` vẫn xanh. **Đạt ở #302**: `MOC_OFFICE_ENABLED=false`, kiểm bằng `make demo-tat-van-phong` trong
    CI.
 5. Ứng dụng thứ ba có tìm kiếm và thông báo cho dữ liệu của mình mà không đọc bảng `office`.
+
+Tiêu chí 1, 2, 3, 5 đo được bằng [`scripts/ranh_gioi_loi.txt`](../scripts/ranh_gioi_loi.txt): đạt khi các nhóm dòng
+tương ứng của tệp đó trống (#484).
 
 **Bước**, mỗi bước một pull request, luồng chính (smoke, e2e) giữ xanh:
 
@@ -677,14 +715,15 @@ Bước 1–2 đã làm ở #302; bước 3–5 là việc sau `v1.5.0`, chưa x
 Mỗi lựa chọn công cụ được ghi lại theo mẫu: *bối cảnh → phương án đã cân nhắc → quyết định → hệ quả*.
 
 QĐ-001…QĐ-007 giữ nguyên văn lúc ghi. QĐ-008…QĐ-012 ghi lại những quyết định đã làm, có trong mã, mà trước đây chưa có
-bản ghi; QĐ-013 ghi WAF, gộp ở #130. Câu nào của QĐ cũ đã lệch với hiện trạng thì ghi ở bảng dưới, không sửa vào QĐ.
+bản ghi; QĐ-013 ghi WAF, gộp ở #130; QĐ-014 ghi ứng dụng sinh từ bảng (Studio, PostgREST), gộp ở #565, #569, #563.
+Câu nào của QĐ cũ đã lệch với hiện trạng thì ghi ở bảng dưới, không sửa vào QĐ.
 
 | QĐ | Câu lúc ghi | Hiện trạng |
 |---|---|---|
 | QĐ-001 | "mọi tệp mã phải mang header Apache-2.0 (CI cưỡng chế)" | Vẫn đúng với tệp mã; tệp không chèn được header (JSON, ảnh, Markdown…) khai giấy phép trong `REUSE.toml` |
 | QĐ-002 | "dùng chung cho mọi thành phần, tách bằng schema hoặc database riêng" | Đúng, trừ Scorpio: broker bắt buộc phần mở rộng `postgis` nên có CSDL PostGIS riêng (profile `iot`) |
 | QĐ-002 | "tài liệu vận hành ở giai đoạn 5 phải có quy trình sao lưu và phục hồi rõ ràng" | Đã có: `make backup`, `make restore` (restic, F3.4), [`van-hanh.md`](van-hanh.md) mục "Sao lưu và khôi phục" |
-| QĐ-003 | "Cần điều phối khoảng 8–12 dịch vụ"; "profile theo trục" | `make up` dựng 19 dịch vụ (16 của `core`, 3 của `app`), 18 chạy liên tục, `keycloak-fonts` chạy một lần; profile chia theo tầng và phần tùy chọn (§1.2) |
+| QĐ-003 | "Cần điều phối khoảng 8–12 dịch vụ"; "profile theo trục" | `make up` dựng 21 dịch vụ (18 của `core`, 3 của `app`), 19 chạy liên tục, `keycloak-fonts` và `rest-init` chạy một lần; profile chia theo tầng và phần tùy chọn (§1.2) |
 
 ### QĐ-001: Chọn Apache-2.0 làm giấy phép dự án
 
@@ -745,7 +784,7 @@ bản ghi; QĐ-013 ghi WAF, gộp ở #130. Câu nào của QĐ cũ đã lệch 
   theo vai trò, đúng như `office.document_visible` — văn bản hạn chế không bao giờ vào chỉ mục; (2) hậu kiểm bằng
   Hasura với token người hỏi, bỏ mọi đoạn của văn bản người hỏi không đọc được hoặc `restricted`. Lớp 1 quyết độ phủ,
   lớp 2 quyết an toàn: chỉ mục chậm vài giây sau khi bật hạn chế hay hủy giao việc vẫn không lộ đoạn nào. Không có
-  đoạn nào qua hậu kiểm thì không gọi mô hình.
+  đoạn nào qua hậu kiểm thì mô hình không đọc chữ nào của văn bản, chỉ diễn đạt lại lời báo không tìm thấy.
 - **Hệ quả:** không có mô hình (CI, máy yếu) vẫn chạy đủ: tìm theo từ khóa + câu trích nguyên văn. Câu trả lời của mô
   hình chỉ hiện khi qua kiểm trích dẫn và con số, không thì trả câu trích. Đồng bộ chỉ mục đoạn là việc của
   `svc-files` (vòng nền, như F2.7). F4.3 (gợi ý giao việc) dùng lại phần truy xuất này qua route nội bộ
@@ -933,12 +972,23 @@ bản ghi; QĐ-013 ghi WAF, gộp ở #130. Câu nào của QĐ cũ đã lệch 
   3. Flowable không gọi ra ngoài: nhắc hạn và gợi ý giao việc là việc giao ra ngoài (external worker, topic `moc-sla`,
      `moc-goi-y`) do `svc-workflow` kéo về — khác kế hoạch ban đầu (Flowable gọi lại bằng HTTP task). Mỗi
      `MOC_RECONCILE_INTERVAL_S` giây, vòng đối soát xử lý văn bản đã vào sổ mà chưa có quy trình.
-- **Hệ quả:** thêm một JVM (README đo khoảng 0,35 GB khi chạy; `mem_limit` 1 GB). Hai nơi giữ trạng thái nên phải có
-  đối soát và chống ghi hai lần. Thêm quy trình là viết BPMN XML bằng tay cộng Action trong `svc-workflow`: không có
-  trình vẽ quy trình vì `bpmn-js` bị loại do giấy phép (`ROADMAP.md`, "Sau vòng trường" mục 7). `svc-workflow` dừng thì
-  việc giao ra ngoài nằm chờ trong Flowable tới khi dịch vụ chạy lại; nhánh gợi ý tự hết sau `PT10M` (QĐ-005). Cả hai
-  quy trình là của Văn phòng điện tử (§4). Bằng chứng: `services/svc-workflow/processes/`, `svc_workflow/flowable.py`,
-  `svc_workflow/workflow.py`, `db/metadata/actions.yaml`, README của `svc-workflow`.
+  4. Xem quy trình của một văn bản cũng chỉ qua GraphQL: Action `documentProcess` (`svc_workflow/so_do.py`) đọc bố
+     cục từ phần DI của tệp BPMN trong `processes/`, trạng thái từng bước từ lịch sử của phiên trong Flowable, và
+     kiểm quyền bằng chính truy vấn đọc văn bản theo phiên người gọi. Trang văn bản tự vẽ SVG từ dữ liệu đó
+     (`apps/office/app/components/ProcessDiagram.vue`), không dùng `bpmn-js` hay ảnh PNG của Flowable.
+  5. Lãnh đạo đơn vị xem mọi phiên đang chạy hay đã xong của đơn vị mình ở trang **Giám sát quy trình**
+     (`/quy-trinh`, #603, #620): hai Action chỉ đọc `processInstances`, `processInstance` (`svc_workflow/giam_sat.py`,
+     chỉ vai trò `director`) gộp phiên của văn bản và đơn của ứng dụng cắm bằng manifest, lọc theo biến `tenantId`.
+     Sơ đồ của một phiên vẽ từ BPMN của đúng bản đã deploy của phiên đó, qua cùng bộ kiểm XML như lúc cài ứng dụng.
+- **Hệ quả:** thêm một JVM (README đo khoảng 0,35 GB khi chạy; `mem_limit` 1 GB). Hai nơi giữ trạng thái nên phải có đối
+  soát và chống ghi hai lần. Thêm quy trình là viết BPMN XML bằng tay, kèm phần DI để có sơ đồ, cộng Action trong
+  `svc-workflow`: không có trình vẽ quy trình vì `bpmn-js` bị loại do giấy phép (`ROADMAP.md`, "Sau vòng trường" mục 7);
+  sơ đồ trên trang văn bản và trang Giám sát quy trình chỉ để xem. Bố cục đọc từ tệp hiện hành, nên phiên chạy trên định
+  nghĩa cũ vẫn vẽ được khi id bước giữ nguyên; đổi id bước ở bản sau thì phải đọc DI theo định nghĩa của phiên.
+  `svc-workflow` dừng thì việc giao ra ngoài nằm chờ trong Flowable tới khi dịch vụ chạy lại; nhánh gợi ý tự hết sau
+  `PT10M` (QĐ-005). Cả hai quy trình là của Văn phòng điện tử (§4). Bằng chứng: `services/svc-workflow/processes/`,
+  `svc_workflow/flowable.py`, `svc_workflow/workflow.py`, `svc_workflow/so_do.py`, `svc_workflow/giam_sat.py`,
+  `db/metadata/actions.yaml`, README của `svc-workflow`.
 
 ### QĐ-010: SeaweedFS làm kho tệp, mọi tệp chỉ đi qua `svc-files`
 
@@ -996,15 +1046,17 @@ bản ghi; QĐ-013 ghi WAF, gộp ở #130. Câu nào của QĐ cũ đã lệch 
   ([`mo-hinh-du-lieu.md`](mo-hinh-du-lieu.md) §0) áp cho ứng dụng mới; Văn phòng, ứng dụng đầu tiên, vẫn dính `core` ở
   hàm, cột, metadata, vai trò (§4.4).
 - **Hệ quả:** ít container hơn; chung kiểm token, máy khách Hasura, vai trò `service`, `agent`, sổ kiểm toán; lời gọi
-  giữa hai phần là gọi hàm. Đổi lại: chưa tắt hay thay được Văn phòng mà không sửa mã lõi; tìm kiếm, chữ PDF, trợ lý chỉ
-  phủ văn bản của Văn phòng; triển khai lại phần Văn phòng là khởi động lại cả dịch vụ lõi; còn những chỗ dính ở §4.4.
+  giữa hai phần là gọi hàm. Đổi lại: tắt được Văn phòng bằng cấu hình (`MOC_OFFICE_ENABLED=false`, #302, `make
+  demo-tat-van-phong` trong CI) nhưng chưa thay được nó mà không sửa mã lõi; tìm kiếm, chữ PDF, trợ lý chỉ phủ văn bản
+  của Văn phòng; triển khai lại phần Văn phòng là khởi động lại cả dịch vụ lõi; còn những chỗ dính ở §4.4.
   Ứng dụng thứ hai vẫn cắm được mà không sửa `services/` (§4.6). Hướng tách, tiêu chí, cái giá: §4.7 — việc sau
   `v1.5.0`.
 
 ### QĐ-013: WAF Coraza dạng proxy-wasm trong APISIX
 
-> **Trạng thái:** gộp ở #130; smoke và e2e chạy qua WAF trên mọi pull request. F3.15 mức Dùng được cho tới khi chữ
-> nghiệp vụ ở các ô nhập liệu không còn cần người quản trị thêm loại trừ ([`muc-hoan-thien.md`](muc-hoan-thien.md)).
+> **Trạng thái:** gộp ở #130; smoke và e2e chạy qua WAF trên mọi pull request. F3.15 lên mức Hoàn thiện ở #260, khi chữ
+> nghiệp vụ ở Cơ quan ban hành, Nơi nhận không còn cần người quản trị thêm loại trừ
+> ([`muc-hoan-thien.md`](muc-hoan-thien.md)).
 > Số đo dưới đây đo trên máy thử lúc làm.
 
 - **Bối cảnh:** nguyên lý (iv) và F3.15 — chặn tải tấn công trong yêu cầu ngay ở biên; cụm ② "API Gateway zero-trust"
@@ -1025,6 +1077,90 @@ bản ghi; QĐ-013 ghi WAF, gộp ở #130. Câu nào của QĐ cũ đã lệch 
   Loại trừ CRS gỡ theo id, chỉ trên đúng đường và khóa, mỗi cái có lý do (`platform/apisix/README.md`); dò trên
   7 389 yêu cầu dựng từ chữ của dữ liệu mẫu, gửi như giao diện gửi: không chữ mẫu nào bị chặn nhầm.
 
+### QĐ-014: Ứng dụng sinh từ bảng: Studio, postgres-meta của Supabase và PostgREST cạnh Hasura, khung bằng SQL
+
+> **Trạng thái:** gộp ở #565 (khung CSDL), #569 (dịch vụ), #563 (cổng), #564 (trang `/sinh`), #568 (e2e); sau đó
+> #590 (cổng chặn `PATCH`, `DELETE` không lọc), #592, #591 (báo cáo khai báo, #587), #596, #593 (mẫu in, #586). Lý do
+> cũ không dùng Supabase ở [`du-thi/olp-2026-de-thi.md`](du-thi/olp-2026-de-thi.md) giữ nguyên, có dòng đính chính
+> trỏ về đây.
+
+- **Bối cảnh:** ban giám khảo vòng trường nhận xét thêm một ứng dụng vẫn phải tự viết nhiều: SQL, YAML quyền Hasura,
+  BPMN, JSON Schema, `server.py`, `Dockerfile`, giao diện (`apps/nghi-phep` 3.472 dòng, `apps/lich-giang` 3.788 dòng,
+  đếm mọi tệp trong git bằng `wc -l`, kể cả test). Điều họ chờ là mô tả chức năng, hệ thống tự sinh CSDL và API, đội
+  chỉ làm giao diện. Đề gợi ý mô hình headless Supabase, Strapi, Directus
+  ([`du-thi/olp-2026-de-thi.md`](du-thi/olp-2026-de-thi.md) §3.3).
+- **Phương án:**
+  - (A) Studio và postgres-meta của Supabase cùng PostgREST, trên PostgreSQL 16 của lõi, cạnh Hasura, thêm một khung
+    bằng SQL;
+  - (B) thay Hasura bằng PostgREST cho mọi thứ: phải viết lại Văn phòng điện tử (khoảng 23.500 dòng trong
+    `apps/office/app` gọi GraphQL) và hai dịch vụ của đội;
+  - (C) đổi image CSDL sang `supabase/postgres` 17, giữ Hasura: phải nâng PostgreSQL 16 lên 17 trên dữ liệu thật;
+  - (D) bật console của Hasura cho người vận hành tạo bảng: Hasura không dùng RLS, mỗi bảng mới phải track và khai quyền
+    bằng metadata, nên vẫn là việc viết tay.
+
+  Directus (giấy phép không phải OSI) và Strapi (mã EE độc quyền nằm chung gói) đã bị loại ở bảng giấy phép của
+  [`du-thi/olp-2026-de-thi.md`](du-thi/olp-2026-de-thi.md) §5.1.
+- **Quyết định:** (A).
+  - Dịch vụ `rest` (PostgREST, profile `core`) chỉ nghe trong mạng compose; cổng mở `/rest/v1`, `/rest/v1/*` cho
+    người có token.
+  - Dịch vụ `studio`, `meta` (profile `studio`, tắt mặc định). Studio chỉ nghe `127.0.0.1`, không qua cổng.
+  - Bảng của ứng dụng sinh nằm ở schema `sinh`; hàm của khung ở `sinh_khung`. Không bảng `sinh` nào được track trong
+    Hasura.
+  - Báo cáo và mẫu in cũng là dòng dữ liệu trong `sinh`, nhập bằng chính biểu mẫu của `/sinh`: `sinh.bao_cao` (bảng
+    nguồn, cột nhóm, phép tính, kiểu hiện) chạy bằng hàm gộp của PostgREST; `sinh.mau_in` (văn bản thuần có chỗ trống
+    `{{cot}}`) được `svc-files` trộn với một dòng rồi in PDF (`svc_files/sinh_print.py`). Thêm báo cáo, đổi mẫu không
+    sửa mã.
+  - Giữ Keycloak (đăng nhập một lần, TOTP, mỗi đơn vị một Organization), Flowable (Supabase không chạy BPMN), APISIX,
+    Hasura, `svc-files`.
+- **Khung** *(mã của đội, migration `1792281604400_sinh_khung`)*: mỗi bảng tạo trong `sinh` tự có
+  - cột `tenant_id`, `created_by`, `created_at`, do trigger đặt từ token; người gọi gửi gì cũng không ghi được;
+  - RLS, với policy đơn vị `moc_don_vi` dạng **RESTRICTIVE** (policy thêm sau không mở được dòng của đơn vị khác) và
+    policy permissive `moc_mo` (`using (true)`);
+  - trigger sổ kiểm toán chuỗi băm `core.audit()` như bảng của lõi; `TRUNCATE` bị chặn.
+
+  Lệnh gỡ một trong các thứ trên bị hủy, kể cả xóa hay đổi tên cột chuẩn và `drop schema sinh`. Khung cấm view, hàm,
+  thủ tục, rule, aggregate trong `sinh`: view chạy bằng quyền chủ bảng nên vượt RLS, hàm thì lộ ra `/rest/v1/rpc`. Mỗi
+  lệnh DDL, kể cả lệnh xóa, ghi một dòng sổ kiểm toán (`action = 'ddl'`) rồi báo PostgREST nạp lại lược đồ. Đổi tên
+  schema cần quyền `CREATE` trên database, mà `moc_studio` không có. Hai hàm gắn khung (`ap_khung`) và ghi sổ
+  (`ghi_ddl`) là `SECURITY DEFINER`, chủ là `moc_harness`: không phải superuser, không đăng nhập; các hàm kiểm còn lại
+  chạy bằng quyền người gõ lệnh. DDL của superuser và của `moc_harness` không qua khung, không vào sổ, để migration chạy
+  như cũ; bù lại, `sinh_khung.kiem_tat_ca()` ở cuối `make seed` và trong test CSDL hủy nếu bảng nào của `sinh` thiếu
+  khung.
+- **Lý do:**
+  - Quyền của ứng dụng sinh nằm một chỗ là CSDL. PostgREST thấy bảng, cột mới ngay và dựa hẳn vào RLS mà khung đã bật;
+    không phải khai metadata cho từng bảng như Hasura.
+  - Cùng token Keycloak, cùng claim với Hasura (`https://hasura.io/jwt/claims`). Vai trò PostgreSQL lấy từ
+    `x-hasura-default-role`, nên không sửa realm của đơn vị nào.
+  - Không nâng PostgreSQL, không đụng Văn phòng điện tử. Chỉ thêm image ghim digest, giấy phép OSI: Studio,
+    postgres-meta Apache-2.0; PostgREST MIT. Dùng nguyên bản, chỉ cấu hình (§1.1); phần của đội là khung.
+- **Hệ quả:**
+  - **RLS là cơ chế mới** của hệ thống. Lõi trước đây không dùng RLS ở đâu; cách ly đơn vị của lõi và Văn phòng vẫn ở
+    metadata Hasura, và Hasura nối bằng superuser nên vượt RLS. RLS của khung chỉ bảo đảm trên đường `/rest/v1`.
+  - **Studio chỉ dành cho người vận hành nền tảng**, không cho quản trị đơn vị. Studio nối bằng `moc_studio`, chủ các
+    bảng trong `sinh`. RLS bật nhưng không `FORCE`: chủ bảng vượt RLS, nên Studio thấy dòng của mọi đơn vị và chạy được
+    SQL trong `sinh`. Không `FORCE` vì nó không chặn được thật (chủ bảng tự tạo được policy cho mình) mà lại làm Studio
+    và dữ liệu mẫu thấy 0 dòng. Schema `sinh` dùng chung: bảng một người tạo thì mọi đơn vị đều có. Studio không có
+    đăng nhập riêng; vào qua đường hầm SSH như trang quản trị Keycloak, Grafana.
+  - Dòng sổ `ddl` không chống được người dùng Studio: `moc_studio` gọi được hàm ghi dòng đó, nên tự ghi thêm được dòng
+    `ddl` dưới tên mình. Dòng đã ghi thì vẫn nằm trong chuỗi băm, sửa hay xóa đều bị `make audit` phát hiện. Qua Studio,
+    người làm luôn ghi là `moc_studio`: sổ không biết người vận hành nào.
+  - Hai kiểu API, có chủ ý: GraphQL (Hasura) cho lõi và Văn phòng điện tử, REST (PostgREST) cho ứng dụng sinh.
+  - Mẫu in là văn bản thuần, không HTML: lưu HTML qua `/rest/v1` vướng luật XSS của CRS, và mẫu không có thẻ thì không
+    có đường SSRF hay chạy script; WeasyPrint vẫn chỉ nhận URL `data:`. Truy vấn của năm vai trò người dùng dừng sau
+    5 giây (`statement_timeout`) để một báo cáo gộp không giữ CSDL lâu.
+  - PostgREST không tự tải khóa của Keycloak như Hasura: dịch vụ chạy một lần `rest-init` lấy JWKS của realm sau khi
+    Hasura đã áp migration, ghi ra tệp cho PostgREST đọc, ở mỗi lần `make up` hay nâng cấp. Keycloak đổi khóa ký giữa
+    chừng thì phải chạy lại `rest-init` và `rest`: chưa tự nạp lại. PostgREST không kiểm `iss`; cổng kiểm chữ ký, hạn
+    và `iss` trước (`can-token`); chấp nhận vì chỉ có một realm.
+  - Bảng, cột tạo trong Studio không nằm trong git, chỉ có dòng `ddl` trong sổ. Dựng lại trên máy khác phải khôi phục
+    cả CSDL bằng `moc backup restore`; chưa có lệnh xuất riêng schema `sinh`.
+  - Vai trò mới (`authenticator`, `moc_studio`, `moc_harness`, năm vai trò người dùng) không nằm trong pg_dump:
+    `moc backup restore` tạo lại chúng trước khi khôi phục, `rest-init` đặt lại mật khẩu khi khởi động.
+  - Trợ lý AI của Studio để tắt: nó chỉ nhận khóa OpenAI, trái luật không phụ thuộc dịch vụ đóng.
+  - Quy trình vẫn là BPMN viết tay trên Flowable, chưa có trình vẽ quy trình: đây không phải "tự sinh toàn bộ backend".
+  - RAM thêm, đo trong CI ngày 04/11/2026 trên hệ thống đầy đủ với dữ liệu mẫu (#568): `rest` 25 MiB, `studio`
+    190 MiB, `meta` 114 MiB (§1.3). Lúc đo, Studio không mở kết nối nào ra ngoài.
+
 ## 6. Chỗ còn yếu
 
 Gom lại để người đọc không phải tìm ở nhiều nơi; chi tiết và mức ở nguồn ghi cuối mỗi dòng.
@@ -1039,9 +1175,13 @@ Gom lại để người đọc không phải tìm ở nhiều nơi; chi tiết 
 - **Một máy, một PostgreSQL**: điểm lỗi đơn (QĐ-002), không tự mở rộng, không chịu lỗi nhiều nút (QĐ-003); sổ kiểm toán
   là một chuỗi băm, mọi giao dịch ghi sổ xếp hàng ở dòng `core.audit_head`; chưa đo tải
   ([`du-thi/hoi-dap-hoi-dong.md`](du-thi/hoi-dap-hoi-dong.md) §3).
-- **CSDL**: Hasura nối bằng `POSTGRES_USER`, là siêu người dùng; quyền theo vai trò chỉ nằm ở metadata Hasura, chưa có
-  vai trò CSDL quyền hẹp ([`trien-khai.md`](trien-khai.md) §8). Mốc neo sổ kiểm toán ra bucket khóa ghi là để chặn đúng
-  đường siêu người dùng viết lại sổ (`svc_files/anchors.py`).
+- **CSDL**: Hasura nối bằng `POSTGRES_USER`, là siêu người dùng; quyền theo vai trò của lõi và Văn phòng điện tử chỉ
+  nằm ở metadata Hasura ([`trien-khai.md`](trien-khai.md) §8). Vai trò CSDL quyền hẹp và RLS mới có ở ứng dụng sinh
+  (schema `sinh`, đường `/rest/v1`, QĐ-014); Studio nối bằng chủ bảng nên chỉ dành cho người vận hành nền tảng. Mốc neo
+  sổ kiểm toán ra bucket khóa ghi là để chặn đúng đường siêu người dùng viết lại sổ (`svc_files/anchors.py`).
+- **Ứng dụng sinh từ bảng** (QĐ-014): hai kiểu API (GraphQL, REST); bảng tạo trong Studio không nằm trong git, chỉ có
+  dấu vết trong sổ kiểm toán, ghi dưới tên `moc_studio`; log của `rest` chưa vào log tập trung (dòng yêu cầu mang giá
+  trị lọc, cần luật che riêng); chưa có trình vẽ quy trình, quy trình vẫn viết BPMN.
 - **Mạng**: TLS chỉ ở đoạn trình duyệt ↔ proxy, trong mạng Docker các dịch vụ gọi nhau bằng HTTP;
   `MOC_TRUSTED_PROXY=auto` tin mọi container ở mạng `moc` (dịch vụ lõi, `cloudflared`), không tin mạng `apps`; bản
   cài cũ còn `172.16.0.0/12` thì tin mọi container trên máy ([`trien-khai.md`](trien-khai.md) §8, #211). Ứng dụng chỉ

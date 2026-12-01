@@ -248,13 +248,21 @@ Bám sát bảng tham chiếu của BTC (giám khảo quen thuộc), thay các t
 **Quyết định còn mở — GitOps**: Argo CD (gợi ý của BTC) đòi Kubernetes, mâu thuẫn QĐ-003 (chỉ dùng
 Compose). Hai hướng: (a) chuyển sang k3s một node + Argo CD — đúng bảng tham chiếu, tốn thêm ~1–2 GB
 RAM và độ phức tạp; (b) giữ Compose + cơ chế *pull* định kỳ từ git rồi `docker compose up` để tự hội tụ
-— nhẹ, nhưng phải giải thích được với giám khảo. **Kế hoạch chọn (b)** — QĐ-006.
+— nhẹ, nhưng phải giải thích được với giám khảo. **Kế hoạch chọn (b)**, đã làm thành reconciler GitOps của đội
+([`van-hanh.md`](../van-hanh.md#gitops-và-tự-phục-hồi)). Bản đầu ghi nhầm nhãn QĐ-006: QĐ-006 của
+[`architecture.md`](../architecture.md) là che PII, GitOps không có QĐ riêng (#558).
 
 **Vì sao không đứng trên Supabase**: Supabase là PaaS headless OSI hoàn chỉnh (Auth, REST, Storage,
 Realtime), nhưng **không có workflow BPMN** và Auth của nó không phải IdP SSO đầy đủ. Quan trọng hơn,
 dựng lại Supabase dễ bị xem là "triển khai sản phẩm có sẵn", yếu ở tiêu chí *Tính nguyên gốc*. Tự lắp
 lõi theo bảng của BTC, với một gateway và một bộ tài liệu API thống nhất, cho thấy rõ phần đóng góp
 của đội.
+
+> **Đính chính 04/11/2026.** Hai lý do đầu vẫn đúng nên vẫn giữ Keycloak và Flowable. Lý do thứ ba không còn đứng: ban
+> giám khảo vòng trường nhận xét thêm một ứng dụng vẫn phải tự viết nhiều. Từ #565, #569, #563 (gộp ngày 04/11/2026),
+> Signet dùng Studio, postgres-meta của Supabase và PostgREST cạnh Hasura để sinh REST API từ bảng; phần của đội là
+> khung gắn đơn vị, RLS và sổ kiểm toán vào mọi bảng sinh ra. Lõi không dựng trên Supabase. Chi tiết:
+> [`../architecture.md`](../architecture.md) QĐ-014.
 
 ### 6.2. Ứng dụng Tầng 2: chọn **[P] Văn phòng điện tử — quản lý văn bản và điều hành**
 

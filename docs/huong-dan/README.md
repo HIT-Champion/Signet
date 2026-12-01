@@ -21,9 +21,9 @@ số đếm và tên văn bản trên ảnh khác với máy của bạn.
 Việc mọi vai trò đều làm (hộp việc, thông báo, tìm kiếm, hỏi đáp, không gian cá nhân, góp ý, đổi ngôn ngữ):
 [Việc chung](viec-chung.md).
 
-Các tài khoản mẫu ở trên thuộc Khoa CNTT. `vanthukt` (văn thư) và `truongkhoakt` (lãnh đạo) thuộc Khoa Kinh tế, dùng để
-thử tách đơn vị: mỗi bên chỉ thấy văn bản của khoa mình. Mật khẩu: bản online gửi kèm hồ sơ dự thi; bản tự cài xem
-[README](../../README.md#chạy-thử), mục Chạy thử.
+Các tài khoản mẫu ở trên thuộc Trường CNTT & TT. `vanthukt` (văn thư) và `truongkhoakt` (lãnh đạo) thuộc Trường Kinh
+tế, dùng để thử tách đơn vị: mỗi bên chỉ thấy văn bản của đơn vị mình. Mật khẩu: bản online gửi kèm hồ sơ dự thi;
+bản tự cài xem [README](../../README.md#chạy-thử), mục Chạy thử.
 
 ## Đăng nhập
 
@@ -36,8 +36,9 @@ thử tách đơn vị: mỗi bên chỉ thấy văn bản của khoa mình. M�
 4. Vào được thì thanh bên trái là menu, mỗi vai trò thấy một bộ mục khác nhau. Trên máy tính, thanh bên chỉ hiện biểu
    tượng, rê chuột vào thì mở ra kèm tên mục; trên điện thoại, bấm nút menu ở góc trên. Cuối thanh bên có **Xác thực
    văn bản**, **Trạng thái hệ thống**, rồi tên, vai trò của bạn và nút đăng xuất (biểu tượng mũi tên ra khỏi khung, rê
-   chuột vào hiện chữ "Đăng xuất"). Thanh trên cùng ghi tên đơn vị và trang đang mở, ngày hôm nay, nút **Góp ý**,
-   chuông thông báo và nút đổi ngôn ngữ **EN** / **VI**.
+   chuột vào hiện chữ "Đăng xuất"). Thanh trên cùng ghi tên đơn vị (tên ngắn nếu đơn vị có, vd "Trường CNTT & TT";
+   rê chuột vào thấy tên đầy đủ) và trang đang mở, ngày hôm nay, nút **Góp ý**, chuông thông báo và nút đổi ngôn ngữ
+   **EN** / **VI**.
 
 Mã bị từ chối thường do đồng hồ điện thoại lệch: bật giờ tự động. Sai 10 lần thì tài khoản bị tạm khóa.
 
@@ -50,21 +51,29 @@ bước duyệt dự thảo (văn bản đi) trở đi, mỗi bước là một 
 flowchart LR
   subgraph den[Văn bản đến]
     A[Văn thư tiếp nhận, vào sổ] --> B[Lãnh đạo đơn vị chỉ đạo]
+    A -.->|song song| S[Tác tử gợi ý phòng chủ trì, hạn]
+    B -->|lưu, không xử lý| L[Đã lưu]
     B -->|giao một phòng| C[Lãnh đạo phòng phân công]
     B -->|giao một người| D[Chuyên viên xử lý, báo cáo kết quả]
     C --> D
+    B & C & D -.-> Q1([Quá hạn: nhắc người làm, quá hai lần hạn thì báo lãnh đạo])
   end
   subgraph di[Văn bản đi]
     E[Chuyên viên soạn, trình] --> F[Lãnh đạo phòng duyệt]
-    F --> G[Lãnh đạo đơn vị ký duyệt]
-    G --> H[Văn thư cấp số, phát hành]
-    F -->|trả lại| E
-    G -->|trả lại| E
+    F -->|đồng ý| G[Lãnh đạo đơn vị ký duyệt]
+    G -->|ký| H[Văn thư cấp số, phát hành]
+    F -->|trả lại| R[Chuyên viên sửa dự thảo]
+    G -->|trả lại| R
+    R --> F
+    F & G & H & R -.-> Q2([Quá hạn: nhắc người làm, quá hai lần hạn thì báo lãnh đạo])
   end
 ```
 
-Lãnh đạo đơn vị có thể lưu một văn bản đến mà không giao xử lý. Lãnh đạo phòng có thể tự xử lý thay vì giao cho người
-khác. Quy trình đầy đủ: [`dac-ta-san-pham.md`](../dac-ta-san-pham.md) mục 3 (vai trò) và mục 4 (chức năng).
+Nét đứt là phần chạy ngầm. Văn bản vừa vào sổ thì tác tử gợi ý phòng chủ trì và hạn, hiện trong form chỉ đạo của lãnh
+đạo đơn vị; gợi ý không chắn bước chỉ đạo và tự bỏ sau 10 phút. Mỗi bước có người làm đều có hạn (mặc định 24 giờ): quá
+hạn thì người đó được nhắc, quá hai lần hạn thì lãnh đạo của họ được báo; bước vẫn chờ người làm. Lãnh đạo đơn vị có thể
+lưu một văn bản đến mà không giao xử lý. Lãnh đạo phòng có thể tự xử lý thay vì giao cho người khác. Quy trình đầy đủ:
+[`dac-ta-san-pham.md`](../dac-ta-san-pham.md) mục 3 (vai trò) và mục 4 (chức năng).
 
 Một số mục mới có trong mã nguồn trước khi lên bản online. Danh sách nằm ở mục "Chưa phát hành" của
 [`CHANGELOG.md`](../../CHANGELOG.md).

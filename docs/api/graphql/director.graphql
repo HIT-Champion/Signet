@@ -43,6 +43,22 @@ type CompleteTaskOutput {
   task_id: String!
 }
 
+type CurrentStep {
+  "Tên người đã nhận việc; null: chưa ai nhận"
+  assignee: String
+  name: String!
+  since: String!
+}
+
+type DocumentProcess {
+  edges: [ProcessEdge!]!
+  height: Float!
+  "van-ban-den hoặc van-ban-di"
+  key: String!
+  nodes: [ProcessNode!]!
+  width: Float!
+}
+
 "Boolean expression to compare columns of type \"Float\". All fields are combined with logical 'AND'."
 input Float_comparison_exp {
   _eq: Float
@@ -100,6 +116,70 @@ type OtSensorMap {
   stale_after_min: Int!
   status: String!
   threshold: Float!
+}
+
+type ProcessEdge {
+  id: String!
+  name: String
+  "Các điểm gãy x1, y1, x2, y2, …"
+  points: [Float!]!
+  state: String!
+}
+
+type ProcessInstanceDetail {
+  diagram: DocumentProcess
+  instance: ProcessInstanceRow!
+  "Theo thời gian bắt đầu; không có đường đi, gateway, boundary chưa bắn"
+  steps: [ProcessStep!]!
+}
+
+type ProcessInstancePage {
+  items: [ProcessInstanceRow!]!
+  total: Int!
+}
+
+type ProcessInstanceRow {
+  "Tên ứng dụng (phần trước dấu chấm của key); null với quy trình Văn phòng"
+  app: String
+  "Đã xong vì bị hủy, không phải tới sự kiện kết thúc"
+  cancelled: Boolean!
+  "Bước đang chờ; rỗng khi đã xong"
+  current: [CurrentStep!]!
+  "null: đang chạy"
+  endedAt: String
+  "id phiên Flowable"
+  id: String!
+  "van-ban-den, van-ban-di hoặc <ứng dụng>.<khóa>"
+  key: String!
+  name: String
+  startedAt: String!
+  "Tên người gửi theo danh bạ; null khi quy trình không ghi (văn bản đến) hay danh bạ không có"
+  startedBy: String
+  "Bản deploy của định nghĩa quy trình: 1, 2, …"
+  version: Int!
+}
+
+type ProcessNode {
+  h: Float!
+  id: String!
+  "Tên thẻ BPMN: startEvent, endEvent, userTask, serviceTask, exclusiveGateway, parallelGateway, boundaryEvent"
+  kind: String!
+  name: String
+  state: String!
+  w: Float!
+  x: Float!
+  y: Float!
+}
+
+type ProcessStep {
+  assignee: String
+  endedAt: String
+  "id phần tử BPMN, lặp lại khi một bước chạy lại"
+  id: String!
+  "Loại phần tử theo Flowable: startEvent, userTask, serviceTask, boundaryEvent, endEvent…"
+  kind: String!
+  name: String
+  startedAt: String!
 }
 
 "Boolean expression to compare columns of type \"String\". All fields are combined with logical 'AND'."
@@ -1037,6 +1117,7 @@ type core_tenants {
   org_ident: String
   parent_name: String
   place_name: String
+  short_name: String
 }
 
 "Boolean expression to filter rows from the table \"core.tenants\". All fields are combined with a logical 'AND'."
@@ -1051,6 +1132,7 @@ input core_tenants_bool_exp {
   org_ident: String_comparison_exp
   parent_name: String_comparison_exp
   place_name: String_comparison_exp
+  short_name: String_comparison_exp
 }
 
 "Ordering options when selecting data from \"core.tenants\"."
@@ -1062,6 +1144,7 @@ input core_tenants_order_by {
   org_ident: order_by
   parent_name: order_by
   place_name: order_by
+  short_name: order_by
 }
 
 "select columns of table \"core.tenants\""
@@ -1080,6 +1163,8 @@ enum core_tenants_select_column {
   parent_name
   "column name"
   place_name
+  "column name"
+  short_name
 }
 
 "Streaming cursor of the table \"core_tenants\""
@@ -1099,6 +1184,7 @@ input core_tenants_stream_cursor_value_input {
   org_ident: String
   parent_name: String
   place_name: String
+  short_name: String
 }
 
 "columns and relationships of \"core.users\""
@@ -1291,6 +1377,21 @@ type mutation_root {
     "upsert condition"
     on_conflict: personal_items_on_conflict
   ): personal_items
+  "execute VOLATILE function \"office.close_period\" which returns \"office.period_closes\""
+  office_close_period(
+    "input parameters for function \"office_close_period\""
+    args: office_close_period_args!
+    "distinct select on columns"
+    distinct_on: [office_period_closes_select_column!]
+    "limit the number of rows returned"
+    limit: Int
+    "skip the first n rows. Use only with order_by"
+    offset: Int
+    "sort the rows by one or more columns"
+    order_by: [office_period_closes_order_by!]
+    "filter the rows returned"
+    where: office_period_closes_bool_exp
+  ): [office_period_closes!]!
   "execute VOLATILE function \"office.grant_document_access\" which returns \"office.document_acl\""
   office_grant_document_access(
     "input parameters for function \"office_grant_document_access\""
@@ -1916,6 +2017,10 @@ input office_case_files_stream_cursor_value_input {
   tenant_id: uuid
   title: String
   year: Int
+}
+
+input office_close_period_args {
+  period: date
 }
 
 "columns and relationships of \"office.departments\""
@@ -3577,6 +3682,76 @@ type office_maturity_assessments_variance_fields {
   p: Float
 }
 
+"columns and relationships of \"office.period_closes\""
+type office_period_closes {
+  closed_at: timestamptz!
+  closed_by: String!
+  figures(
+    "JSON select path"
+    path: String
+  ): jsonb!
+  period: date!
+  sha256: bytea!
+  tenant_id: uuid!
+}
+
+"Boolean expression to filter rows from the table \"office.period_closes\". All fields are combined with a logical 'AND'."
+input office_period_closes_bool_exp {
+  _and: [office_period_closes_bool_exp!]
+  _not: office_period_closes_bool_exp
+  _or: [office_period_closes_bool_exp!]
+  closed_at: timestamptz_comparison_exp
+  closed_by: String_comparison_exp
+  figures: jsonb_comparison_exp
+  period: date_comparison_exp
+  sha256: bytea_comparison_exp
+  tenant_id: uuid_comparison_exp
+}
+
+"Ordering options when selecting data from \"office.period_closes\"."
+input office_period_closes_order_by {
+  closed_at: order_by
+  closed_by: order_by
+  figures: order_by
+  period: order_by
+  sha256: order_by
+  tenant_id: order_by
+}
+
+"select columns of table \"office.period_closes\""
+enum office_period_closes_select_column {
+  "column name"
+  closed_at
+  "column name"
+  closed_by
+  "column name"
+  figures
+  "column name"
+  period
+  "column name"
+  sha256
+  "column name"
+  tenant_id
+}
+
+"Streaming cursor of the table \"office_period_closes\""
+input office_period_closes_stream_cursor_input {
+  "Stream column input with initial value"
+  initial_value: office_period_closes_stream_cursor_value_input!
+  "cursor ordering"
+  ordering: cursor_ordering
+}
+
+"Initial value of the column from where the streaming should start"
+input office_period_closes_stream_cursor_value_input {
+  closed_at: timestamptz
+  closed_by: String
+  figures: jsonb
+  period: date
+  sha256: bytea
+  tenant_id: uuid
+}
+
 "columns and relationships of \"office.registers\""
 type office_registers {
   direction: String!
@@ -4958,6 +5133,7 @@ type query_root {
   ): [core_users!]!
   "fetch data from the table: \"core.users\" using primary key columns"
   core_users_by_pk(id: String!): core_users
+  documentProcess(documentId: uuid!): DocumentProcess!
   myChannels: [MyChannel!]!
   myTasks: [WorkTask!]!
   "fetch data from the table: \"office.assignment_suggestions\""
@@ -5220,6 +5396,21 @@ type query_root {
   ): office_maturity_assessments_aggregate!
   "fetch data from the table: \"office.maturity_assessments\" using primary key columns"
   office_maturity_assessments_by_pk(id: uuid!): office_maturity_assessments
+  "fetch data from the table: \"office.period_closes\""
+  office_period_closes(
+    "distinct select on columns"
+    distinct_on: [office_period_closes_select_column!]
+    "limit the number of rows returned"
+    limit: Int
+    "skip the first n rows. Use only with order_by"
+    offset: Int
+    "sort the rows by one or more columns"
+    order_by: [office_period_closes_order_by!]
+    "filter the rows returned"
+    where: office_period_closes_bool_exp
+  ): [office_period_closes!]!
+  "fetch data from the table: \"office.period_closes\" using primary key columns"
+  office_period_closes_by_pk(period: date!, tenant_id: uuid!): office_period_closes
   "fetch data from the table: \"office.registers\""
   office_registers(
     "distinct select on columns"
@@ -5420,6 +5611,8 @@ type query_root {
   ): [personal_items!]!
   "fetch data from the table: \"personal.items\" using primary key columns"
   personal_items_by_pk(file_id: uuid!): personal_items
+  processInstance(id: String!): ProcessInstanceDetail!
+  processInstances(limit: Int, offset: Int, state: String): ProcessInstancePage!
 }
 
 type subscription_root {
@@ -6058,6 +6251,30 @@ type subscription_root {
     "filter the rows returned"
     where: office_maturity_assessments_bool_exp
   ): [office_maturity_assessments!]!
+  "fetch data from the table: \"office.period_closes\""
+  office_period_closes(
+    "distinct select on columns"
+    distinct_on: [office_period_closes_select_column!]
+    "limit the number of rows returned"
+    limit: Int
+    "skip the first n rows. Use only with order_by"
+    offset: Int
+    "sort the rows by one or more columns"
+    order_by: [office_period_closes_order_by!]
+    "filter the rows returned"
+    where: office_period_closes_bool_exp
+  ): [office_period_closes!]!
+  "fetch data from the table: \"office.period_closes\" using primary key columns"
+  office_period_closes_by_pk(period: date!, tenant_id: uuid!): office_period_closes
+  "fetch data from the table in a streaming manner: \"office.period_closes\""
+  office_period_closes_stream(
+    "maximum number of rows returned in a single batch"
+    batch_size: Int!
+    "cursor to stream the results returned by the query"
+    cursor: [office_period_closes_stream_cursor_input]!
+    "filter the rows returned"
+    where: office_period_closes_bool_exp
+  ): [office_period_closes!]!
   "fetch data from the table: \"office.registers\""
   office_registers(
     "distinct select on columns"

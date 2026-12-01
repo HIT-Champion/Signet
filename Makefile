@@ -59,7 +59,7 @@ PREFIX ?= /opt/moc
         demo-nap-lo nap-lo-mau du-lieu-mo du-lieu-mo-lay \
         demo-ca-nhan demo-tat-van-phong \
         do-so-lieu-sau \
-        logs-env logs-up logs-down logs-tra demo-log-tap-trung alert-env demo-canh-bao \
+        logs-env logs-up logs-down logs-tra demo-log-tap-trung alert-env sinh-env demo-canh-bao \
         wiki-env wiki-up wiki-down demo-wiki \
         tu-dong-env tu-dong-up tu-dong-down demo-tu-dong \
         reconcile \
@@ -82,7 +82,7 @@ env: ## Sinh .env từ .env.example, thay mọi change_me bằng chuỗi ngẫu 
 	@echo "Đã tạo $(ENV_FILE). Mật khẩu của các tài khoản mẫu là giá trị MOC_DEMO_PASSWORD trong tệp này."
 
 # .env chép tay từ .env.example mà quên sửa: mật khẩu, khóa (cả khóa quản trị Hasura) ai đọc mã nguồn cũng biết
-env-ready: $(ENV_FILE)
+env-ready: $(ENV_FILE) sinh-env
 	@! grep -qE '^[A-Z0-9_]+=change_me' $(ENV_FILE) || { echo "$(ENV_FILE) còn giá trị mẫu change_me:" \
 	  $$(grep -oE '^[A-Z0-9_]+=change_me' $(ENV_FILE) | cut -d= -f1) \
 	  "— đổi thành chuỗi ngẫu nhiên, hoặc xóa $(ENV_FILE) rồi make env" >&2; exit 1; }
@@ -136,6 +136,15 @@ restart: down up ## Khởi động lại toàn bộ hệ thống
 logs: ## Theo dõi nhật ký của mọi dịch vụ
 	@$(COMPOSE) logs -f --tail=100
 
+sinh-env: $(ENV_FILE)
+	@# .env sinh trước #566 thiếu mật khẩu, khóa của PostgREST, Studio: sinh như make env, không in giá trị. Là điều
+	@# kiện của env-ready (thiếu khóa thì compose config của nó hỏng), nên up, check, *-up đều nối, kể cả khi make -j
+	@for k in MOC_REST_DB_PASSWORD MOC_STUDIO_DB_PASSWORD MOC_STUDIO_META_KEY MOC_STUDIO_JWT_SECRET; do \
+	  grep -q "^$$k=" $(ENV_FILE) || { umask 077 \
+	  && printf '\n# Ứng dụng sinh từ Studio (#566), make up thêm\n%s=change_me\n' "$$k" \
+	  | ./scripts/gen-env.sh /dev/stdin >> $(ENV_FILE) && echo "Đã thêm $$k (ngẫu nhiên) vào $(ENV_FILE)."; } || exit 1; \
+	done
+
 alert-env: $(ENV_FILE)
 	@# .env sinh trước #284 thiếu token Alertmanager → svc-workflow: sinh như make env, không in giá trị. Dòng có mà
 	@# rỗng là đã chọn tắt cảnh báo ra chuông: giữ nguyên
@@ -166,7 +175,7 @@ logs-down: env-ready ## Tắt log tập trung: 9 dịch vụ về json-file (t�
 logs-tra: $(ENV_FILE) ## Tra log tập trung theo mã yêu cầu (header X-Request-Id, câu "đã ghi nhật ký với mã …"): make logs-tra ID=<mã> [PHUT=60]
 	@python3 scripts/log_tap_trung.py tra "$(ID)" --phut "$(or $(PHUT),60)"
 
-demo-log-tap-trung: $(ENV_FILE) ## Màn log tập trung (F3.14): một mã X-Request-Id tự đặt đi qua APISIX → svc-workflow → svc-files; Parseable trả dòng của cả ba cùng mã, sổ kiểm toán cùng mã; không lộ token; docker logs vẫn đọc được
+demo-log-tap-trung: $(ENV_FILE) ## Màn log tập trung (F3.14): một mã X-Request-Id tự đặt đi qua APISIX → svc-workflow → Hasura, svc-files; Parseable trả dòng của cả bốn cùng mã, sổ kiểm toán cùng mã; không lộ token; docker logs vẫn đọc được
 	@python3 scripts/demo.py log-tap-trung
 
 wiki-env: $(ENV_FILE)
@@ -241,6 +250,10 @@ test: ## Chạy test đơn vị của các dịch vụ, lệnh vận hành và p
 	@python3 -m unittest discover -s apps/bang-tin/tests
 	@cd apps/nghi-phep && node --test tests/*.test.js
 	@python3 -m unittest discover -s apps/nghi-phep/tests
+	@cd apps/lich-giang && node --test tests/*.test.js
+	@python3 -m unittest discover -s apps/lich-giang/tests
+	@cd apps/sinh && node --test tests/*.test.js
+	@python3 -m unittest discover -s apps/sinh/tests
 	@python3 -m unittest discover -s apps/tai-lieu-api/tests
 
 audit: $(ENV_FILE) ## Kiểm sổ kiểm toán: tính lại chuỗi băm ngoài CSDL, so mốc neo trong bucket lạnh, hash văn bản
@@ -270,7 +283,7 @@ demo-pha-he: $(ENV_FILE) ## Màn demo (iii) phả hệ + chất lượng: lượ
 demo-it-ot: $(ENV_FILE) ## Màn demo (ii) IT/OT: bật broker NGSI-LD, cảm biến vượt ngưỡng → dự thảo "Báo cáo sự cố" vào luồng văn bản đi (docs/demo-script.md)
 	@python3 scripts/demo.py it-ot
 
-demo-lien-thong: $(ENV_FILE) ## Màn liên thông (F3.12): CNTT phát hành → Khoa Kinh tế tự nhận văn bản đến cùng băm, mã xác thực, vào sổ, chỉ đạo (docs/demo-script.md)
+demo-lien-thong: $(ENV_FILE) ## Màn liên thông (F3.12): CNTT phát hành → Trường Kinh tế tự nhận văn bản đến cùng băm, mã xác thực, vào sổ, chỉ đạo (docs/demo-script.md)
 	@python3 scripts/demo.py lien-thong
 
 demo-doc-van-ban: $(ENV_FILE) ## Màn đọc văn bản đến (F4.1): văn thư tải công văn, tác tử đọc (lớp chữ PDF / OCR) gợi ý số, ngày, cơ quan, loại, trích yếu; vào sổ; văn bản hạn chế không đọc (docs/demo-script.md)
@@ -346,6 +359,9 @@ demo-cai-ung-dung: $(ENV_FILE) ## Cắm Bảng tin bằng một lệnh: cài, SS
 
 demo-quy-trinh: $(ENV_FILE) ## Quy trình ứng dụng qua lõi (Đơn nghỉ phép): BPMN độc bị từ chối, 422, duyệt theo phòng
 	@python3 scripts/demo.py quy-trinh
+
+demo-lich-giang: $(ENV_FILE) ## Ứng dụng ngành Đổi, bù lịch giảng (Tầng 3): cài một lệnh, bộ môn rồi khoa duyệt, gỡ
+	@python3 scripts/demo.py lich-giang
 
 reconcile: $(ENV_FILE) ## Một lượt reconciler GitOps + tự phục hồi (systemd timer gọi mỗi 60 giây, xem platform/systemd/)
 	@python3 scripts/reconcile.py

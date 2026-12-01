@@ -11,7 +11,8 @@ Văn bản đi gửi đơn vị khác trong hệ thống thì bản phát hành 
 Văn thư tải văn bản đến lên thì tác tử `moc-doc-reader` đọc tệp (lớp chữ PDF hoặc OCR) và gợi ý thông tin tiếp nhận.
 Người dùng hỏi bằng lời thì trợ lý `moc-assistant` tìm đoạn liên quan trong các văn bản **chính họ được đọc** và trả
 lời bằng câu trích nguyên văn kèm số ký hiệu, số trang; mô hình chạy tại chỗ viết câu trả lời ngắn nếu có (F4.2),
-hoặc máy chủ chuẩn OpenAI khi đơn vị chọn `MOC_ASK_API=openai` (#430).
+hoặc máy chủ chuẩn OpenAI khi đơn vị chọn `MOC_ASK_API=openai` (#430); nhúng cũng chuyển được sang máy chủ
+chuẩn OpenAI bằng `MOC_EMBED_API=openai`.
 
 Thuộc lõi Tầng 1 — F1.5 (dữ liệu phi cấu trúc), F1.6 (trạm kiểm dịch), F1.7 và F2.7 (tìm kiếm, cả nội dung PDF),
 F2.4 (dựng PDF văn bản đi), F2.8 (sổ đăng ký in được), F2.13 (cổng xác thực), F3.12 (liên thông), F4.1 (đọc văn
@@ -42,6 +43,7 @@ issue #19, #20.
 | Nộp lưu hồ sơ đã đóng sang bucket lạnh (Parquet + tệp + manifest có băm), `GET /api/case-files/{id}/archive` | **Xong** (F3.8) |
 | Phả hệ OpenLineage cho từng bước nộp lưu, kiểm chất lượng bảng Parquet trước khi ghi | **Xong** (F3.9) |
 | `/internal/dispatch-file`: chép bản phát hành sang kho của đơn vị nhận trong hệ thống (kiểm băm, quét, id định trước) | **Xong** (F3.12) |
+| `GET /api/sinh/{bang}/{id}/pdf?mau={id}`: in một dòng của bảng sinh theo mẫu văn bản thuần trong `sinh.mau_in` ra PDF A4; mẫu và dòng lấy qua PostgREST bằng token người gọi (#594) | **Xong** (cụm ④) |
 | `GET /api/status`: trạng thái vận hành từng thành phần theo tầng cho trang công khai `/trang-thai`, lưu đệm 10 giây, không lộ địa chỉ nội bộ | **Xong** |
 | `POST /api/imports/incoming`: nạp lô văn bản đến (NDJSON/CSV + zip tệp đính kèm), xử lý nền theo mẻ, mỗi dòng đi đúng đường tiếp nhận lẻ, báo lỗi từng dòng | **Xong** (cụm ⑤) |
 | Phòng đọc xem tệp đã nộp lưu: chỉ PDF, so băm với manifest, đóng dấu người xem như F3.7, ghi sổ trước khi trả (`GET /api/case-files/{id}/archive/files/{file_id}`) | **Xong** (F3.8) |
@@ -50,8 +52,9 @@ issue #19, #20.
 ## API
 
 Đi qua APISIX ở `/api/files/*`, `/api/search`, `/api/documents/*`, `/api/registers/*`, `/api/verify`,
-`/api/case-files/*`, `/api/status`, `/api/imports*`. OpenAPI tự sinh ở `/openapi.json` (chỉ trong mạng nội bộ), bản
-xuất nằm ở [`docs/api/openapi/svc-files.json`](../../docs/api/openapi/svc-files.json) (`make api-docs`).
+`/api/case-files/*`, `/api/status`, `/api/imports*`, `/api/sinh/*`. OpenAPI tự sinh ở `/openapi.json` (chỉ trong
+mạng nội bộ), bản xuất nằm ở [`docs/api/openapi/svc-files.json`](../../docs/api/openapi/svc-files.json)
+(`make api-docs`).
 
 | Đường dẫn | Kết quả |
 |---|---|
@@ -71,16 +74,17 @@ xuất nằm ở [`docs/api/openapi/svc-files.json`](../../docs/api/openapi/svc-
 | `GET /api/documents/{id}/preview` | `200` PDF dự thảo (chữ "DỰ THẢO", chưa số) · `404` không có hoặc không được đọc · `409` đã phát hành |
 | `GET /api/registers/{in\|out}/{năm}[?lang=vi\|en]` | Chỉ `clerk`, `director`. `200` `{direction, year, title, org_name, columns, entries: [{number, document_id, hidden, cells}], last_number, missing}` · `403` vai trò khác · `422` chiều sổ, năm (2000–2100) hay `lang` sai · `401` · `503` |
 | `GET /api/registers/{in\|out}/{năm}/pdf` | Như trên, trả PDF `so-dang-ky-van-ban-{den\|di}-<năm>.pdf` (`lang=en`: `register-{incoming\|outgoing}-<năm>.pdf`); ghi `register.printed` vào sổ kiểm toán trước khi trả, ghi không được thì `503`, không có PDF |
-| `GET /api/verify/{mã}` | **Không cần token.** `200` `{result: "valid" \| "not_found", document}`; nhận cả `abcde-23456`, `ABCDE 23456`. `document.signature`: chữ ký số của bản phát hành `{level, signer, ca, serial, signed_at, illustrative: true}`, `null` với văn bản cũ, văn bản hạn chế (F4.5) |
+| `GET /api/verify/{mã}` | **Không cần token.** `200` `{result: "valid" \| "not_found", document}`; nhận cả `abcde-23456`, `ABCDE 23456`. `document.signature`: chữ ký số của bản phát hành `{level, signer, ca, serial, signed_at, illustrative: true}`, `null` với văn bản cũ, văn bản hạn chế (F4.5). Câu trả lời `valid` là JSON-LD (#540): thêm `@context` (khóa ánh xạ sang Dublin Core Terms, schema.org; `document` là `@nest`), `@id` là URL trang xác thực in trong mã QR, `@type` `schema:DigitalDocument`; khóa cũ giữ nguyên |
 | `GET /api/verify?sha256=` | **Không cần token.** Như trên, tra theo băm; `422` khi không phải 64 ký tự hex |
 | `GET /api/status` | **Không cần token.** `200` `{status, checked_at, version, uptime_s, last_backup_at, ai: {enabled, model, semantic}, layers, components: [{id, layer, label, software, status}], open_data: [{source, name, publisher, home_url, reuse_basis, licence, fetched_at, age_days, max_age_days, state, files}]}`, `Cache-Control: no-store`; trạng thái `ok` · `degraded` · `down` (thành phần) và `off` (tắt theo cấu hình). Mọi người gọi trong 10 giây nhận cùng một kết quả · `429` quá `MOC_RATE_STATUS_PER_MIN` lần một phút mỗi IP (APISIX) — mục Trạng thái hệ thống |
 | `GET /api/case-files/{id}/archive` | Người xem được hồ sơ (phòng mình với `staff`, `manager`; cả đơn vị với `clerk`, `director`). `200` `{case_file_id, code, title, closed_on, archived_at, archive_key, manifest_sha256, retain_until, documents, files, hidden}` — văn bản người gọi đọc được, đọc từ bảng Parquet trong gói; `files[]` `{file_id, filename, mime_type, sha256, bytes, document_ids, viewable}` — tệp gắn với các văn bản đó, `viewable` khi là PDF; `hidden` là số văn bản còn lại · `404` không có hoặc không được xem · `409` `not_archived` · `502` `archive_mismatch` gói không khớp băm trong CSDL hoặc thiếu một phần · `401` · `503`. Ghi `case_file.read` vào sổ kiểm toán trước khi trả |
 | `GET /api/case-files/{id}/archive/files/{file_id}` | Phòng đọc xem một tệp, cùng quy tắc quyền như trên: hồ sơ xem được, tệp gắn với văn bản người gọi đọc được. `200` `application/pdf` — bản có dấu tên người xem và giờ xem trên mọi trang (như F3.7, chữ "PHÒNG ĐỌC"), `Content-Disposition: inline`, `Cache-Control: no-store`, CSP sandbox · `404` không có, tệp không thuộc gói hoặc không được xem (trả như nhau) · `409` `not_archived` · `415` `not_viewable` không phải PDF · `422` `unstampable` + `reason` (quá `MOC_RESTRICTED_MAX_PAGES` trang, quá nặng, hỏng) · `502` `archive_mismatch` manifest không khớp CSDL, tệp không khớp manifest, hoặc gói thiếu manifest hay tệp — không trả byte nào · `401` · `503` (cả `busy` + `Retry-After: 10`). Ghi `case_file.file_viewed` vào sổ kiểm toán trước khi trả; ghi không được thì `503`, không trả tệp. Không ghi gì vào bucket lạnh |
 | `POST /api/case-files/{id}/archive` | Chỉ `manager` (vai trò Hasura áp cho token), chỉ hồ sơ của phòng mình. `200` `{case_file_id, code, archive_key, archive_sha256, documents, files, bytes, run_id}` · `403` `forbidden` vai trò khác · `404` không có hoặc hồ sơ phòng khác · `409` `not_closed`, `already_archived` (kể cả lượt khác vừa xong), `archive_failed` + `message` (văn bản không còn nộp lưu được, đang gửi liên thông, tệp nóng không khớp băm… — chưa đổi gì), `archive_conflict` (hàm SQL từ chối vì dữ liệu đổi giữa chừng — chưa đổi gì) · `503` kho, CSDL, sổ kiểm toán chưa sẵn sàng; `busy` (+ `Retry-After: 10`) khi tiến trình đang có lượt nộp lưu khác (nút bấm hay vòng nền) — chưa ghi sổ. Giành được lượt rồi mới ghi `case_file.archive_requested`; các bước như vòng nền (mục Nộp lưu hồ sơ) |
-| `POST /api/imports/incoming` (multipart, trường `data`, `archive` tùy chọn) | Chỉ `clerk`. Query `format=ndjson\|csv` (thiếu thì đoán theo đuôi tệp, Content-Type), `register=true\|false` (mặc định `false`); header `Idempotency-Key` tùy chọn. `202` `ImportOut` + `Location: /api/imports/{id}` · `200` gửi lại cùng khóa, cùng nội dung: lô cũ · `400` `missing_file`, `unknown_format`, `bad_encoding`, `bad_header`, `bad_format`, `empty`, `bad_archive`, `bad_idempotency_key` · `403` `forbidden`, `unknown_tenant` · `409` `idempotency_conflict` · `413` `too_large`, `too_many_rows` · `422` `infected`, `unscannable` chính tệp dữ liệu (ghi `file.rejected`, không có lô) · `429` `too_many_imports` (+ `Retry-After: 60`) · `503` `imports_disabled`, `busy` (+ `Retry-After: 60`), `scanner_unavailable`, `database_unavailable` — mục Nạp lô văn bản đến |
+| `POST /api/imports/incoming` (multipart, trường `data`, `archive` tùy chọn) | Chỉ `clerk`. Query `format=ndjson\|csv` (thiếu thì đoán theo đuôi tệp, Content-Type), `register=true\|false` (mặc định `false`), `open_data=<mã nguồn>` (lô nạp nguồn công khai, #445); header `Idempotency-Key` tùy chọn. `202` `ImportOut` + `Location: /api/imports/{id}` · `200` gửi lại cùng khóa, cùng nội dung: lô cũ · `400` `missing_file`, `unknown_format`, `bad_encoding`, `bad_header`, `bad_format`, `empty`, `bad_archive`, `bad_idempotency_key` · `403` `forbidden`, `unknown_tenant` · `409` `idempotency_conflict` · `413` `too_large`, `too_many_rows` · `422` `infected`, `unscannable` chính tệp dữ liệu (ghi `file.rejected`, không có lô), `unknown_source`, `open_data_mismatch` (`open_data`: nguồn không có, tệp không khớp manifest) · `429` `too_many_imports` (+ `Retry-After: 60`) · `503` `imports_disabled`, `busy` (+ `Retry-After: 60`), `scanner_unavailable`, `database_unavailable` — mục Nạp lô văn bản đến |
 | `GET /api/imports/{id}` | Chỉ người tạo lô. `200` `ImportOut` `{id, kind, status: queued\|running\|done, filename, format, register, total, pending, ok, duplicate, failed, note, created_at, started_at, finished_at}`, `Cache-Control: no-store` · `404` `not_found` không có lô hoặc lô của người khác (kể cả cùng đơn vị) · `401` · `503` |
 | `GET /api/imports/{id}/rows` | Như trên. `status=pending\|ok\|duplicate\|failed`, `after` (số dòng cuối của trang trước), `limit` 1–500 (100). `200` `{rows: [{line, status, code, message, fields, document_id, register_number}], next_after}` — không trả lại dữ liệu đã gửi |
 | `GET /api/imports` | `200` `{imports: [ImportOut]}` — lô của chính người gọi, mới trước; `limit` 1–50 (20) |
+| `GET /api/sinh/{bang}/{id}/pdf?mau={id}` | Mọi người có token; mẫu và dòng đọc qua PostgREST (`MOC_REST_URL`) bằng token của người gọi, RLS lọc theo đơn vị. `200` `application/pdf`, tên tệp `<bang>-<id>.pdf` · `400` `bad_request` · `401` · `404` `not_found` (không có, mẫu của bảng khác hay của đơn vị khác: như nhau) · `503` `rest_unavailable`, `database_unavailable`, `busy` (+ `Retry-After: 10`, chờ hay dựng quá 20 giây) — `sinh_print.py`, cú pháp mẫu ở [`docs/them-ung-dung.md`](../../docs/them-ung-dung.md) mục 8.7 |
 | `POST /internal/issue` | Chỉ token tài khoản dịch vụ trong `MOC_SERVICE_CLIENTS` (`403` với token người dùng). `201` `{file_id, sha256, size_bytes}` — `sha256` của bản đã ký số (F4.5) · `409` văn bản chưa cấp số · `503` ClamAV, kho, CSDL không sẵn sàng; `signing_unavailable` két không trả lời khi ký — **không lưu**. Không có trong OpenAPI công khai, APISIX không có route tới |
 | `POST /internal/dispatch-file` | Như `/internal/issue` (chỉ dịch vụ nội bộ). Thân `{dispatch_id, actor_id}`. `201` `{file_id, sha256, size_bytes}` bản sao mới · `200` cùng thân khi bản sao đã có · `404` không có dòng `office.dispatches` · `409` `{code}`: `not_pending` dòng không còn chờ, `not_issued` văn bản chưa phát hành, `restricted` văn bản hạn chế / tệp mã hóa, `cold` tệp đã sang kho lạnh, `integrity` byte trong kho không khớp băm · `422` trạm quét chặn · `503` ClamAV, kho, CSDL không sẵn sàng (mục Liên thông) |
 | `POST /internal/similar-documents` | Như `/internal/issue` (chỉ dịch vụ nội bộ). Thân `{tenant_id, document_id, limit}` (`limit` 1–30, mặc định 15; thừa trường → `422`). `200` `{document_id, hits: [{document_id, score}], terms, semantic, duration_ms}` · `404` `not_found` · `409` `not_incoming`, `restricted` · `503` `assistant_disabled`, `search_unavailable`, `database_unavailable` (mục Văn bản tương tự cho tác tử gợi ý giao việc) |
@@ -358,15 +362,19 @@ chủ không lưu hội thoại: câu nối tiếp gửi kèm câu hỏi lượt
 **Bộ định tuyến** (`route.py`, `guide.py`, #423). Trước khi tìm, mỗi câu hỏi đi qua các mẫu tất định so trên chữ bỏ
 dấu, có cả tiếng Anh; mỗi mẫu có mã lý do (`route_reason`, vd `kw:lam-duoc-gi`, `kw:o-dau`, `kw:thoi-tiet`; mặc định
 `mac-dinh`). Không mô hình nào chọn đường. Câu có từ chỉ văn bản ("văn bản", "quyết định", "học bổng", "Điều 5"…) luôn
-về `van_ban`; không khớp mẫu nào cũng về `van_ban`, nên tệ nhất là như trước khi có bộ định tuyến.
+về `van_ban`; không khớp mẫu nào cũng về `van_ban`, nên tệ nhất là như trước khi có bộ định tuyến. Lưới an toàn
+(`route.fallback`): câu về `van_ban` theo mặc định mà không ra đoạn nào, ngắn (≤ 8 term), không có từ chỉ văn bản,
+không có số, không lọc, không hỏi trong một văn bản thì trả mục "Chưa rõ câu hỏi" của tệp Giới thiệu trợ lý (mã
+`luoi-an-toan`) thay cho "không tìm thấy": câu gõ sai như "bạn có thể giups gì cho tôi" không còn nhận câu trả lời
+của một lượt tìm văn bản thất bại.
 
 | `route` | Nhận ra bằng | Trả lời | Tìm trong kho · gọi mô hình |
 |---|---|---|---|
-| `gioi_thieu` | "làm được gì", "bạn là ai", "dùng mô hình nào", "xin chào", "cảm ơn", "what can you do"… | Câu đầu của mục ứng với mã lý do trong tệp Giới thiệu trợ lý (`assist/gioi_thieu/vi.md`, `en.md` khi câu hỏi tiếng Anh), các mục khác của tệp làm nguồn phụ; `answer.source: extract` | không · không, kể cả `mode: generate` |
+| `gioi_thieu` | "làm được gì", "bạn là ai", "dùng mô hình nào", "xin chào", "cảm ơn", "what can you do"… | Câu đầu của mục ứng với mã lý do trong tệp Giới thiệu trợ lý (`assist/gioi_thieu/vi.md`, `en.md` khi câu hỏi tiếng Anh), các mục khác của tệp làm nguồn phụ; `answer.source: extract`; lượt `generate`: mô hình viết lời đáp từ các mục đó, lời dặn nêu phạm vi trợ lý (`grounding.SYSTEM_INTRO`), không đạt thì giữ câu trích, không cảnh báo | không · có ở `mode: generate` |
 | `huong_dan` | "ở đâu", "làm thế nào để", "hướng dẫn cách"… kèm tên chức năng (nghỉ phép, văn bản đi, ký số, mật khẩu…), không có số ký hiệu, "số N" | Như `van_ban` nhưng nguồn là các mục của hướng dẫn sử dụng (`docs/huong-dan/*.md`, thư mục `MOC_ASK_GUIDE_DIR`); không mục nào khớp thì tìm văn bản như `van_ban` (mã lý do `khong-khop-huong-dan`) | không · như `van_ban` (bộ kiểm căn cứ y nguyên) |
-| `ngoai_pham_vi` | thời tiết, giá cả, thể thao, viết hộ, lập trình… | Câu cố định nói trợ lý làm được gì, `answer.source: fixed`, `status: no_evidence`, `sources: []` | không · không |
-| `viec_cua_toi` (#441) | việc của chính người hỏi: "việc (nào) của tôi", "tôi có bao nhiêu việc", "tôi được giao", "hộp việc … quá hạn", "my tasks"; ngôi thứ nhất so trên chữ có dấu ("tối", "tới" không phải "tôi"); không có từ chỉ văn bản | Action `myTasks` bằng token người hỏi (như Hộp việc): số việc, quá hạn, đến hạn hôm nay, đến hạn trong 2 ngày (như Lịch hạn, giờ Việt Nam), ba việc gần hạn nhất kèm số ký hiệu văn bản người hỏi đọc được; `answer.source: data`, `data`, `link: /` | không · không |
-| `dem_van_ban` (#441) | "bao nhiêu", "đếm", "mấy" (so trên chữ có dấu), "số lượng", "thống kê"… rồi, cách tối đa hai từ không phải giới từ hay đơn vị ("bao nhiêu năm theo thông tư" không tính), "văn bản" hay tên loại (quyết định, công văn…), "how many … documents"; không có số ký hiệu (`12/HD`), không có mốc chưa đọc được (ngày cụ thể, "từ … đến", quý, tuần) | `office_documents_aggregate` bằng token người hỏi: văn bản đến ("đến", "nhận") theo ngày vào sổ, văn bản đi ("đi", "ban hành") theo ngày ban hành, không nói thì đếm cả hai; "tháng 10", "tháng 10/2026", "tháng này", "tháng trước", "năm 2026", "năm nay", "năm ngoái", "hôm nay"; tên loại → `type_code`; `answer.source: data`, `data`, `link: /van-ban-den` hoặc `/van-ban-di` | không · không |
+| `ngoai_pham_vi` | thời tiết, giá cả, thể thao, viết hộ, lập trình… | Câu cố định nói trợ lý làm được gì, `answer.source: fixed`, `status: no_evidence`, `sources: []` | không · có ở `mode: generate`: mô hình diễn đạt lại câu máy chủ soạn (`grounding.SYSTEM_NOTE`), không đạt thì giữ câu đó |
+| `viec_cua_toi` (#441) | việc của chính người hỏi: "việc (nào) của tôi", "tôi có bao nhiêu việc", "tôi được giao", "hộp việc … quá hạn", "my tasks"; ngôi thứ nhất so trên chữ có dấu ("tối", "tới" không phải "tôi"); không có từ chỉ văn bản | Action `myTasks` bằng token người hỏi (như Hộp việc): số việc, quá hạn, đến hạn hôm nay, đến hạn trong 2 ngày (như Lịch hạn, giờ Việt Nam), ba việc gần hạn nhất kèm số ký hiệu văn bản người hỏi đọc được; `answer.source: data`, `data`, `link: /` | không · có ở `mode: generate`: mô hình diễn đạt lại câu máy chủ soạn (`grounding.SYSTEM_NOTE`), không đạt thì giữ câu đó |
+| `dem_van_ban` (#441) | "bao nhiêu", "đếm", "mấy" (so trên chữ có dấu), "số lượng", "thống kê"… rồi, cách tối đa hai từ không phải giới từ hay đơn vị ("bao nhiêu năm theo thông tư" không tính), "văn bản" hay tên loại (quyết định, công văn…), "how many … documents"; không có số ký hiệu (`12/HD`), không có mốc chưa đọc được (ngày cụ thể, "từ … đến", quý, tuần) | `office_documents_aggregate` bằng token người hỏi: văn bản đến ("đến", "nhận") theo ngày vào sổ, văn bản đi ("đi", "ban hành") theo ngày ban hành, không nói thì đếm cả hai; "tháng 10", "tháng 10/2026", "tháng này", "tháng trước", "năm 2026", "năm nay", "năm ngoái", "hôm nay"; tên loại → `type_code`; `answer.source: data`, `data`, `link: /van-ban-den` hoặc `/van-ban-di` | không · có ở `mode: generate`: mô hình diễn đạt lại câu máy chủ soạn (`grounding.SYSTEM_NOTE`), không đạt thì giữ câu đó |
 | `van_ban` | còn lại | Như mô tả bên dưới | có · như bên dưới |
 
 Hỏi trong một văn bản (`document_id`) thì "ở đâu", "làm thế nào", "bao nhiêu" là câu về văn bản đó, không phải
@@ -410,6 +418,9 @@ liệu mỗi đoạn, cùng máy Meilisearch với tìm kiếm F2.7.
   nhường. Meilisearch không vào mạng `ai`. Chưa có véc-tơ thì đoạn vẫn tìm được bằng từ khóa; không có mô hình (CI) thì
   chỉ tìm từ khóa. Đổi `MOC_AI_EMBED_MODEL` là bỏ embedder cũ và nhúng lại từ đầu. Câu hỏi đưa đi nhúng mang tiền tố
   chỉ dẫn mà Qwen3-Embedding cần (`Instruct: …\nQuery: …`); đoạn văn bản thì không.
+  `MOC_EMBED_API=openai`: gọi `POST {MOC_EMBED_API_URL}/embeddings` thay Ollama (cùng lô, cùng cách nhường, cùng bộ
+  che, cùng cách xử lý lỗi; 401/403/404 thì chờ lượt dò sau); embedder đặt theo `<mô hình>@<số chiều>`
+  (`emb_text_embedding_3_small_1024`) nên đổi số chiều cũng nhúng lại từ đầu.
 - **Khi nhúng lỗi.** Cấu hình tìm từ khóa và cấu hình embedder áp thành hai tác vụ: embedder bị Meilisearch từ chối thì
   ghi `index_failed` (`stage: embedder`), thử lại mỗi 60 giây, còn đồng bộ và xóa đoạn vẫn chạy (`semantic: false`).
   Lô nhúng lỗi vì quá giờ, mất kết nối, Ollama bận hay mất mô hình thì để lượt sau. Lỗi khác (HTTP 500, véc-tơ NaN…)
@@ -451,8 +462,9 @@ gần nghĩa (độ tương đồng `s_v`) khi `(1 − r)·s_k > r·s_v`. Với 
 hiệu dễ đẩy văn bản có đúng số ký hiệu xuống; với 0,2 mọi đoạn khớp từ khóa có điểm > 0,25 đứng trước. Không về 0 để
 đoạn gần nghĩa vẫn lấp chỗ khi người hỏi gõ khác chữ trong văn bản. Nhật ký ghi tỷ trọng đã dùng (`ratio`).
 
-Không đoạn nào qua được hai lớp → `no_evidence`, **không gọi mô hình**; trả lời y hệt nhau dù văn bản không tồn tại hay
-người hỏi không được đọc.
+Không đoạn nào qua được hai lớp → `no_evidence`, **mô hình không đọc đoạn nào**: lượt `generate` chỉ nhờ mô hình diễn
+đạt lại lời báo không tìm thấy (mục `khong-tim-thay` của tệp Giới thiệu trợ lý); trả lời y hệt nhau dù văn bản không
+tồn tại hay người hỏi không được đọc.
 
 **Trả lời** (`vi.py`, `extract.py`, `grounding.py`, `answer.py`). Hai chế độ; giao diện gọi `extract` trước rồi tự gọi
 `generate` nếu `ai_available`, gửi lại `ask_id`.
@@ -475,7 +487,9 @@ người hỏi không được đọc.
   `[n]`: 0/19 câu qua cách kiểm cũ): bỏ mọi `[n]` mô hình ghi, rồi với từng câu chọn đoạn chứa mọi số từ 2 chữ số của
   câu (`3.2` khớp `3,2`, `200 000` khớp `200.000`, `15/11` khớp `15/11/2026`; số trong câu hỏi cũng được) và ≥ 60 % từ
   mới của câu (từ không có trong câu hỏi), nhiều từ mới nhất thì được trích; `[n]` đặt trước dấu câu cuối. Một câu
-  không đoạn nào đạt là loại cả câu trả lời. Không đạt thì người dùng vẫn thấy câu trích, kèm `model_rejected`. Giao diện hiện câu trả lời dạng chữ thuần.
+  có số mà không đoạn nào có đủ số đó là loại cả câu trả lời; câu không đoạn nào phủ đủ từ mới thì bỏ riêng câu đó,
+  còn ít nhất một câu có căn cứ thì vẫn đạt. Không đạt thì người dùng vẫn thấy câu trích, kèm `model_rejected`. Giao
+  diện hiện câu trả lời dạng chữ thuần.
 - **Hạn và lượt.** Hạn tổng `MOC_ASK_DEADLINE_S` (50 giây, dưới 60 giây của APISIX); nhúng câu hỏi ≤ 5 giây (lỗi thì
   tìm từ khóa, `embed_unavailable`); gọi mô hình ≤ `MOC_ASK_MODEL_TIMEOUT_S`. Một lượt `generate` một lúc
   (`MOC_ASK_CONCURRENCY`), chờ quá `MOC_ASK_QUEUE_S` thì `503 busy` kèm `Retry-After: 10`; `extract` không phải chờ.
@@ -499,7 +513,7 @@ người hỏi không được đọc.
 | Kết quả | Ý nghĩa |
 |---|---|
 | `status` | `answered` có câu trả lời · `passages_only` có đoạn liên quan mà không câu nào đủ khớp để trích · `no_evidence` không đoạn nào (`sources: []`) |
-| `answer`, `extract` | `{text, source: extract\|model\|fixed\|data, model}`; `data`: câu có số của `viec_cua_toi`, `dem_van_ban` (`extract` null); `extract` luôn là câu trích, `answer` là câu của mô hình khi đạt kiểm, không thì bằng `extract`; `fixed`: câu cố định của `ngoai_pham_vi` (`extract` null); null khi không có |
+| `answer`, `extract` | `{text, source: extract\|model\|fixed\|data, model}`; `data`: câu có số của `viec_cua_toi`, `dem_van_ban` (`extract` null); `extract` luôn là câu trích, `answer` là câu của mô hình khi đạt kiểm, không thì bằng `extract`; `fixed`: câu soạn sẵn của `ngoai_pham_vi` và câu "tôi vừa hỏi gì?" (`extract` null); lượt `generate` của mọi đường: `model` khi mô hình viết đạt kiểm; null khi không có |
 | `sources[]` | Tối đa `MOC_ASK_TOP_K`, theo thứ tự xếp hạng, `n` từ 1: `document_id, symbol, type_code, type_name, summary, issuer_name, issued_on, direction, status` (từ Hasura), `kind: page\|meta\|guide, file_id, file_role: main\|attachment\|issued, page, excerpt` (≤ 600 ký tự quanh câu tốt nhất, một dòng), `cited`; nguồn `guide` có thêm `path`, các trường của văn bản là null |
 | `route` · `route_reason` · `rewritten` | Đường bộ định tuyến chọn · mã lý do (máy đọc, không dịch) · câu nối tiếp đã ghép, null khi không phải câu nối tiếp |
 | `data` · `link` | Đường dữ liệu: `{kind: tasks, on, tasks, overdue, today, soon, no_due}` hoặc `{kind: documents, counts: {in?, out?}, type_code, from, to}` (`to` là ngày sau ngày cuối; `from`, `to` null: mọi thời gian) · trang xem danh sách đã đếm (`/`, `/van-ban-den`, `/van-ban-di`); null với đường khác |
@@ -759,10 +773,13 @@ của Signet cấp (CN "CA nội bộ Signet - MẪU, chỉ minh họa"), CA nà
   lần ký. Policy của svc-files không có `transit/export`, `transit/backup`.
 - **Chứng thư.** CA gốc một tầng dựng trong `setup()` của `platform/openbao/start.sh`. Phiên bản khóa chưa có chứng thư thì:
   CSR do chính transit ký (`transit/keys/<khóa>/csr`) → `pki/sign/moc-van-thu` với CN "<đơn vị>, <cơ quan chủ quản>"
-  (quá 64 byte UTF-8 thì chỉ tên đơn vị: chữ có dấu tốn 2–3 byte, "Khoa Công nghệ thông tin, Trường Đại học Công
-  nghiệp" là 67 byte) → kiểm chứng thư mang đúng khóa công khai của transit → gắn chuỗi lá + CA vào
+  (quá 64 byte UTF-8 thì chỉ tên đơn vị: chữ có dấu tốn 2–3 byte, "Trường Công nghệ thông tin và Truyền thông, Đại
+  học Công nghiệp Hà Nội" là 92 byte, "Trường Kinh tế, Đại học Công nghiệp Hà Nội" là 58 byte nên giữ cả hai) → kiểm
+  chứng thư mang đúng khóa công khai của transit → gắn chuỗi lá + CA vào
   phiên bản khóa (`set-certificate`). Chứng thư lá sống 1 năm, KU DigitalSignature + ContentCommitment, EKU Document
-  Signing. Hai lần phát hành đầu của một đơn vị chạy song song vẫn chỉ tạo một khóa, xin một chứng thư.
+  Signing. Hai lần phát hành đầu của một đơn vị chạy song song vẫn chỉ tạo một khóa, xin một chứng thư. CN lấy tên
+  đơn vị hiện tại: đơn vị đổi tên thì lần ký sau xoay khóa transit (`rotate`) và xin chứng thư tên mới cho phiên bản
+  mới; văn bản ký trước vẫn kiểm đúng vì chứng thư cũ nằm trong PDF (#520).
 - **Luồng `/internal/issue`**: dựng PDF → ký → tự kiểm → SHA-256 → ClamAV → lưu → thêm `core.files` và
   `core.file_signatures` trong **một** mutation. Băm trả svc-workflow, `content_sha256`, sự kiện `issued`, sổ kiểm
   toán, bản liên thông (chép nguyên byte), cổng xác thực đều theo bản đã ký — svc-workflow không đổi. Mã QR mã hóa
@@ -800,7 +817,7 @@ không chứa trích yếu hay PDF. Ký và tự kiểm một PDF chạy trong e
 Giới hạn:
 - Không dấu thời gian tin cậy (PAdES B-T cần dịch vụ TSA), không thông tin kiểm dài hạn (LTV), không CRL/OCSP: giờ
   ký là giờ tự khai — CLI và cổng xác thực ghi rõ.
-- Chứng thư chỉ xin khi phiên bản khóa chưa có; chưa tự cấp lại khi sắp hết hạn, khi đơn vị đổi tên hay két đổi CA.
+- Chứng thư chỉ xin khi phiên bản khóa chưa có; chưa tự cấp lại khi sắp hết hạn hay két đổi CA.
   Chứng thư hết hạn thì tự kiểm không đạt, văn bản phát hành không ký (nhật ký báo `sign_failed`); xoay khóa transit
   (`transit/keys/<khóa>/rotate`, token quản trị) thì svc-files đọc lại khóa sau lần tự kiểm hỏng đó (hoặc khi khởi
   động lại) và xin chứng thư cho phiên bản mới.
@@ -955,6 +972,15 @@ lỗi trong phả hệ chỉ có tên lớp lỗi (không tên tệp, số ký h
 và, nếu đặt `MOC_OPENLINEAGE_URL`, gửi thêm tới máy chủ nhận OpenLineage (Marquez). Ghi phả hệ lỗi chỉ thành cảnh báo,
 không chặn nộp lưu. Không có tên hồ sơ, trích yếu trong sự kiện — chỉ key đối tượng, tên bảng, số dòng.
 
+**Phả hệ lượt nạp nguồn công khai (#445).** `moc du-lieu-mo nap` (và `make seed`) gửi lô với `?open_data=<mã nguồn>`.
+Lúc tạo lô, svc-files tìm nguồn trong `MOC_OPEN_DATA_DIR` (mount chỉ đọc, như `open_data` của `/api/status`): không có
+hoặc bản chụp hỏng → `422 unknown_source`; tệp các dòng trỏ tới phải có trong `manifest.json` của nguồn và đúng SHA-256
+(băm lại từ zip vừa nhận), sai → `422 open_data_mismatch`, không có lô. Lô đóng thì ghi một run COMPLETE của job
+`moc.open_data.load.<mã>`, run id là id lô: đầu vào là các tệp đó (namespace là gốc trang của nguồn, facet `version`
+SHA-256, `dataSource` URL tải, `documentation` ngày lấy), đầu ra `moc.office.documents` với `outputStatistics` là số văn
+bản mới. Trang Phả hệ có mục "Lượt nạp dữ liệu công khai gần nhất" (mỗi nguồn một lượt); tệp OpenLineage xuất ở trang có
+cả các run này.
+
 **Phân tích trên dữ liệu lạnh (#304, `archive_stats.py`).** `GET /api/case-files/archive-stats` cho phần "Văn bản đã
 nộp lưu (kho lạnh)" của trang Điều hành: số hồ sơ, số văn bản đến, đi, theo năm ban hành (văn bản không có ngày ban
 hành tính theo năm của hồ sơ), theo loại văn bản, theo phòng lập hồ sơ. Quyền như trang Điều hành: chỉ lãnh đạo đơn vị
@@ -1038,6 +1064,7 @@ người dùng hay số văn bản, thông báo lỗi; lý do chi tiết chỉ v
 | `quy-trinh` | Quy trình | `/readyz` của svc-workflow; Flowable còn mà Hasura mất: `degraded` | `down` |
 | `luu-tru` | Lưu trữ tệp | `HeadBucket` bucket tệp trên SeaweedFS | `down` |
 | `tim-kiem` | Tìm kiếm | `/health` của Meilisearch | `degraded` |
+| `api-du-lieu` | API dữ liệu | `/ready` của PostgREST (`MOC_REST_READY_URL`, cổng quản trị 3001, chỉ trong mạng nội bộ; #561) | `degraded` |
 | `tro-ly-ai` | Trợ lý AI | Mô hình viết câu trả lời có trong Ollama: `ok`; chỉ còn mô hình nhúng: `degraded`; không có mô hình nào, `MOC_AI_URL` rỗng hay `MOC_ASK_ENABLED=false`: `off` | `degraded` |
 
 - **Chống khuếch đại:** kết quả lưu đệm `MOC_STATUS_CACHE_S` giây cho mọi người gọi; hết hạn thì chỉ một lượt dò chạy,
@@ -1198,9 +1225,9 @@ lặp lại không thành hàng chục MB trong kho; 3 lô chưa xong mỗi đơ
 vai trò được tạo lô, đặc tả cột, `process`, `abandon`) đăng ký trong `app.py`; giá trị mới trong `Kind` của
 `imports/api.py`.
 
-**Demo**: `make demo-nap-lo` (văn thư Khoa Kinh tế `vanthukt`): 200 dòng NDJSON + zip, dòng EICAR bị chặn và không vào
-kho, dòng có tệp bị Action từ chối được gỡ tệp, gửi lại không đổi số văn bản và số tệp, gửi lại cùng khóa nhận lô cũ,
-5 dòng CSV có vào sổ.
+**Demo**: `make demo-nap-lo` (văn thư Trường Kinh tế `vanthukt`): 200 dòng NDJSON + zip, dòng EICAR bị chặn và không
+vào kho, dòng có tệp bị Action từ chối được gỡ tệp, gửi lại không đổi số văn bản và số tệp, gửi lại cùng khóa nhận lô
+cũ, 5 dòng CSV có vào sổ.
 
 Chưa làm: màn "Nhập lô" trong `apps/office`; chạy tiếp sau khi khởi động lại, giữ dòng khi hai tiến trình cùng chạy mới
 kiểm bằng test đơn vị (và câu GraphQL của chúng trên CSDL thật, `db/tests/test_import_jobs.py`), chưa thử trên hệ
@@ -1271,6 +1298,7 @@ Két chưa sẵn sàng thì thử lại tới 60 giây; két từ chối (`400`/
 | `HASURA_URL` | `http://hasura:8080` | Gọi trong mạng nội bộ, không qua APISIX |
 | `HASURA_ADMIN_SECRET` | **bắt buộc** | Trùng giá trị Hasura dùng; lấy từ két |
 | `HASURA_TIMEOUT_S` | `10` | |
+| `MOC_REST_URL` | `http://rest:3000` | PostgREST cho đường in bảng sinh (#594); gọi bằng token người dùng, không qua APISIX; thời gian chờ dùng chung `HASURA_TIMEOUT_S` |
 | `MEILISEARCH_URL` | `http://meilisearch:7700` | |
 | `MEILISEARCH_API_KEY` | **bắt buộc** | Hiện dùng master key của Meilisearch (chỉ trong mạng nội bộ); lấy từ két |
 | `MOC_SEARCH_INDEX` | `documents` | Tự tạo và áp cấu hình khi khởi động |
@@ -1314,7 +1342,9 @@ Két chưa sẵn sàng thì thử lại tới 60 giây; két từ chối (`400`/
 | `MOC_ASK_DEADLINE_S` | `50` | Hạn tổng một lượt hỏi, tối đa 55 (dưới 60 giây của APISIX) |
 | `MOC_ASK_MODEL` | rỗng = `MOC_AI_MODEL` (với `MOC_ASK_API=openai`: bắt buộc) | Mô hình viết câu trả lời, vd `qwen3:4b`. Khác `MOC_AI_MODEL` (kèm mô hình nhúng) là ba mô hình tranh hai chỗ của Ollama (`OLLAMA_MAX_LOADED_MODELS=2` trong compose): nạp đi nạp lại, dễ quá giờ — svc-files ghi `config.warning` lúc khởi động; muốn mô hình khác thì để trống biến này và đổi `MOC_AI_MODEL` |
 | `MOC_ASK_MODEL_TIMEOUT_S` | `40` | Hạn gọi mô hình viết câu trả lời (`model_timeout`) |
-| `MOC_ASK_API` | `ollama` | Nơi viết câu trả lời: `ollama` (tại chỗ) hoặc `openai` — máy chủ chuẩn OpenAI ở `MOC_ASK_API_URL`, tên mô hình ở `MOC_ASK_MODEL`, bắt buộc (#430). URL `http://` thì ghi `config.warning`. Chỉ bước viết đi ra ngoài (đã che thông tin cá nhân, bộ kiểm căn cứ giữ nguyên); nhúng vẫn ở Ollama. Xem `docs/van-hanh.md` mục Trợ lý hỏi đáp qua API ngoài |
+| `MOC_ASK_INTENT` | `true` | Bước ý định: mô hình chọn đường trả lời và viết lại câu nối tiếp trước khi tìm (`assist/intent.py`, mã lý do `llm:<mã>`); `false`, không có mô hình, lỗi hay quá hạn thì dùng bộ định tuyến luật |
+| `MOC_ASK_INTENT_TIMEOUT_S` | `12` | Hạn gọi mô hình ở bước ý định; quá hạn thì dùng bộ định tuyến luật |
+| `MOC_ASK_API` | `ollama` | Nơi viết câu trả lời: `ollama` (tại chỗ) hoặc `openai` — máy chủ chuẩn OpenAI ở `MOC_ASK_API_URL`, tên mô hình ở `MOC_ASK_MODEL`, bắt buộc (#430). URL `http://` thì ghi `config.warning`. Chỉ bước viết đi ra ngoài (đã che số CCCD/CMND, số điện thoại, email, số tài khoản, không che họ tên, địa chỉ; bộ kiểm căn cứ giữ nguyên); nhúng vẫn ở Ollama. Xem `docs/van-hanh.md` mục Trợ lý hỏi đáp qua API ngoài |
 | `MOC_ASK_API_URL` | rỗng | Gốc API, vd `https://máy-chủ/v1` (bắt buộc khi `MOC_ASK_API=openai`); dò `GET …/models`, gọi `POST …/chat/completions` |
 | `MOC_ASK_API_KEY` | rỗng | Khóa API (tùy chọn) — bí mật trong két (`platform/openbao/start.sh`), không đặt trong biến môi trường của container; chỉ đi trong tiêu đề `Authorization` |
 | `MOC_ASK_CONTEXT_CHARS` | `2800` | Tổng ký tự các đoạn gửi mô hình |
@@ -1322,10 +1352,16 @@ Két chưa sẵn sàng thì thử lại tới 60 giây; két từ chối (`400`/
 | `MOC_ASK_CONCURRENCY` · `MOC_ASK_QUEUE_S` | `1` · `20` | Số lượt `generate` cùng lúc · chờ lượt quá thì `503 busy` |
 | `MOC_AI_EMBED_MODEL` | `qwen3-embedding:0.6b` | Mô hình nhúng trong Ollama (`bge-m3` thay được); đặt rỗng: không nhúng, chỉ tìm từ khóa |
 | `MOC_AI_EMBED_DIMS` · `MOC_AI_EMBED_BATCH` | `1024` · `8` | Số chiều véc-tơ, phải đúng của mô hình (sai thì tắt tìm theo nghĩa, ghi lỗi `embed_dims_mismatch`) · số đoạn mỗi lô nhúng nền |
+| `MOC_EMBED_API` | `ollama` | Nơi nhúng (tìm theo nghĩa): `ollama` (tại chỗ, `MOC_AI_EMBED_MODEL`) hoặc `openai` — máy chủ chuẩn OpenAI ở `MOC_EMBED_API_URL` (cả Azure AI Foundry), tên mô hình ở `MOC_EMBED_API_MODEL`, bắt buộc. Mọi chỗ nhúng (vòng nền, câu hỏi, trích yếu F4.3) đi cùng một nơi; đoạn và câu hỏi đã che số CCCD/CMND, số điện thoại, email, số tài khoản, không che họ tên, địa chỉ. URL `http://` thì ghi `config.warning` |
+| `MOC_EMBED_API_URL` | rỗng | Gốc API, vd `https://tên.openai.azure.com/openai/v1` (bắt buộc khi `MOC_EMBED_API=openai`); dò `GET …/models` rồi nhúng thử câu mẫu, gọi `POST …/embeddings` |
+| `MOC_EMBED_API_MODEL` | rỗng | Tên mô hình (Azure: tên deployment), vd `text-embedding-3-small`; không lấy `MOC_AI_EMBED_MODEL` |
+| `MOC_EMBED_API_DIMS` | rỗng | Số chiều xin máy chủ trả (tham số `dimensions`) và lưu trong Meilisearch; rỗng: không gửi, số chiều là `MOC_AI_EMBED_DIMS`. Máy chủ trả khác số chiều thì tắt tìm theo nghĩa (`embed_dims_mismatch`). Tên embedder là `emb_<mô hình>_<số chiều>`: đổi mô hình hay số chiều thì bỏ embedder cũ, nhúng lại cả chỉ mục |
+| `MOC_EMBED_API_KEY` | rỗng | Khóa API (tùy chọn) — bí mật trong két như `MOC_ASK_API_KEY`, không đặt trong biến môi trường của container, không vào nhật ký hay `/api/status`; chỉ đi trong tiêu đề `Authorization` |
 | `MOC_ASSISTANT_ID` | `moc-assistant` | Danh tính trợ lý trong sổ kiểm toán (`X-Hasura-User-Id` của vai trò agent) |
 | `MOC_VERSION` | `dev` | Phiên bản hiện ở trang trạng thái; compose truyền cùng thẻ image. Chỉ nhận `[0-9A-Za-z._+-]`, tối đa 64 ký tự, lạ thì hiện `dev` |
 | `MOC_GATEWAY_STATUS_URL` | `http://apisix:7085/status/ready` | Điểm sẵn sàng của APISIX; rỗng: Cổng API `off` |
 | `MOC_WORKFLOW_URL` | `http://svc-workflow:8000` | svc-workflow cho dòng Quy trình (`/readyz`); rỗng: `off` |
+| `MOC_REST_READY_URL` | `http://rest:3001/ready` | PostgREST cho dòng API dữ liệu (#561); rỗng: `off` |
 | `MOC_STATUS_CACHE_S` · `MOC_STATUS_TIMEOUT_S` | `10` · `3` | Lưu đệm kết quả trạng thái (≥ 1) · hạn mỗi lần dò một thành phần (0–10) |
 | `MOC_OPEN_DATA_DIR` | `/srv/du-lieu-mo` | Thư mục bản chụp nguồn dữ liệu công khai cho `open_data` của `/api/status` (đường dẫn tuyệt đối); rỗng: `[]` |
 | `MOC_IMPORT_INTERVAL_S` | `2` | Chu kỳ vòng nền nạp lô khi rảnh; `0` tắt vòng nền **và** API tạo lô trả `503 imports_disabled` (không nhận lô sẽ không bao giờ chạy) |
@@ -1401,17 +1437,17 @@ brotli 1.2.1, brotlicffi 1.2.1.0).
   SeaweedFS chỉ nằm trong mạng nội bộ; bản triển khai phải nạp tệp danh tính S3 (`-s3.config`).
 - **ClamAV**: giữ volume `/var/lib/clamav`; image `clamav/clamav:1.5.4` đã kèm sẵn chữ ký nên quét được ngay
   sau khi clamd nạp xong (đo trên máy dev: khoảng 1 phút, 3,6 triệu chữ ký).
-- **ClamAV nạp lại chữ ký thì ngừng quét** (#287). Compose đặt `ConcurrentDatabaseReload no`, nên trong lúc clamd
-  nạp lại, không tệp nào được quét. Clamd nạp lại vào hai lúc:
+- **ClamAV nạp lại chữ ký song song** (#288). Compose để `ConcurrentDatabaseReload` mặc định (yes): trong lúc nạp bộ
+  chữ ký mới, clamd vẫn quét bằng bộ cũ, nên `POST /api/files` (và mọi đường quét tệp) không phải chờ. Clamd nạp lại
+  vào hai lúc:
   - mỗi ngày một lần, khi freshclam tải bản daily mới (image chạy freshclam `--checks=1`) rồi báo clamd;
   - khoảng 10 phút sau khi khởi động (`SelfCheck 600`), nếu freshclam tải bản mới lúc clamd còn đang nạp bản cũ.
     Lúc đó clamd chưa nhận báo được: nhật ký có "Clamd was NOT notified".
 
-  Trong lúc nạp, `POST /api/files` (và mọi đường quét tệp) chờ clamd. Quá `CLAMAV_TIMEOUT_S` thì trả
-  `503 scanner_unavailable`, tệp chưa được lưu. Dấu hiệu và cách xử lý cho người vận hành: `docs/van-hanh.md`, mục
-  "Quét mã độc (ClamAV)". CI cho clamd nạp ngay bản freshclam vừa tải, trước mọi bước tải lên:
-  job `chay-thu`, bước "ClamAV dùng bản chữ ký freshclam vừa tải". Bật nạp song song (clamd vẫn quét bằng bộ chữ ký
-  cũ, RAM đỉnh gần gấp đôi) chờ số đo: #288.
+  Đổi lại, lúc nạp clamd giữ hai bộ chữ ký nên RAM gần gấp đôi. Đo trên máy CI (ClamAV 1.5.4, 3,6 triệu chữ ký, nạp
+  lại hai lần mỗi giá trị): lúc thường 956 MiB; `yes` lên 1,9 GiB trong khoảng 10 giây, một lần quét gửi giữa lúc nạp
+  trả lời sau 0,08 giây; `no` giữ 965 MiB nhưng lần quét đó chờ 9,7 giây. Trước #288 compose đặt `no`, tải lên chờ
+  suốt lúc nạp và có thể `503 scanner_unavailable` (#287).
 - **Meilisearch**: `MEILI_ENV=production`, `MEILI_MASTER_KEY` (≥ 16 byte, từ `.env`), `MEILI_NO_ANALYTICS=true`,
   volume `/meili_data`. Mất volume cũng không sao: svc-files khởi động lại là đồng bộ lại toàn bộ.
 - **svc-files** cần `HASURA_URL`, `HASURA_ADMIN_SECRET`, `MOC_OIDC_ISSUER`, `MOC_OIDC_JWKS_URL` giống Hasura,

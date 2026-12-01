@@ -8,6 +8,127 @@ Mỗi thay đổi một dòng, kèm số issue hoặc PR trên GitHub; chi tiế
 
 ## [Chưa phát hành]
 
+## [1.5.0] - 2026-12-01
+
+Bản nộp chấm. Ứng dụng sinh từ bảng: tạo bảng trong Supabase Studio, PostgREST sinh API, trang `/sinh` dựng danh
+sách, biểu mẫu từ mô tả API; báo cáo, mẫu in khai báo bằng dữ liệu, không viết mã; mọi bảng trong schema `sinh` có
+cột đơn vị, RLS, sổ kiểm toán. Quy trình của ứng dụng cài thêm có timer, điều kiện so số và ngày, hủy đơn, tệp đính
+kèm; thêm ứng dụng Đổi, bù lịch giảng. Sơ đồ BPMN của từng văn bản và trang Giám sát quy trình cho lãnh đạo. Image
+của đội lên GHCR kèm SBOM, provenance. Vá các lỗ hổng phụ thuộc công bố 10/11–01/12 (#619). Nâng tại chỗ từ
+`v1.4.0` bằng `scripts/nang_cap.sh nang`; khóa mới của Studio, PostgREST tự thêm vào tệp môi trường.
+
+### Đã thêm
+- Cổng `/rest/v1` tới PostgREST cho ứng dụng sinh từ bảng, cần token; dòng "API dữ liệu" trên trang trạng thái (#561).
+- WAF cho `PATCH`, `DELETE` trên `/rest/v1/<bảng>` để sửa, xóa dòng qua PostgREST (luật 10090, #567).
+- WAF chặn `PATCH`, `DELETE` không có bộ lọc trên `/rest/v1/<bảng>` (luật 10091, 10092, #588).
+- Ứng dụng ngành Đổi, bù lịch giảng (`apps/lich-giang`): giảng viên đề nghị đổi lịch, dạy bù; trưởng bộ môn rồi lãnh
+  đạo khoa duyệt; cắm bằng `moc app install` (#482).
+- Trợ lý hỏi đáp nhúng được qua API ngoài chuẩn OpenAI (cả Azure AI Foundry) bằng `MOC_EMBED_API=openai`; mặc định
+  vẫn Ollama (#498).
+- Trang Hỏi đáp có lịch sử trò chuyện: nhiều cuộc, lưu trong trình duyệt theo tài khoản, đăng xuất là xóa (#504).
+- Việc cần duyệt của ứng dụng ngành có tên người gửi đề nghị (`initiatorName`) (#506).
+- Điều hành: ô Quá hạn mở tab Quá hạn mới của Văn bản đến; chọn kỳ 3, 6, 12, 24 tháng cho số liệu theo tháng (#529).
+- Cổng xác thực `/api/verify` trả JSON-LD cho văn bản hợp lệ: `@id` là URL in trong mã QR, từ vựng Dublin Core Terms
+  và schema.org (#540).
+- Điều hành: chốt kỳ số liệu theo tháng, bản chép không sửa, xóa được, mã băm vào sổ kiểm toán (#542).
+- Khung CSDL cho ứng dụng sinh từ Supabase Studio: bảng trong schema `sinh` tự có cột đơn vị, RLS, sổ kiểm toán;
+  lệnh gỡ bảo vệ bị hủy; sao lưu tạo lại vai trò mới (#562).
+- Dịch vụ PostgREST (`rest`) phục vụ schema `sinh`; Supabase Studio, postgres-meta ở profile `studio`, chỉ nghe
+  127.0.0.1; `make seed` tạo bảng mẫu "Quản lý yêu cầu" (#566).
+- `make up` trên bản mã nguồn có từ trước tự thêm khóa của Studio, PostgREST còn thiếu, không in giá trị; `rest` dựng
+  lại khi đổi khóa (#573).
+- Phả hệ dữ liệu có lượt nạp nguồn công khai: tệp đối chiếu manifest trên máy chủ, mỗi lượt là một run OpenLineage,
+  trang Phả hệ có mục riêng (#445).
+- CI kiểm `/rest/v1` và khung schema `sinh` trên hệ thống dựng thật (WAF bật, token Keycloak của hai đơn vị, bảng tạo
+  qua Studio); OpenAPI thật và RAM lên artifact (#567).
+- Ứng dụng sinh từ bảng (`apps/sinh`): menu, danh sách, biểu mẫu thêm và sửa dựng từ mô tả API mà PostgREST sinh cho
+  bảng trong schema `sinh`; thêm cột trong Studio thì ô nhập hiện ngay, không sửa mã (#560).
+- Nền báo cáo động cho ứng dụng sinh: bảng khai báo `sinh.bao_cao` ("Báo cáo" trên `/sinh`), hàm gộp `count()`,
+  `sum()`, `avg()` của PostgREST (WAF cho qua bằng luật 10093), truy vấn của người dùng dừng sau 5 giây (#589).
+- Nền mẫu in cho ứng dụng sinh: bảng `sinh.mau_in` ("Mẫu in" trên `/sinh`, văn bản thuần có chỗ trống
+  `{{ten_cot}}`, ô nhập nhiều dòng), svc-files in một dòng ra PDF A4 bằng token người dùng
+  (`/api/sinh/<bảng>/<id>/pdf`) (#594, #601).
+- Nút In trên mỗi dòng của `/sinh` khi bảng có mẫu in (nhiều mẫu thì chọn theo tên); PDF tải về, lỗi báo bằng chữ
+  (#586).
+- Trang báo cáo trong `/sinh`: mỗi khai báo ở bảng Báo cáo có nút xem, ra bảng số và biểu đồ cột hay tròn vẽ bằng
+  CSS; gộp theo tháng khi nhóm theo cột ngày, kiểm khai báo trước khi gửi truy vấn (#587).
+- Action `documentProcess`: sơ đồ BPMN quy trình của văn bản kèm bước đã qua, đang chờ; hai quy trình lõi có tọa độ
+  vẽ (#603).
+- Trang văn bản có mục "Sơ đồ quy trình": sơ đồ BPMN của văn bản vẽ bằng SVG, bước đã qua, đang chờ, timer quá hạn
+  đã bắn, kèm danh sách bước dạng chữ (#603).
+- `/sinh` dựng ô theo kiểu cột: `text` nhiều dòng, `timestamp` chọn ngày giờ, `json` có kiểm cú pháp, mảng enum nhiều
+  ô đánh dấu, mảng khác chỉ đọc (#303).
+- `/sinh` có nhãn hai thứ tiếng: dòng `en: …` trong `COMMENT ON COLUMN`, `COMMENT ON TABLE` là nhãn tiếng Anh (#303).
+- Phát hành đẩy image của đội lên GHCR (`ghcr.io/hit-champion/signet/<tên>:X.Y.Z`) kèm SBOM và provenance, song song
+  với gói nguồn; `make up` vẫn dựng từ mã nguồn (#344).
+- Quy trình của ứng dụng cài thêm có timer quá hạn gắn vào bước duyệt (`timeDuration` hằng PT1M–P365D) và điều kiện
+  so lớn nhỏ trên trường số, trường ngày của form; lõi kiểm kiểu trường lúc cài, từ chối timer chuyển việc qua lại
+  không dừng (#325).
+- Đơn nghỉ phép có trường "Số ngày làm việc nghỉ": quá 3 ngày thì thêm bước Hiệu trưởng duyệt, trưởng phòng để quá 2
+  ngày thì đơn chuyển lên Hiệu trưởng (#325).
+- API quy trình của ứng dụng: người gửi hủy đơn còn chờ duyệt (`DELETE /api/workflow/<ứng dụng>/processes/<id>`, WAF
+  luật 10099); "Đơn của tôi" chia trang bằng `limit`, `offset` và có `cancelled` (#325).
+- Đơn nghỉ phép: nút Hủy đơn ở "Đơn của tôi" cho đơn đang chờ duyệt, hỏi lại trước khi hủy; đơn đã hủy ghi "Đã hủy"
+  (#325).
+- "Đơn của tôi" tải 50 đơn mỗi lần, nút "Xem thêm đơn cũ hơn" tải tiếp (#325).
+- Form của ứng dụng có trường tệp đính kèm (`x-moc-file`: PDF, JPEG, PNG, tối đa 20 MB); người gửi đơn và người có
+  việc trong đơn tải tệp qua `/api/workflow/<ứng dụng>/processes/<đơn>/files/<tệp>` (#325).
+- Form dựng từ schema có ô chọn tệp cho trường `x-moc-file`: kiểm loại, cỡ rồi tải lên `/api/files`; Đơn nghỉ phép có
+  "Giấy tờ kèm theo", người gửi và người duyệt tải tệp về được từ thẻ đơn (#325).
+- Action `processInstances`, `processInstance` cho lãnh đạo: mọi phiên Flowable của đơn vị kèm bản deploy, bước
+  đang chờ, sơ đồ vẽ từ BPMN đã deploy và các bước theo thời gian, cho trang Giám sát quy trình (#603).
+- Trang Giám sát quy trình (`/quy-trinh`) cho lãnh đạo: các phiên đang chạy, đã xong, bấm một phiên xem sơ đồ và các
+  bước; tự làm mới 15 giây, phiên đang mở 5 giây (#603).
+- Màn demo Giám sát quy trình (một đơn, một phiên, hai bản deploy) trong `docs/demo-script.md`, câu 22 của hỏi đáp
+  hội đồng, bản 2 của quy trình Đơn nghỉ phép chỉ để demo (#603).
+
+### Đã sửa đổi
+- Đơn vị mẫu đổi tên: Trường Công nghệ thông tin và Truyền thông (tên ngắn Trường CNTT & TT), Trường Kinh tế; người
+  ký là Hiệu trưởng. Đơn vị có thêm tên ngắn `short_name` cho chỗ hẹp, đặt bằng `moc tenant create --short-name` (#466).
+- Trang đăng nhập: logo nổi bật hơn, bố cục mềm và cân đối hơn, vừa màn hình điện thoại và laptop (#480).
+- Trợ lý hỏi đáp: lúc chờ tìm và chờ soạn câu trả lời hiện logo Signet chuyển động thay vòng xoay (#499).
+- Trợ lý hỏi đáp: mọi câu trả lời do mô hình viết, kể cả đếm văn bản, việc của tôi, câu ngoài phạm vi, không tìm
+  thấy và "tôi vừa hỏi gì?"; bỏ các dòng phụ, dòng chờ nói đúng bước đang làm (#503).
+- Trợ lý hỏi đáp tóm tắt được văn bản đang hỏi ("Tóm tắt nội dung văn bản này") thay vì báo không tìm thấy (#503).
+- Trợ lý hỏi đáp: câu hỏi nêu đúng số ký hiệu một văn bản (Nghị định 168/2024/NĐ-CP) được hỏi trong văn bản đó,
+  hết báo "không tìm thấy" khi hỏi cả kho (#503).
+- Đổi, bù lịch giảng: màu, phông như Văn phòng điện tử; form hai cột trên màn rộng; thẻ đề nghị có tiêu đề, ý kiến
+  các cấp tách khối riêng (#505).
+- Thẻ việc cần duyệt của Đổi, bù lịch giảng và Đơn nghỉ phép ghi tên người gửi đề nghị (#506).
+- Thanh trên của Văn phòng điện tử hiện tên ngắn của đơn vị (Trường CNTT & TT) nếu có, rê chuột thấy tên đầy đủ (#466).
+- Đổi, bù lịch giảng gọi cấp duyệt thứ hai là lãnh đạo đơn vị như Văn phòng điện tử, thay cho lãnh đạo khoa (#537).
+
+### Đã sửa lỗi
+- WAF không còn chặn đường dẫn `http://<IP>`, câu "File …?" ở Cơ quan ban hành, Nơi nhận (luật 10094, 10095, #260).
+- Tải lên không còn chờ lúc ClamAV nạp lại chữ ký: clamd nạp song song, RAM lên khoảng 1,9 GiB trong khoảng 10 giây
+  (#288).
+- Nâng cấp máy có dữ liệu thật không còn tự lùi vì smoke cần tài khoản mẫu: bỏ smoke khi tắt client `moc-cli`, chọn
+  tay bằng `MOC_NANG_CAP_SMOKE` (#491).
+- Thanh bên không cắt mục đang chọn; lịch hạn vừa khung laptop khi phóng to hoặc mở menu (#465).
+- `make release` ký thẻ phát hành khi người phát hành có khóa ký, ký lỗi thì dừng; thẻ không ký bằng khóa SSH
+  (không có khóa, khóa GPG) thì báo rõ máy chủ kiểm chữ ký sẽ không nhận (#492, #514).
+- Chữ ký số mang tên mới khi đơn vị đổi tên: svc-files xoay khóa ký, xin chứng thư mới; văn bản ký trước vẫn kiểm đúng
+  (#520).
+- Trợ lý hỏi đáp nhận ra câu chào, câu hỏi "giúp gì cho tôi" và trả lời giới thiệu cho câu ngắn không rõ ý thay
+  vì "không tìm thấy văn bản"; lời chào do mô hình viết trong phạm vi trợ lý, hiện như tin nhắn; trang Hỏi đáp chờ
+  câu trả lời mô hình tổng hợp thay vì hiện câu trích trước, mô hình thấy các đoạn tìm được không trả lời câu hỏi thì
+  báo không tìm thấy (#496).
+- Trợ lý hỏi đáp dùng mô hình chọn loại câu hỏi và hiểu câu nối tiếp trước khi tìm, bộ quy tắc chỉ còn là dự phòng (#496).
+- Trang Danh mục ứng dụng không còn đứng ở "Đang tải…" khi máy chủ chưa cài wiki nội bộ (#496).
+- Trang Xác thực văn bản và Trạng thái hệ thống có nút về trang chủ; logo ở thanh trên cũng về trang chủ (#494).
+- Trình dựng form: khung khai báo `app.yaml`, nội dung tệp và dữ liệu xem trước cuộn được bằng bàn phím (#516).
+- Quy tắc ứng xử (`CODE_OF_CONDUCT.md`, phỏng theo Contributor Covenant) khai đúng giấy phép CC BY 4.0 trong REUSE
+  thay vì Apache-2.0 (#528).
+- Lùi bản (`nang_cap.sh lui`) không còn trượt smoke vì Prometheus còn giữ thành phần của bản mới 5 phút: dừng
+  `svc-files` một lượt thu trước khi dừng trang; smoke chỉ so chuỗi vừa thu (#576).
+- Tải tệp không còn trả 503 trên máy ít đĩa: SeaweedFS mở mỗi collection 1 volume thay vì 7, nên kho lưu lạnh không
+  lấy hết ô của kho tệp (#579).
+- Dữ liệu mẫu, tài liệu ghi đúng tên cơ quan chủ quản "Đại học Công nghiệp Hà Nội" (#635).
+
+### Bảo mật
+- Nâng opentelemetry 1.45.2 trong `svc-files`, `svc-workflow` (GHSA-mf5v-w3w3-f6cg); nâng nuxt 4.6.4, node-forge
+  1.4.3, cross-spawn 7.1.0 cho `apps/office` và trang tài liệu (#619).
+
 ## [1.4.0] - 2026-10-31
 
 Bản online tự nâng khi có bản phát hành trên `main`: reconciler theo thẻ `vX.Y.Z` mới nhất, nâng bằng

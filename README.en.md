@@ -16,10 +16,11 @@ Built for the **Vietnam Student Olympiad in Informatics 2026 — Open Source Sof
 DX-OS Open-Core. Most project documentation is written in Vietnamese; this page is a translation of
 [README.md](README.md).
 
-**Try it:** <https://signet.htechcs.com> (latest release, see [Try it out](#try-it-out)) · or install it on your own
-machine with four commands from [Building from source](#building-from-source).
+**Try it:** <https://signet.htechcs.com> (latest release plus a few fixes, see [Try it out](#try-it-out)) ·
+or install it on your own machine with four commands from [Building from source](#building-from-source).
 
-**Five-minute tour and documentation map (in Vietnamese):** [`docs/README.md`](docs/README.md).
+**Five-minute tour and documentation map (in Vietnamese):** [`docs/README.md`](docs/README.md) · documentation
+site <https://hit-champion.github.io/Signet/>.
 
 **Quick links:** [Introduction](#introduction) · [Architecture](#architecture) · [Features](#features) ·
 [Four principles](#evidence-for-the-four-design-principles) · [Technology](#technology-and-licenses) ·
@@ -53,8 +54,8 @@ trust out of the box, without building them itself:
 
 ## Architecture
 
-[![Architecture diagram: users go through the APISIX gateway to the Tier 2 applications and the Tier 1 core services;
-the right column holds the outside notification channels: email, webhooks, SMS,
+[![Architecture diagram: users go through the APISIX gateway to the four H-P-D-I spaces of Tier 2 and the Tier 1 core
+services; the right column holds the outside notification channels: email, webhooks, SMS,
 Zalo](docs/anh/kien-truc-tong-the.en.gif)](docs/anh/kien-truc-tong-the.en.gif)
 
 Signet follows the three tiers of the DX-OS brief:
@@ -68,14 +69,15 @@ Signet follows the three tiers of the DX-OS brief:
   service code, but it was added by hand to the core configuration (a Keycloak client, a gateway route, tables and
   permissions in the database). The unit news board and the leave request app plug in with one `moc app install`
   command without changing any core file ([`docs/them-ung-dung.md`](docs/them-ung-dung.md), Vietnamese).
-- **Tier 3, industry applications** (sales, warehouse, learning, customer relations…): optional in the brief, and
-  Signet has none. They would plug in like the news board, with `moc app install`.
+- **Tier 3, industry applications** (sales, warehouse, learning, customer relations…): optional in the brief. The
+  first one is the teaching schedule change app (`apps/lich-giang`): a lecturer asks, the head of department and then
+  the unit director approve on the core workflow engine; it plugs in like the news board, with `moc app install`.
 
 | Space | Tier 2 screens and applications |
 |---|---|
 | [H] Human | P.A.R.A personal space (each person's files), unit news board, the e-Office Apps page; DokuWiki wiki (`wiki` profile). Single sign-on, roles and units come from Keycloak in Tier 1 |
-| [P] Process | e-Office: intake, incoming and outgoing documents, task inbox and deadline calendar, registers; leave requests; the form builder for administrators |
-| [D] Data | e-Office: executive dashboard, metrics, data lineage, sensor map, audit log, case files (archiving to cold storage, reading room); the API docs page (REST, GraphQL) |
+| [P] Process | e-Office: intake, incoming and outgoing documents, task inbox and deadline calendar, registers, process monitor for directors; leave requests; apps generated from tables (`/sinh`: forms, reports, printouts); the form builder for administrators |
+| [D] Data | e-Office: executive dashboard, metrics, data lineage, sensor map, audit log, case files (archiving to cold storage, reading room), the status page with the age of the two public data sources (`/trang-thai`); the API docs page (REST, GraphQL) |
 | [I] Intelligence | e-Office: full-text search, Q&A (keyword and semantic retrieval), field suggestions when taking in an incoming document, assignment suggestions |
 
 Only the APISIX gateway is exposed, and every request passes its web application firewall before it reaches the core;
@@ -102,13 +104,13 @@ Decree 30/2020/NĐ-CP on clerical work:
 
 | Problem today | How Signet handles it | Space |
 |---|---|---|
-| Documents get lost; nobody knows whose desk they are on | Registration, a BPMN workflow, the right person's task inbox, instant notifications | [P] |
+| Documents get lost; nobody knows whose desk they are on | Registration, a BPMN workflow, the right person's task inbox, instant notifications; the process diagram on the document page shows which steps are done and which wait | [P] |
 | Deadlines pass with no reminder | A deadline per assignment, automatic reminders, then escalation to managers; urgent documents go to the top | [P] |
 | Typos and duplicate registrations | Wrong input is blocked in the form, on the server and in the database by one shared JSON Schema (poka-yoke); duplicates are refused | [P] |
 | Clerks retype every incoming letter | An agent reads the PDF text layer or OCRs the scan and suggests the number, date, issuing body and summary | [I] |
 | Units send documents to each other by email | In-system exchange on the same installation: the recipient gets an incoming document at once, byte-identical file, with a verification code | [P] |
 | Sensitive documents leak | Per-file encryption, decrypted only in memory for named readers; every opened page is stamped with the viewer's name | [P] |
-| Managers cannot see where work is stuck | An executive dashboard built on real data | [D] |
+| Managers cannot see where work is stuck | An executive dashboard built on real data; a process monitor: every instance of the unit, documents and app requests alike, the step it waits on and who holds it | [D], [P] |
 | Finding old documents takes time | Full-text search, including text inside attached PDFs and scans (OCR); a Q&A assistant answers with document number and page | [I] |
 
 Also: incoming and outgoing registers in the Decree 30 format; several units on one installation, each person seeing
@@ -132,9 +134,15 @@ application is the unit news board (`apps/bang-tin`, `/bang-tin/`): documents ju
 core's events arrive, and each person only sees items for documents they may read (`make demo-cai-ung-dung`). How it
 works, the trust model and limits: [`docs/them-ung-dung.md`](docs/them-ung-dung.md) section 1 (Vietnamese).
 
+Applications with their own workflow run on the core's Flowable through `/api/workflow/<name>/…` (#301). Leave requests
+(`apps/nghi-phep`, `/nghi-phep/`): the head of department approves, more than 3 working days adds a principal step,
+a request left unapproved for 2 days moves to the principal; the sender can cancel a pending request and attach a PDF
+or image (`make demo-quy-trinh`).
+
 ### Local AI assistants
 
-AI in Signet only **suggests**; people decide. Everything runs on the organisation's own server and no data is sent out.
+AI in Signet only **suggests**; people decide. By default everything runs on the organisation's own server and no data
+is sent out.
 
 | Agent | What it does |
 |---|---|
@@ -144,14 +152,19 @@ AI in Signet only **suggests**; people decide. Everything runs on the organisati
 | Personal data masking | National ID numbers, phone numbers, emails and bank accounts are masked before they reach a model or the logs; people allowed to read the document still see the real numbers |
 
 All four work **without a language model**, so they run in CI, on weak machines and offline. A local model (Ollama,
-Qwen3 1.7B, on CPU) writes summaries and answers: `make ai-model`, then `make up-ai`. Measurements and limitations of
-each agent (Vietnamese): [`docs/danh-gia-ai.md`](docs/danh-gia-ai.md).
+Qwen3 1.7B, on CPU) writes summaries and answers: `make ai-model`, then `make up-ai`. The answer-writing step alone can
+call an external OpenAI-compatible API instead of Ollama (`MOC_ASK_API=openai`, off by default, #430); when it is on,
+the question and up to 4 supporting passages leave the server with ID card numbers, phone numbers, email addresses and
+bank account numbers masked; names and addresses are not masked. Embedding (semantic search) can move to an external
+API too (`MOC_EMBED_API=openai`, off by default, #498); when it is on, every non-restricted passage in the index,
+masked the same way, leaves the server. Measurements and
+limitations of each agent (Vietnamese): [`docs/danh-gia-ai.md`](docs/danh-gia-ai.md).
 
 ### Screenshots
 
 Taken automatically during the e2e run (`make e2e`), with fictional sample data. The interface is in Vietnamese by
-default; every page of the e-Office, the P.A.R.A personal space and the unit news board also has an English
-version.
+default; every page of the e-Office, the P.A.R.A personal space, the unit news board and the leave request app also
+has an English version.
 
 | The clerk uploads an incoming letter, the agent pre-fills the fields | Managers see where work is stuck | Recipients verify a document without signing in |
 |---|---|---|
@@ -190,10 +203,14 @@ choice: [`DEPENDENCIES.md`](DEPENDENCIES.md).
 | Gateway | Apache APISIX | 3.18.0 | Apache-2.0 | The only exposed entry point: JWT check at the edge, path allow-list, rate limits |
 | Gateway | Coraza, OWASP CRS (coraza-proxy-wasm) | 3.3.3, 4.14.0 (0.6.0) | Apache-2.0 | Web application firewall inside APISIX: inspects every request before the token check, attack payloads get 403 |
 | [H] | Keycloak | 26.7.5 | Apache-2.0 | Single sign-on, TOTP; roles, unit and department go into the token |
+| [H] | DokuWiki | 2026-07-14c | GPL-2.0 | Internal wiki, one space per unit, sign-in through Keycloak, optional (profile `wiki`) |
 | [P] | Flowable | 8.0.0 | Apache-2.0 | BPMN workflows for incoming and outgoing documents |
 | [P] | Centrifugo | 6.9.7 | Apache-2.0 | Instant notifications over WebSocket, one channel per person |
+| [P] | Node-RED | 5.0.8 | Apache-2.0 | Automation with flows that call the core through a unit's robot, optional (profile `tu-dong`) |
 | [D] | PostgreSQL | 16 | PostgreSQL | Main database, hash-chained audit log |
 | [D] | Hasura GraphQL Engine CE | 2.51.0 | Apache-2.0 | Generated GraphQL, row-level permissions by role and unit |
+| [D] | PostgREST | 14.18 | MIT | Generated REST (`/rest/v1`) for tables of generated apps (`sinh` schema); units isolated by the harness's RLS |
+| [D] | Supabase Studio, postgres-meta | 2026.10.12, 0.100.0 | Apache-2.0 | Platform operators create tables and add columns in `sinh` (`studio` profile, only on the server itself) |
 | [D] | SeaweedFS | 4.48 | Apache-2.0 | S3-compatible file store, write-locked cold storage for archived records |
 | [D] | Meilisearch CE | 1.54.3 | MIT | Full-text search, chunk index of the Q&A assistant |
 | [I] | Ollama, Qwen3 weights | 0.35.1 | MIT; weights Apache-2.0 | Local language model, optional (profile `ai`) |
@@ -203,11 +220,12 @@ choice: [`DEPENDENCIES.md`](DEPENDENCIES.md).
 | IT/OT | Scorpio Broker, PostGIS | 6.0.2, 16-3.5 | BSD-3-Clause, GPL-2.0 | NGSI-LD digital twins of sensors (profile `iot`) |
 | Operations | Prometheus, Alertmanager, Grafana OSS | 3.15.0, 0.34.1, 13.2.3 | Apache-2.0, AGPL-3.0 | Monitoring of the API gateway and each component's status, internal network only; alerts reach the unit admins' notification bell |
 | Operations | Vector, Parseable | 0.59.0, 3.2.4 | MPL-2.0, AGPL-3.0 | Centralised logs with personal data masked, optional (profile `logs`) |
+| Operations | Jaeger | 2.22.0 | Apache-2.0 | Distributed tracing across APISIX, `svc-files`, `svc-workflow`, optional (profile `trace`) |
 | Operations | restic | 0.19.1 | BSD-2-Clause | Encrypted backup of databases, files and the vault |
 
-Every license is OSI-approved. The GPL and AGPL components (ClamAV, PostGIS, Grafana, Parseable) run as independent
-services talking over the network, with no linked code, so they do not conflict with Apache-2.0. The license of every
-package, transitive ones included, is checked automatically with `make license-audit`.
+Every license is OSI-approved. The GPL and AGPL components (ClamAV, PostGIS, Grafana, Parseable, DokuWiki) run as
+independent services talking over the network, with no linked code, so they do not conflict with Apache-2.0. The
+license of every package, transitive ones included, is checked automatically with `make license-audit`.
 
 ## Building from source
 
@@ -218,7 +236,7 @@ package, transitive ones included, is checked automatically with `make license-a
 | Docker Engine | 24.0 | with the `docker compose` v2 plugin 2.17+ and `docker buildx` |
 | GNU Make | 4.0 | runs the commands |
 | Python | 3.10 | standard library only, nothing to install: sample data, smoke tests, demos, backup, install and operations commands |
-| RAM | 8 GB | the default profiles (19 services, 18 running continuously) measured about 4.6 GiB on release 1.3.0 (`docker stats`, 2026-10-31; ClamAV 0.9 GiB, Meilisearch 0.75 GiB, Keycloak 0.6 GiB, APISIX 0.5 GiB, Hasura 0.4 GiB); the AI profile (`ai`, both default models loaded) adds about 3.2 GiB, so plan on 16 GB |
+| RAM | 8 GB | the default profiles (19 services, 18 running continuously) measured about 4.6 GiB on release 1.3.0 (`docker stats`, 2026-10-31; ClamAV 0.9 GiB, up to 1.9 GiB for about 10 seconds at each signature reload, Meilisearch 0.75 GiB, Keycloak 0.6 GiB, APISIX 0.5 GiB, Hasura 0.4 GiB). Since #569 the default profiles have 21 services, 19 running continuously: `rest` (PostgREST, about 25 MiB) and the one-shot `rest-init`; the `studio` profile adds about 300 MiB (measured in CI on 2026-11-04, #568). The AI profile (`ai`, both default models loaded) adds about 3.2 GiB, so plan on 16 GB |
 | Free disk | 10 GB | images about 5 GB; AI models about 2 GB more |
 
 Every tool used to build Signet is open-source software. No closed-source or home-made tool is needed.
@@ -274,24 +292,31 @@ python3 scripts/seed.py                 # sample data, first time only
 ## Try it out
 
 **Online:** <https://signet.htechcs.com> runs the latest release on the team's machine, reaching the Internet through
-Cloudflare Tunnel; `.github/workflows/ban-online.yml` checks daily that it runs the newest tag. Trial accounts are
-sent with the contest submission; the repository does not publish passwords. Unreleased features (the "Chưa phát hành"
-section of [`CHANGELOG.md`](CHANGELOG.md)) are available when you install from source.
+Cloudflare Tunnel; `.github/workflows/ban-online.yml` checks daily that it runs the newest tag. Trial accounts are sent
+with the contest submission; the repository does not publish passwords. Since the evening of 31/10/2026 the online site
+runs `v1.4.0` plus fixes merged into `develop` but not yet tagged: the interface (#470, #481, #495, #500) and the
+assistant (#496, #503, #504); `/api/status` still reports `1.4.0`. The teaching schedule change app (#483) is added with
+`moc app install`. Other unreleased features (the "Chưa phát hành" section of [`CHANGELOG.md`](CHANGELOG.md)) are
+available when you install from source. The online assistant writes its answers through an external OpenAI-compatible
+API (`MOC_ASK_API=openai`, model `gpt-6-luna-wd`, not an open-source model): only the question and the supporting
+passages leave the machine, with ID card numbers, phone numbers, email addresses and bank account numbers masked;
+names and addresses are not masked. Your own installation uses local Ollama by default
+([`DEPENDENCIES.md`](DEPENDENCIES.md)).
 
 **Your own installation:** the shared password of the sample accounts is the value of `MOC_DEMO_PASSWORD` in `.env`.
-Clerks, faculty leaders, team and division heads, and unit administrators must use two-factor authentication: after
+Clerks, unit directors, team and division heads, and unit administrators must use two-factor authentication: after
 the password, enter a TOTP code. `make seed` gives these accounts a shared key (`MOC_DEMO_TOTP_SECRET`); `make totp`
 prints the current code and the key, which you can add once to an authenticator app on your phone (FreeOTP, Aegis,
 Google Authenticator). Real accounts in these roles set up TOTP with a QR code on first sign-in.
 
 | Account | Role | Sees |
 |---|---|---|
-| `vanthu` | Clerk, Faculty of IT | Receives and registers; numbers and issues outgoing documents; every document of the faculty |
-| `truongkhoa` | Dean | Instruction inbox, signs off outgoing documents; executive dashboard; every document of the faculty |
+| `vanthu` | Clerk, School of ICT (Trường CNTT & TT) | Receives and registers; numbers and issues outgoing documents; every document of the unit |
+| `truongkhoa` | Head of the school (Hiệu trưởng) | Instruction inbox, signs off outgoing documents; executive dashboard; every document of the unit |
 | `totruongdt`, `truongbmktpm` | Head of Training, Head of the Software Engineering department | Documents assigned to their team or department; assigns work; reviews drafts |
 | `chuyenviendt`, `giamkhao`, `giangvienktpm` | Officer, lecturers | Documents assigned to them; drafts and submits outgoing documents |
-| `quantri` | Unit administrator | The faculty's audit log; cannot read document contents |
-| `vanthukt`, `truongkhoakt` | Faculty of Economics | Only Faculty of Economics documents |
+| `quantri` | Unit administrator | The unit's audit log; cannot read document contents |
+| `vanthukt`, `truongkhoakt` | School of Economics (Trường Kinh tế) | Only School of Economics documents |
 
 Judges can try it quickly as `giamkhao` (an officer, no TOTP needed): the inbox already holds an urgent letter to
 handle and a reply draft the team head sent back for changes.
@@ -302,10 +327,12 @@ handle and a reply draft the team head sent back for changes.
 | <http://localhost:8080/ca-nhan/> | P.A.R.A personal space | Yes |
 | <http://localhost:8080/tai-lieu-api/> | API documentation (Swagger UI): the core API and the e-Office API, sign in to try calls through the gateway | Optional |
 | <http://localhost:8080/bang-tin/> | Unit news board, once installed with `make app-install APP=apps/bang-tin/app.yaml` | Yes |
+| <http://localhost:8080/sinh/> | Apps generated from tables: lists and forms built from tables created in Studio, declared reports, PDF printouts from templates, once installed with `make app-install APP=apps/sinh/app.yaml` | Yes |
 | <http://localhost:8080/xac-thuc> | Document verification portal: enter a code or drop a PDF; codes of the issued sample documents are on each document's detail page (Outgoing documents, Issued tab) | No |
 | <http://localhost:8080/trang-thai> | System status | No |
 | <http://127.0.0.1:8180/admin> | Keycloak admin console, only on the server itself (`KEYCLOAK_ADMIN_*` account) | Yes |
 | <http://127.0.0.1:3300> | Grafana API gateway monitoring, only on the server itself (remotely: SSH tunnel) | No |
+| <http://127.0.0.1:3400> | Supabase Studio: platform operators create tables for generated apps, `studio` profile, only on the server itself (remotely: SSH tunnel) | No |
 
 ## Operations and testing
 
@@ -316,17 +343,19 @@ Administrator tasks on a running installation are described in [`docs/van-hanh.e
 | [Adding a unit](docs/van-hanh.en.md#adding-a-unit-tenant) (faculty, office, member school) | `python3 scripts/moc.py tenant create …` |
 | [Backup and restore](docs/van-hanh.en.md#backup-and-restore) of every database, file and the vault into an encrypted restic repository | `make backup`, `make restore` |
 | [Secrets vault](docs/van-hanh.en.md#secrets-vault) OpenBao: limits, upgrading an old vault for digital signatures | `make demo-ket-bi-mat` |
-| [GitOps and self-healing](docs/van-hanh.en.md#gitops-and-self-healing): systemd timer; with `MOC_GITOPS_ALLOWED_SIGNERS` set, applies signed commits only | `make reconcile` |
+| [GitOps and self-healing](docs/van-hanh.en.md#gitops-and-self-healing): systemd timer or cron, one round a minute; follows the `deploy` branch or release tags (`MOC_GITOPS_FOLLOW=release`), upgrades with a backup and rolls back on failure (`MOC_GITOPS_MODE=nang-cap`); with `MOC_GITOPS_ALLOWED_SIGNERS` set, applies signed versions only | `make reconcile` |
 | [Monitoring](docs/van-hanh.en.md#monitoring) of the API gateway with Prometheus + Grafana | SSH tunnel to port 3300 |
+| [Apps generated from tables](docs/van-hanh.en.md#apps-generated-from-tables-supabase-studio): create tables in Supabase Studio, PostgREST generates the API, the `/sinh` page builds forms | add `studio` to `MOC_EXTRA_PROFILES`, `make up` |
 | [Centralised logs](docs/van-hanh.en.md#centralised-logs): Vector + Parseable, searched by request id `X-Request-Id` | `make logs-up`, `make logs-tra ID=…` |
 | [IT/OT convergence](docs/van-hanh.en.md#itot-convergence): NGSI-LD broker, sensors | `make demo-it-ot` |
+| [Public data](docs/van-hanh.en.md#public-data): snapshots of Ministry of Education and Training circulars from the Official Gazette, SHA-256 check, data age | `make du-lieu-mo` |
 | [Plugging in an application](docs/them-ung-dung.md#1-một-lệnh-moc-app-install) from a manifest, no core changes; removal keeps data | `python3 scripts/moc.py app install …`, `app list`, `app remove` |
 | [Web application firewall](platform/apisix/README.md#tường-lửa-ứng-dụng-web--waf-f315): block, log only or off; find a block by `X-Request-Id` | `MOC_WAF=On` · `DetectionOnly` · `Off` |
 | [Checking the audit log](db/README.md) outside the database | `make audit` |
 
 | Command | What it checks | Needs |
 |---|---|---|
-| `make test` | Unit tests of `svc-files`, `svc-workflow` and the operations commands; form validation against `schemas/` with the same test cases as the server and database; tests of the personal space and the news board | Python + [uv](https://github.com/astral-sh/uv); Node 24 and `npm ci` in `apps/office` |
+| `make test` | Unit tests of `svc-files`, `svc-workflow` and the operations commands; tests of the e-Office, including form validation against `schemas/` with the same test cases as the server and database; tests of the personal space, the news board, the leave request app, the teaching schedule change app and the API docs page | Python + [uv](https://github.com/astral-sh/uv); Node 24 and `npm ci` in `apps/office` |
 | `make smoke` | The full incoming and outgoing document flows through APISIX; verification portal, WebSocket notifications, audit log; blocking bad data, EICAR, admin paths; unit isolation; rate limits; secrets vault; reconciler; archiving; monitoring; the WAF blocks attack payloads without blocking real data | A running system + `make seed` |
 | `make e2e` | A real browser (Playwright, in a container): bad forms blocked before sending, dropping a file on the verification page, two users notified at the same time, audit log, dashboard, digital signature | Same as above |
 | `make do-doc-van-ban`, `do-hoi-dap`, `do-giao-viec`, `do-che-pii`, `do-so-lieu-sau` | Measure the AI agents on labelled samples (right / wrong / empty per field, recall@3, coverage); the "after" metrics of spec §8 | A running system (`do-che-pii` does not need one) |
@@ -373,7 +402,8 @@ software the core uses unmodified (official images, no changes to upstream code)
 
 ```
 apps/                e-Office (office/, Nuxt 4) · P.A.R.A personal space (ca-nhan/) · unit news board
-                     (bang-tin/, plugged in with moc app install) · Swagger UI API documentation (tai-lieu-api/)
+                     (bang-tin/), leave requests (nghi-phep/), teaching schedule changes (lich-giang/): three apps
+                     plugged in with moc app install · Swagger UI API documentation (tai-lieu-api/)
 services/            svc-workflow/: Hasura Actions, BPMN workflows, notifications, reminders, assignment suggestions
                      svc-files/: files, quarantine, search, PDF rendering, signing, verification portal, AI agents
                      ot-sensor/: simulated temperature sensor (profile iot-sim)

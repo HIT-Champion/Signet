@@ -40,10 +40,12 @@ chỉ vào CSDL qua Action `receiveIncoming`, nên không đi vòng được l�
 
 ## Mã lỗi
 
-Lớp 1 và lớp 2 quy lỗi về `{trường: mã}` giống hệt nhau. Mã là tên từ khóa JSON Schema bị vi phạm (`required`,
-`type`, `minLength`, `maxLength`, `format`, `pattern`, `enum`, `not`, `additionalProperties`, `uniqueItems`,
-`maxItems`) hoặc từ khóa riêng (`x-moc-nfc`, `x-moc-date`). Một trường sai nhiều điều thì báo điều đứng trước trong danh sách này. svc-workflow thêm `duplicate`
-(trùng văn bản đã tiếp nhận) và `unknown` (loại văn bản, tệp không có). Lỗi trả trong `extensions.fields`:
+Lớp 1 và lớp 2 quy lỗi về `{trường: mã}` giống hệt nhau. Mã là tên từ khóa JSON Schema bị vi phạm hoặc từ khóa
+riêng (`x-moc-nfc`, `x-moc-date`). Một trường sai nhiều điều thì báo điều đứng trước theo thứ tự `type`, `required`,
+`additionalProperties`, `enum`, `format`, `pattern`, `minLength`, `maxLength`, `not`, `x-moc-nfc`, `uniqueItems`,
+`maxItems`, `x-moc-date` (`PRIORITY` trong `services/svc-workflow/src/svc_workflow/schemas.py`, cùng thứ tự trong
+`apps/office/app/utils/forms.ts`). svc-workflow thêm `duplicate` (trùng văn bản đã tiếp nhận) và `unknown` (loại văn
+bản, tệp không có). Lỗi trả trong `extensions.fields`:
 
 ```json
 {"errors": [{"message": "Dữ liệu văn bản đến chưa hợp lệ: summary, symbol",
@@ -83,6 +85,12 @@ Bộ kiểm của module đi từng từ khóa vì CSP không cho
 trị từ khóa sai dạng, `$ref` vòng hay gợi ý hiển thị sai (thiếu trường trong `x-moc-order`, `x-moc-range` không phải
 hai trường ngày) thì báo lỗi ngay lúc nạp.
 
+Không muốn viết tay tệp này thì quản trị đơn vị dựng nó trên trang **Dựng form** của Văn phòng điện tử
+(`/ung-dung/dung-form`): khai trường, xem trước bằng chính `schema-form.js`, kiểm theo luật lúc cài rồi tải tệp về
+đặt vào `forms/` của ứng dụng. Cách dùng:
+[`docs/huong-dan/quan-tri.md`](../docs/huong-dan/quan-tri.md#dựng-form-cho-ứng-dụng); tệp sinh ra gồm gì:
+[`docs/them-ung-dung.md`](../docs/them-ung-dung.md) mục 1.10.
+
 Gợi ý hiển thị, bên kiểm bỏ qua; chữ là chuỗi hoặc `{vi, en}`:
 
 - `x-moc-title` (gốc): tên form.
@@ -90,6 +98,10 @@ Gợi ý hiển thị, bên kiểm bỏ qua; chữ là chuỗi hoặc `{vi, en}`
 - `x-moc-ui` (từng trường): `widget` — `text`, `textarea`, `date`, `number`, `select`, `radio`, `checkbox`,
   `checkboxes`, không ghi thì suy từ kiểu; `label`, `help`, `note`, `rows`; `options` — nhãn cho từng giá trị của
   `enum`; `errors` — câu báo riêng theo mã; `hidden`.
+- Ba kiểu ô không bao giờ tự suy từ kiểu, chỉ dùng khi ghi rõ trong `x-moc-ui` (trang `/sinh` đặt theo kiểu cột của
+  bảng, #303): `datetime` — ô ngày giờ (`datetime-local`), gửi kèm độ lệch múi giờ của máy; `json` — ô nhiều dòng,
+  gõ chưa đúng cú pháp JSON thì báo mã `x-moc-json` và không gửi; `readonly` — chỉ hiện giá trị, không gửi. Trang
+  Dựng form không có ba kiểu này.
 
 Thêm một từ khóa kiểm riêng: **`x-moc-range`** ở gốc, vd `[["tuNgay", "denNgay"]]` — hai trường `format: date`,
 trường sau không được trước trường trước. Mã `x-moc-range` gắn vào trường sau, chỉ xét khi cả hai trường đã hợp lệ,

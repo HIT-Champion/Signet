@@ -204,7 +204,8 @@ class FlowableClient:
         return data["id"]
 
     async def delete_process(self, process_id: str, reason: str) -> None:
-        """Hủy phiên vừa khởi chạy thừa (lần gọi khác đã gắn phiên của nó vào văn bản): chưa ai làm gì trong đó."""
+        """Hủy một phiên đang chạy, lịch sử giữ lý do (deleteReason): phiên vừa khởi chạy thừa (lần gọi khác đã gắn
+        phiên của nó vào văn bản), đơn của ứng dụng người gửi tự hủy (#325). Phiên đã xong: Flowable trả 404."""
         await self._request("DELETE", f"/runtime/process-instances/{_path_id(process_id)}",
                             params={"deleteReason": reason})
 
@@ -362,7 +363,27 @@ class FlowableClient:
 
     async def historic_processes(self, query: dict[str, Any]) -> list[dict[str, Any]]:
         data = await self._request("POST", "/query/historic-process-instances",
-                                   json={**query, "includeProcessVariables": True, "size": 500})
+                                   json={"size": 500, **query, "includeProcessVariables": True})
+        return data["data"]
+
+    async def historic_tasks(self, query: dict[str, Any]) -> list[dict[str, Any]]:
+        """Việc đã xong và đang mở (lịch sử Flowable), vd ``{"processInstanceId", "taskAssignee"}``."""
+        data = await self._request("POST", "/query/historic-task-instances", json={"size": 500, **query})
+        return data["data"]
+
+    async def historic_process_page(self, query: dict[str, Any]) -> tuple[list[dict[str, Any]], int]:
+        """Một trang phiên (đang chạy lẫn đã xong) kèm tổng số khớp bộ lọc — trang Giám sát quy trình."""
+        data = await self._request("POST", "/query/historic-process-instances",
+                                   json={**query, "includeProcessVariables": True})
+        return data["data"], int(data.get("total", len(data["data"])))
+
+    async def activities(self, process_id: str) -> list[dict[str, Any]]:
+        """Các bước một phiên đã qua và đang chờ (``endTime`` rỗng), cả đường đã đi (``sequenceFlow``).
+
+        Flowable mặc định chỉ trả 10 dòng; 1000 đủ cho một văn bản bị trả lại nhiều lần.
+        """
+        data = await self._request("GET", "/history/historic-activity-instances",
+                                   params={"processInstanceId": process_id, "size": 1000, "sort": "startTime"})
         return data["data"]
 
     async def complete_typed(self, task_id: str, variables: list[dict[str, Any]]) -> None:

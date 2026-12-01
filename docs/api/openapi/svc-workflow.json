@@ -50,7 +50,7 @@
     },
     "/actions/{name}": {
       "post": {
-        "summary": "Chạy một Hasura Action: receiveIncoming, registerIncoming, submitOutgoing, myTasks, completeTask, otSensorMap",
+        "summary": "Chạy một Hasura Action: receiveIncoming, registerIncoming, submitOutgoing, myTasks, completeTask, otSensorMap, documentProcess, processInstances, processInstance",
         "operationId": "action_actions__name__post",
         "parameters": [
           {
@@ -580,7 +580,7 @@
         "tags": [
           "Quy trình của ứng dụng"
         ],
-        "summary": "Đơn người này đã gửi qua ứng dụng, mới nhất trước",
+        "summary": "Đơn người này đã gửi qua ứng dụng, mới nhất trước, từng trang",
         "operationId": "list_processes_api_workflow__app__processes_get",
         "security": [
           {
@@ -596,6 +596,34 @@
               "type": "string",
               "title": "App"
             }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "description": "Số đơn mỗi trang, 1–100; trang đủ limit đơn thì có thể còn trang sau",
+              "default": 50,
+              "title": "Limit"
+            },
+            "description": "Số đơn mỗi trang, 1–100; trang đủ limit đơn thì có thể còn trang sau"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 10000,
+              "minimum": 0,
+              "description": "Bỏ qua bao nhiêu đơn mới nhất, 0–10000",
+              "default": 0,
+              "title": "Offset"
+            },
+            "description": "Bỏ qua bao nhiêu đơn mới nhất, 0–10000"
           }
         ],
         "responses": {
@@ -622,6 +650,143 @@
           },
           "404": {
             "description": "Ứng dụng chưa cài hoặc đã gỡ"
+          },
+          "503": {
+            "description": "Chưa gọi được Flowable hoặc Keycloak, thử lại sau"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/workflow/{app}/processes/{process_id}": {
+      "delete": {
+        "tags": [
+          "Quy trình của ứng dụng"
+        ],
+        "summary": "Người gửi hủy đơn còn chờ duyệt",
+        "operationId": "cancel_process_api_workflow__app__processes__process_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "app",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "App"
+            }
+          },
+          {
+            "name": "process_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Process Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Thiếu hoặc sai token"
+          },
+          "403": {
+            "description": "Token không phải của client app-<tên>, hoặc tài khoản chưa gán đơn vị"
+          },
+          "404": {
+            "description": "Ứng dụng đã gỡ; đơn không còn hoặc không thuộc người này"
+          },
+          "503": {
+            "description": "Chưa gọi được Flowable hoặc Keycloak, thử lại sau"
+          },
+          "409": {
+            "description": "Đơn đã duyệt xong hoặc đã hủy"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/workflow/{app}/processes/{process_id}/files/{file_id}": {
+      "get": {
+        "tags": [
+          "Quy trình của ứng dụng"
+        ],
+        "summary": "Tải tệp đính kèm của một đơn: người gửi đơn, người có hoặc đã có việc trong đơn",
+        "operationId": "get_file_api_workflow__app__processes__process_id__files__file_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "app",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "App"
+            }
+          },
+          {
+            "name": "process_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Process Id"
+            }
+          },
+          {
+            "name": "file_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "File Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Nội dung tệp, luôn ở dạng tải về",
+            "content": {
+              "application/octet-stream": {}
+            }
+          },
+          "401": {
+            "description": "Thiếu hoặc sai token"
+          },
+          "403": {
+            "description": "Token không phải của client app-<tên>, hoặc tài khoản chưa gán đơn vị"
+          },
+          "404": {
+            "description": "Ứng dụng đã gỡ; đơn, tệp không có hoặc người này không được xem — trả như nhau"
           },
           "503": {
             "description": "Chưa gọi được Flowable hoặc Keycloak, thử lại sau"

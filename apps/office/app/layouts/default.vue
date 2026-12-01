@@ -96,6 +96,18 @@ function keyboard(event: KeyboardEvent) {
 }
 onMounted(() => window.addEventListener('keydown', keyboard))
 
+// Bề rộng thanh cuộn của menu (0 khi không cuộn, khi thu gọn, hay với thanh cuộn nổi): main.css kéo menu sang lề phải
+// đúng chừng đó để thanh cuộn không lấn vào nền mục. Đo lại khi menu đổi cỡ (màn hình, thu gọn, vai trò)
+const navList = ref<HTMLElement | null>(null)
+const navGutter = ref(0)
+let navResize: ResizeObserver | undefined
+onMounted(() => {
+  const list = navList.value
+  if (!list) return
+  navResize = new ResizeObserver(() => { navGutter.value = list.offsetWidth - list.clientWidth })
+  navResize.observe(list)
+})
+
 // Ngày trên thanh trên, đổi lúc qua nửa đêm
 const calendarDay = ref(today())
 let calendarClock: ReturnType<typeof setInterval> | undefined
@@ -107,17 +119,20 @@ const dateLabel = computed(() => new Intl.DateTimeFormat(locale.value === 'vi' ?
 onBeforeUnmount(() => {
   media?.removeEventListener('change', updateViewport)
   window.removeEventListener('keydown', keyboard)
+  navResize?.disconnect()
   clearInterval(calendarClock)
   clearTimeout(hoverExit)
   document.body.style.overflow = ''
 })
 
 const { gql } = useApi()
-const tenantName = ref('')
+// tên ngắn ở thanh trên (chỗ hẹp), tên đầy đủ khi rê chuột và cho trình đọc màn hình (#466)
+const tenant = ref({ full: '', short: '' })
 onMounted(async () => {
   try {
-    const data = await gql<{ core_tenants: { name: string }[] }>('{ core_tenants { name } }')
-    tenantName.value = data.core_tenants[0]?.name ?? ''
+    const data = await gql<{ core_tenants: { name: string, short_name: string | null }[] }>(
+      '{ core_tenants { name short_name } }')
+    tenant.value = tenantNames(data.core_tenants[0])
   } catch {
     // tên đơn vị chỉ để hiển thị
   }
@@ -147,6 +162,11 @@ const nav = computed(() => {
   // Hỏi đáp trên kho văn bản (F4.2): vai trò nghiệp vụ; quản trị đơn vị không đọc văn bản nên không hỏi được
   if (role === 'clerk' || role === 'staff' || role === 'manager' || role === 'director') items.push({ to: '/hoi-dap', label: t('nav.ask'), icon: 'M8 10h8M8 14h5M21 12a9 9 0 01-13.2 8L3 21l1.1-4.6A9 9 0 1121 12z' })
   if (role === 'director') items.push({ to: '/dieu-hanh', label: t('nav.board'), icon: 'M3 3v18h18M8 17v-4m4 4V8m4 9v-6' })
+  // Giám sát quy trình (#603): mọi phiên Flowable của đơn vị; Action processInstances chỉ cho lãnh đạo đơn vị
+  if (role === 'director') {
+    items.push({ to: '/quy-trinh', label: t('nav.monitor'),
+                 icon: 'M4 6h4v4H4zM16 4h4v4h-4zM16 16h4v4h-4zM8 8h4v8h4M12 6h4' })
+  }
   // Số đo "sau" theo đặc tả §8 (F4.6): khung nhìn số đo chỉ cho lãnh đạo đơn vị đọc, như dashboard điều hành
   if (role === 'director') items.push({ to: '/so-do', label: t('nav.metrics'), icon: 'M12 9v4l2.5 2.5M9 3h6M12 21a8 8 0 110-16 8 8 0 010 16z' })
   // Phả hệ số liệu (F3.9): biểu đồ của trang Điều hành ← khung nhìn ← bảng, lượt nộp lưu; cùng quyền với dashboard
@@ -251,7 +271,9 @@ async function logout() {
           </svg>
         </button>
       </div>
-      <nav class="sg-nav" :aria-label="t('fe.navigation')">
+      <nav
+        ref="navList" class="sg-nav" :style="{ '--sg-nav-gutter': `${navGutter}px` }" :aria-label="t('fe.navigation')"
+      >
         <NuxtLink
           v-for="item in nav" :key="item.to" :to="item.to" class="sg-nav-link" :class="{ 'is-active': active(item.to) }"
           :aria-label="item.label" :title="collapsed ? item.label : undefined"
@@ -329,7 +351,10 @@ async function logout() {
             </svg>
           </button>
           <p class="sg-crumb">
-            <b>{{ tenantName || t('fe.organization') }}</b>
+            <b v-if="tenant.short !== tenant.full" :title="tenant.full">
+              <span aria-hidden="true">{{ tenant.short }}</span><span class="sr-only">{{ tenant.full }}</span>
+            </b>
+            <b v-else :title="tenant.full || undefined">{{ tenant.full || t('fe.organization') }}</b>
             <template v-if="pageLabel">
               <svg
                 width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
