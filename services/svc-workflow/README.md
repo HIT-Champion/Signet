@@ -15,6 +15,7 @@ Chủ: issue #15.
 | `completeTask(taskId, outcome, data)` | người được giao | Kiểm quyền và dữ liệu → nhận việc → ghi CSDL (một giao dịch) → hoàn thành trong Flowable. Phát hành văn bản đi (`vbdi.phatHanh`): cấp số đi (hàm `office.number_outgoing`) → `svc-files` dựng PDF có mã QR → ghi băm, `issued` → liên thông tới đơn vị nhận trong hệ thống |
 | `otSensorMap` | `clerk`, `staff`, `manager`, `director` | Chỉ đọc: số đo mới nhất và cờ chất lượng của các cảm biến NGSI-LD trong đơn vị người gọi (mục IT/OT bên dưới) |
 | `documentProcess(documentId)` | `clerk`, `staff`, `manager`, `director` | Chỉ đọc: sơ đồ BPMN quy trình của văn bản cho mục "Sơ đồ quy trình" trên trang văn bản (#603): hình, đường theo tọa độ DI, `state` từng bước `done`, `active` hoặc rỗng. Không đọc được văn bản → 404 `document_not_found`; chưa vào quy trình → 404 `no_process`; Flowable không trả lời → 503 `workflow_unavailable` (mục Sơ đồ quy trình bên dưới) |
+| `processInstances(state, offset, limit)`, `processInstance(id)` | `director` | Chỉ đọc: trang Giám sát quy trình (#603). Mọi phiên Flowable của đơn vị (lọc theo biến `tenantId`), văn bản lẫn đơn của ứng dụng, mới nhất trước, kèm bản deploy, người gửi, bước đang chờ; một phiên thêm sơ đồ vẽ từ BPMN của đúng bản đã deploy và các bước theo thời gian. Không trả biến thô, dữ liệu form hay trích yếu văn bản |
 | `notifyFromFlow(roles, title, text, document_id, key)` | `tu_dong` (robot của flow Node-RED) | Báo người đang hoạt động của đơn vị robot theo vai trò, thông báo `flow.message` (mục Tự động hóa bên dưới) |
 
 Chi tiết từng loại việc, dữ liệu và nhóm ứng viên: [`docs/mo-hinh-du-lieu.md`](../../docs/mo-hinh-du-lieu.md) §4.
@@ -125,6 +126,14 @@ phần DI (tọa độ hình, đường) cạnh phần quy trình. `layout()` đ
 Bố cục lấy theo tệp hiện hành: phiên khởi chạy trước khi có DI vẫn vẽ được vì id phần tử không đổi; bản sau đổi id thì
 phải đọc DI theo `processDefinitionId` của phiên. `so_do.py` thuộc lõi (`scripts/ranh_gioi_loi.py`), không biết gì về
 Văn phòng; phần đọc văn bản nằm ở `workflow.py`.
+
+**Giám sát quy trình** (#603, `giam_sat.py`, Action `processInstances`, `processInstance`): danh sách lấy từ
+`/query/historic-process-instances` lọc theo biến `tenantId`, kèm việc đang mở của từng phiên đang chạy. Bố cục của
+một phiên đọc từ BPMN của đúng bản đã deploy (`/repository/deployments/{id}/resourcedata/{tệp}`), nên ứng dụng vừa
+`moc app install` vẽ được ngay và phiên cũ vẫn vẽ theo bản cũ; tệp đó qua cùng bộ chặn DOCTYPE, ENTITY như lúc cài
+(`apps/bpmn.parse`). Bản deploy không có DI thì không có sơ đồ, trừ quy trình Văn phòng: vẽ theo tệp cùng khóa trong
+image như `documentProcess`. Bố cục nhớ theo id định nghĩa (không đổi sau khi deploy). Dòng thời gian bỏ đường đi,
+gateway và timer trên mép bước chưa bắn.
 
 **IT/OT** (F3.10, `ot.py`, chỉ khi đặt `MOC_NGSI_URL`): mỗi `MOC_OT_SUBSCRIPTION_INTERVAL_S` giây đảm bảo mỗi
 đơn vị có một subscription NGSI-LD (id cố định `urn:ngsi-ld:Subscription:moc-ot-alarm`, `temperature>MOC_OT_THRESHOLD`)

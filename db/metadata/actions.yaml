@@ -115,6 +115,32 @@ actions:
       - role: staff
       - role: manager
       - role: director
+  # Giám sát quy trình (#603), chỉ đọc, chỉ lãnh đạo: mọi phiên Flowable của đơn vị (svc-workflow lọc theo tenantId
+  # của phiên), văn bản lẫn đơn của ứng dụng; không trả biến thô, dữ liệu form hay trích yếu văn bản
+  - name: processInstances
+    definition:
+      kind: ""
+      handler: '{{MOC_WORKFLOW_URL}}/actions/processInstances'
+      forward_client_headers: true
+      headers:
+        - name: X-Moc-Action-Secret
+          value_from_env: MOC_ACTION_SECRET
+      timeout: 15
+      type: query
+    permissions:
+      - role: director
+  - name: processInstance
+    definition:
+      kind: ""
+      handler: '{{MOC_WORKFLOW_URL}}/actions/processInstance'
+      forward_client_headers: true
+      headers:
+        - name: X-Moc-Action-Secret
+          value_from_env: MOC_ACTION_SECRET
+      timeout: 15
+      type: query
+    permissions:
+      - role: director
   # Kênh SMS, Zalo của thông báo (#365): phần chung của svc-workflow, chạy cả khi tắt Văn phòng điện tử nên route riêng
   # /actions/channels/…; người gọi chỉ đọc, sửa kênh của chính mình (biến phiên). Mọi vai trò người dùng
   - name: myChannels
@@ -204,4 +230,9 @@ custom_types:
     - name: DocumentProcess
     - name: ProcessNode
     - name: ProcessEdge
+    - name: ProcessInstancePage
+    - name: ProcessInstanceRow
+    - name: CurrentStep
+    - name: ProcessInstanceDetail
+    - name: ProcessStep
   scalars: []

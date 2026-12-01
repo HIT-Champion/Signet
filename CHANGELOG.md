@@ -59,6 +59,8 @@ Mỗi thay đổi một dòng, kèm số issue hoặc PR trên GitHub; chi tiế
 - Đơn nghỉ phép: nút Hủy đơn ở "Đơn của tôi" cho đơn đang chờ duyệt, hỏi lại trước khi hủy; đơn đã hủy ghi "Đã hủy"
   (#325).
 - "Đơn của tôi" tải 50 đơn mỗi lần, nút "Xem thêm đơn cũ hơn" tải tiếp (#325).
+- Action `processInstances`, `processInstance` cho lãnh đạo: mọi phiên Flowable của đơn vị kèm bản deploy, bước
+  đang chờ, sơ đồ vẽ từ BPMN đã deploy và các bước theo thời gian, cho trang Giám sát quy trình (#603).
 
 ### Đã sửa đổi
 - Đơn vị mẫu đổi tên: Trường Công nghệ thông tin và Truyền thông (tên ngắn Trường CNTT & TT), Trường Kinh tế; người
