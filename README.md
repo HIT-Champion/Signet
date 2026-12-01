@@ -71,7 +71,7 @@ Signet theo khung ba tầng của đề DX-OS:
 | Không gian | Màn hình, ứng dụng ở Tầng 2 |
 |---|---|
 | [H] Con người | Không gian cá nhân P.A.R.A (tệp của từng người), Bảng tin đơn vị, trang Ứng dụng của Văn phòng; wiki DokuWiki (profile `wiki`). Đăng nhập một lần, vai trò, đơn vị lấy từ Keycloak ở Tầng 1 |
-| [P] Quy trình | Văn phòng điện tử: tiếp nhận, văn bản đến, văn bản đi, hộp việc và Lịch hạn, sổ đăng ký; Đơn nghỉ phép; trang Dựng form cho quản trị |
+| [P] Quy trình | Văn phòng điện tử: tiếp nhận, văn bản đến, văn bản đi, hộp việc và Lịch hạn, sổ đăng ký, Giám sát quy trình cho lãnh đạo; Đơn nghỉ phép; ứng dụng sinh từ bảng (`/sinh`: biểu mẫu, báo cáo, in phiếu); trang Dựng form cho quản trị |
 | [D] Dữ liệu | Văn phòng điện tử: Điều hành, Số đo, Phả hệ số liệu, Sơ đồ cảm biến, Sổ kiểm toán, Hồ sơ công việc (nộp lưu sang kho lạnh, phòng đọc), trang Trạng thái báo tuổi hai nguồn dữ liệu công khai (`/trang-thai`); trang Tài liệu API (REST, GraphQL) |
 | [I] Trí tuệ | Văn phòng điện tử: Tìm kiếm toàn văn, Hỏi đáp (tìm theo từ khóa và theo nghĩa), gợi ý ô khi tiếp nhận văn bản đến, gợi ý giao việc |
 
@@ -96,13 +96,13 @@ xử lý → trả lời → phát hành → lưu trữ** theo Nghị định 30
 
 | Vấn đề hiện nay | Signet xử lý bằng | Không gian |
 |---|---|---|
-| Văn bản thất lạc, không biết đang nằm ở bàn ai | Vào sổ, luồng xử lý BPMN, hộp việc của đúng người, thông báo tức thời | [P] |
+| Văn bản thất lạc, không biết đang nằm ở bàn ai | Vào sổ, luồng xử lý BPMN, hộp việc của đúng người, thông báo tức thời; sơ đồ quy trình trên trang văn bản chỉ bước nào đã qua, bước nào đang chờ | [P] |
 | Quá hạn giải quyết mà không ai nhắc | Hạn theo từng việc được giao, tự nhắc rồi báo lãnh đạo; văn bản khẩn lên đầu | [P] |
 | Nhập sai, vào sổ trùng | Chặn nhập sai ở cả form, máy chủ và CSDL theo một JSON Schema dùng chung (Poka-yoke); chặn vào sổ trùng | [P] |
 | Văn thư gõ lại từng công văn đến | Tác tử đọc lớp chữ PDF hoặc nhận dạng chữ bản scan, gợi ý sẵn số ký hiệu, ngày, cơ quan, trích yếu | [I] |
 | Đơn vị gửi văn bản cho nhau qua email | Liên thông trên cùng bản cài: bên nhận có ngay văn bản đến, tệp trùng từng byte, kèm mã xác thực | [P] |
 | Văn bản nhạy cảm bị lộ | Mã hóa từng tệp, chỉ giải mã trong bộ nhớ cho người có tên; bản mở đóng tên người xem lên mọi trang | [P] |
-| Lãnh đạo không biết việc nghẽn ở đâu | Dashboard điều hành từ số liệu thật | [D] |
+| Lãnh đạo không biết việc nghẽn ở đâu | Dashboard điều hành từ số liệu thật; trang Giám sát quy trình: mọi phiên của đơn vị, cả văn bản lẫn đơn của ứng dụng, đang chờ ở bước nào, ai giữ | [D], [P] |
 | Tìm lại văn bản cũ mất thời gian | Tìm toàn văn, cả chữ trong tệp PDF đính kèm và bản scan (nhận dạng chữ); trợ lý hỏi đáp trả lời kèm số ký hiệu và trang | [I] |
 
 Ngoài ra: sổ đăng ký văn bản đến, đi đúng mẫu NĐ 30; nhiều đơn vị trên một bản cài, mỗi người chỉ thấy dữ liệu của
@@ -125,6 +125,11 @@ quyền Hasura, và đăng ký nhận sự kiện văn bản của lõi; không 
 bản vừa vào sổ, vừa phát hành hiện lên theo sự kiện của lõi, mỗi người chỉ thấy tin của văn bản mình được xem
 (`make demo-cai-ung-dung`). Cách làm, mô hình tin cậy và giới hạn: [`docs/them-ung-dung.md`](docs/them-ung-dung.md)
 mục 1.
+
+Ứng dụng có quy trình riêng chạy trên Flowable của lõi qua `/api/workflow/<tên>/…` (#301). Đơn nghỉ phép
+(`apps/nghi-phep`, `/nghi-phep/`): trưởng phòng duyệt, nghỉ quá 3 ngày làm việc thì thêm bước hiệu trưởng, để quá
+2 ngày chưa duyệt thì đơn tự chuyển lên hiệu trưởng; người gửi hủy được đơn còn chờ, đính kèm giấy tờ PDF hay ảnh
+(`make demo-quy-trinh`).
 
 ### Trợ lý AI chạy tại chỗ
 
@@ -309,7 +314,7 @@ và một dự thảo phúc đáp bị tổ trưởng trả lại chờ sửa.
 | <http://localhost:8080/ca-nhan/> | Không gian cá nhân P.A.R.A | Có |
 | <http://localhost:8080/tai-lieu-api/> | Tài liệu API (Swagger UI): đọc API lõi và API Văn phòng điện tử, đăng nhập để gọi thử qua cổng | Không bắt buộc |
 | <http://localhost:8080/bang-tin/> | Bảng tin đơn vị, sau khi cắm bằng `make app-install APP=apps/bang-tin/app.yaml` | Có |
-| <http://localhost:8080/sinh/> | Ứng dụng sinh từ bảng: danh sách, biểu mẫu dựng từ bảng tạo trong Studio, sau khi cắm bằng `make app-install APP=apps/sinh/app.yaml` | Có |
+| <http://localhost:8080/sinh/> | Ứng dụng sinh từ bảng: danh sách, biểu mẫu dựng từ bảng tạo trong Studio, báo cáo khai báo, in phiếu PDF theo mẫu, sau khi cắm bằng `make app-install APP=apps/sinh/app.yaml` | Có |
 | <http://localhost:8080/xac-thuc> | Cổng xác thực văn bản: nhập mã hoặc thả tệp PDF; mã của văn bản mẫu ở trang chi tiết văn bản (Văn bản đi, tab Đã phát hành) | Không |
 | <http://localhost:8080/trang-thai> | Trạng thái hệ thống | Không |
 | <http://127.0.0.1:8180/admin> | Quản trị Keycloak, chỉ mở trên máy chủ (tài khoản `KEYCLOAK_ADMIN_*`) | Có |

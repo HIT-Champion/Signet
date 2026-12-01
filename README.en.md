@@ -76,7 +76,7 @@ Signet follows the three tiers of the DX-OS brief:
 | Space | Tier 2 screens and applications |
 |---|---|
 | [H] Human | P.A.R.A personal space (each person's files), unit news board, the e-Office Apps page; DokuWiki wiki (`wiki` profile). Single sign-on, roles and units come from Keycloak in Tier 1 |
-| [P] Process | e-Office: intake, incoming and outgoing documents, task inbox and deadline calendar, registers; leave requests; the form builder for administrators |
+| [P] Process | e-Office: intake, incoming and outgoing documents, task inbox and deadline calendar, registers, process monitor for directors; leave requests; apps generated from tables (`/sinh`: forms, reports, printouts); the form builder for administrators |
 | [D] Data | e-Office: executive dashboard, metrics, data lineage, sensor map, audit log, case files (archiving to cold storage, reading room), the status page with the age of the two public data sources (`/trang-thai`); the API docs page (REST, GraphQL) |
 | [I] Intelligence | e-Office: full-text search, Q&A (keyword and semantic retrieval), field suggestions when taking in an incoming document, assignment suggestions |
 
@@ -104,13 +104,13 @@ Decree 30/2020/NĐ-CP on clerical work:
 
 | Problem today | How Signet handles it | Space |
 |---|---|---|
-| Documents get lost; nobody knows whose desk they are on | Registration, a BPMN workflow, the right person's task inbox, instant notifications | [P] |
+| Documents get lost; nobody knows whose desk they are on | Registration, a BPMN workflow, the right person's task inbox, instant notifications; the process diagram on the document page shows which steps are done and which wait | [P] |
 | Deadlines pass with no reminder | A deadline per assignment, automatic reminders, then escalation to managers; urgent documents go to the top | [P] |
 | Typos and duplicate registrations | Wrong input is blocked in the form, on the server and in the database by one shared JSON Schema (poka-yoke); duplicates are refused | [P] |
 | Clerks retype every incoming letter | An agent reads the PDF text layer or OCRs the scan and suggests the number, date, issuing body and summary | [I] |
 | Units send documents to each other by email | In-system exchange on the same installation: the recipient gets an incoming document at once, byte-identical file, with a verification code | [P] |
 | Sensitive documents leak | Per-file encryption, decrypted only in memory for named readers; every opened page is stamped with the viewer's name | [P] |
-| Managers cannot see where work is stuck | An executive dashboard built on real data | [D] |
+| Managers cannot see where work is stuck | An executive dashboard built on real data; a process monitor: every instance of the unit, documents and app requests alike, the step it waits on and who holds it | [D], [P] |
 | Finding old documents takes time | Full-text search, including text inside attached PDFs and scans (OCR); a Q&A assistant answers with document number and page | [I] |
 
 Also: incoming and outgoing registers in the Decree 30 format; several units on one installation, each person seeing
@@ -133,6 +133,11 @@ Running it again creates nothing twice; `moc app remove` uninstalls the applicat
 application is the unit news board (`apps/bang-tin`, `/bang-tin/`): documents just registered or issued appear as the
 core's events arrive, and each person only sees items for documents they may read (`make demo-cai-ung-dung`). How it
 works, the trust model and limits: [`docs/them-ung-dung.md`](docs/them-ung-dung.md) section 1 (Vietnamese).
+
+Applications with their own workflow run on the core's Flowable through `/api/workflow/<name>/…` (#301). Leave requests
+(`apps/nghi-phep`, `/nghi-phep/`): the head of department approves, more than 3 working days adds a principal step,
+a request left unapproved for 2 days moves to the principal; the sender can cancel a pending request and attach a PDF
+or image (`make demo-quy-trinh`).
 
 ### Local AI assistants
 
@@ -322,7 +327,7 @@ handle and a reply draft the team head sent back for changes.
 | <http://localhost:8080/ca-nhan/> | P.A.R.A personal space | Yes |
 | <http://localhost:8080/tai-lieu-api/> | API documentation (Swagger UI): the core API and the e-Office API, sign in to try calls through the gateway | Optional |
 | <http://localhost:8080/bang-tin/> | Unit news board, once installed with `make app-install APP=apps/bang-tin/app.yaml` | Yes |
-| <http://localhost:8080/sinh/> | Apps generated from tables: lists and forms built from tables created in Studio, once installed with `make app-install APP=apps/sinh/app.yaml` | Yes |
+| <http://localhost:8080/sinh/> | Apps generated from tables: lists and forms built from tables created in Studio, declared reports, PDF printouts from templates, once installed with `make app-install APP=apps/sinh/app.yaml` | Yes |
 | <http://localhost:8080/xac-thuc> | Document verification portal: enter a code or drop a PDF; codes of the issued sample documents are on each document's detail page (Outgoing documents, Issued tab) | No |
 | <http://localhost:8080/trang-thai> | System status | No |
 | <http://127.0.0.1:8180/admin> | Keycloak admin console, only on the server itself (`KEYCLOAK_ADMIN_*` account) | Yes |

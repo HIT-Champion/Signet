@@ -47,9 +47,10 @@ python3 scripts/moc.py tenant check KTCK     # do the Organization, its members 
 - `--short-name` (optional, #466): a short name for narrow places of the interface, stored in
   `core.tenants.short_name`, such as the office app's top bar (hovering shows the full name, #521); without it `--name`
   is used, never cut short automatically. To rename a unit, run `tenant create` again with the same `--code` and the
-  new `--name` (and `--short-name`); running it again without `--short-name` keeps the old short name. Known
-  limitation: a signing certificate issued before the rename is not reissued, so documents issued afterwards still
-  name the old unit as the signer (#520).
+  new `--name` (and `--short-name`); running it again without `--short-name` keeps the old short name. On the first
+  signature after a rename, `svc-files` rotates the unit's signing key in the vault and requests a certificate with the
+  new name (#520, #595; log event `office.signing.key_rotated`); documents signed before still verify, since the old
+  certificate is inside the PDF.
 - If the internal wiki is on, also run `python3 scripts/moc.py wiki sync` so that the new unit gets its own space
   (section Internal wiki); until then, people of the new unit can only read the wiki's start page.
 
