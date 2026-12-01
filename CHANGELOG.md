@@ -59,8 +59,14 @@ Mỗi thay đổi một dòng, kèm số issue hoặc PR trên GitHub; chi tiế
 - Đơn nghỉ phép: nút Hủy đơn ở "Đơn của tôi" cho đơn đang chờ duyệt, hỏi lại trước khi hủy; đơn đã hủy ghi "Đã hủy"
   (#325).
 - "Đơn của tôi" tải 50 đơn mỗi lần, nút "Xem thêm đơn cũ hơn" tải tiếp (#325).
+- Form của ứng dụng có trường tệp đính kèm (`x-moc-file`: PDF, JPEG, PNG, tối đa 20 MB); người gửi đơn và người có
+  việc trong đơn tải tệp qua `/api/workflow/<ứng dụng>/processes/<đơn>/files/<tệp>` (#325).
 - Form dựng từ schema có ô chọn tệp cho trường `x-moc-file`: kiểm loại, cỡ rồi tải lên `/api/files`; Đơn nghỉ phép có
   "Giấy tờ kèm theo", người gửi và người duyệt tải tệp về được từ thẻ đơn (#325).
+- Action `processInstances`, `processInstance` cho lãnh đạo: mọi phiên Flowable của đơn vị kèm bản deploy, bước
+  đang chờ, sơ đồ vẽ từ BPMN đã deploy và các bước theo thời gian, cho trang Giám sát quy trình (#603).
+- Trang Giám sát quy trình (`/quy-trinh`) cho lãnh đạo: các phiên đang chạy, đã xong, bấm một phiên xem sơ đồ và các
+  bước; tự làm mới 15 giây, phiên đang mở 5 giây (#603).
 
 ### Đã sửa đổi
 - Đơn vị mẫu đổi tên: Trường Công nghệ thông tin và Truyền thông (tên ngắn Trường CNTT & TT), Trường Kinh tế; người
@@ -103,6 +109,10 @@ Mỗi thay đổi một dòng, kèm số issue hoặc PR trên GitHub; chi tiế
   `svc-files` một lượt thu trước khi dừng trang; smoke chỉ so chuỗi vừa thu (#576).
 - Tải tệp không còn trả 503 trên máy ít đĩa: SeaweedFS mở mỗi collection 1 volume thay vì 7, nên kho lưu lạnh không
   lấy hết ô của kho tệp (#579).
+
+### Bảo mật
+- Nâng opentelemetry 1.45.2 trong `svc-files`, `svc-workflow` (GHSA-mf5v-w3w3-f6cg); nâng nuxt 4.6.4, node-forge
+  1.4.3, cross-spawn 7.1.0 cho `apps/office` và trang tài liệu (#619).
 
 ## [1.4.0] - 2026-10-31
 
