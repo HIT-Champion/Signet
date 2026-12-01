@@ -382,9 +382,13 @@ def from_spec(ta: str, tb: str, tq: str) -> None:
         real = rest("GET", "/", ta)[1]["definitions"][bang]
         cols = [c for c in real["properties"] if c not in ("tenant_id", "created_by", "created_at")]
         ok(cols == list(preview["properties"]), f"thứ tự cột xem trước = thật: {cols}")
-        for name in cols:
-            want = {k: v for k, v in real["properties"][name].items() if k in preview["properties"][name]}
-            ok(preview["properties"][name] == want, f"cột {name}: xem trước {preview['properties'][name]} = {want}")
+        # các khóa formSchema() của apps/sinh đọc; default chỉ cần có hay không (giá trị là chữ PostgREST tự ghi)
+        def shape(p: dict[str, Any]) -> dict[str, Any]:
+            return {**{k: p.get(k) for k in ("type", "format", "maxLength", "enum", "description")},
+                    "default": "default" in p}
+        wrong = [f"{name}: xem trước {shape(preview['properties'][name])} ≠ thật {shape(real['properties'][name])}"
+                 for name in cols if shape(preview["properties"][name]) != shape(real["properties"][name])]
+        ok(not wrong, "mọi cột xem trước khớp mô tả thật" + "".join(f"\n     {w}" for w in wrong))
         ok([c for c in real.get("required", []) if c in cols] == preview["required"],
            f"cột bắt buộc: {real.get('required')}")
         status, rows = rest("POST", f"/{bang}", ta, {"phong": "Hội trường", "so_nguoi": 30, "ngay_muon": "2026-12-05"})

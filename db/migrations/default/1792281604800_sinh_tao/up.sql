@@ -139,7 +139,7 @@ declare
   thao_tac_sau text[] := '{}';               -- báo cáo, mẫu in
   khoa text[] := array['id'];
   gia_tri json[] := array[json_build_object('description', E'Note:\nThis is a Primary Key.<pk/>',
-                                            'format', 'bigint', 'type', 'integer')];
+                                            'format', 'int64', 'type', 'integer')];
   bat_buoc text[] := array['id'];
   p json;
   kieu_sql text;
@@ -233,7 +233,7 @@ begin
         p := json_build_object('format', 'character varying', 'type', 'string', 'maxLength', 4000);
       when 'so_nguyen' then
         kieu_sql := 'bigint';
-        p := json_build_object('format', 'bigint', 'type', 'integer');
+        p := json_build_object('format', 'int64', 'type', 'integer');     -- PostgREST ghi bigint là int64
       when 'so_thuc' then
         kieu_sql := 'numeric';
         p := json_build_object('format', 'numeric', 'type', 'number');
@@ -273,7 +273,7 @@ begin
           thao_tac := thao_tac || format('Tạo kiểu lựa chọn sinh.%s (%s giá trị)', bang || '_' || ten,
                                          jsonb_array_length(r));
           kieu_sql := format('sinh.%I', bang || '_' || ten);
-          p := json_build_object('enum', r, 'format', bang || '_' || ten, 'type', 'string');
+          p := json_build_object('enum', r, 'format', 'sinh.' || bang || '_' || ten, 'type', 'string');
         end if;
       else
         loi := loi || sinh_khung.tao_loi(d || '.kieu', 'kieu_sai', format('Kiểu "%s" chưa hỗ trợ', coalesce(kieu, '')));
