@@ -48,8 +48,8 @@ Bảng tự kiểm theo các yêu cầu PoF, có ngày và commit đã kiểm: [
 Mỗi giới hạn có issue theo dõi. Hạn chế của từng tính năng ở [`muc-hoan-thien.md`](muc-hoan-thien.md), chỗ còn yếu của
 kiến trúc ở [`architecture.md`](architecture.md) §6.
 
-- Quy trình của ứng dụng cắm thêm ([`them-ung-dung.md`](them-ung-dung.md) mục 1.10) mới là quy trình duyệt: chưa có
-  timer, nhắc hạn, bước tự động, gọi API ra ngoài; form chưa có tệp đính kèm (#325).
+- Quy trình của ứng dụng cắm thêm ([`them-ung-dung.md`](them-ung-dung.md) mục 1.10) mới là quy trình duyệt: timer
+  chỉ là thời hạn hằng trên việc người làm; chưa có nhắc hạn, bước tự động, gọi API ra ngoài, quy trình con (#325).
 - Các ứng dụng chung một tên miền sau APISIX nên tách nhau ở token (`azp`), chưa ở trình duyệt: mã của một ứng dụng
   đã cài đọc được token mà ứng dụng khác lưu trong `sessionStorage` của cùng thẻ. Chỉ người vận hành cài được ứng dụng
   (#325).
