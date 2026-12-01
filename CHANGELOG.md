@@ -65,6 +65,8 @@ Mỗi thay đổi một dòng, kèm số issue hoặc PR trên GitHub; chi tiế
   đang chờ, sơ đồ vẽ từ BPMN đã deploy và các bước theo thời gian, cho trang Giám sát quy trình (#603).
 - Trang Giám sát quy trình (`/quy-trinh`) cho lãnh đạo: các phiên đang chạy, đã xong, bấm một phiên xem sơ đồ và các
   bước; tự làm mới 15 giây, phiên đang mở 5 giây (#603).
+- Màn demo Giám sát quy trình (một đơn, một phiên, hai bản deploy) trong `docs/demo-script.md`, câu 22 của hỏi đáp
+  hội đồng, bản 2 của quy trình Đơn nghỉ phép chỉ để demo (#603).
 
 ### Đã sửa đổi
 - Đơn vị mẫu đổi tên: Trường Công nghệ thông tin và Truyền thông (tên ngắn Trường CNTT & TT), Trường Kinh tế; người
