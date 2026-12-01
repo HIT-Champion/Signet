@@ -148,6 +148,7 @@ declare
   so_lua_chon integer;
   tat_ca text[];
 begin
+  dac_ta := jsonb_strip_nulls(dac_ta);          -- khóa null (đầu ra mô hình theo schema strict) như không có
   select * into cai_dat from sinh_khung.tao_cai_dat;
   if not coalesce(cai_dat.bat, false) then
     return json_build_object('ok', false, 'loi', sinh_khung.tao_loi('', 'tat',
