@@ -8,6 +8,14 @@ Mỗi thay đổi một dòng, kèm số issue hoặc PR trên GitHub; chi tiế
 
 ## [Chưa phát hành]
 
+## [1.5.0] - 2026-12-03
+
+Bản nộp chấm. Ứng dụng sinh từ bảng: tạo bảng trong Supabase Studio, PostgREST sinh API, trang `/sinh` dựng danh
+sách, biểu mẫu, báo cáo, mẫu in từ mô tả API mà không viết mã; khung CSDL cho mọi bảng có cột đơn vị, RLS, sổ kiểm
+toán. Quy trình của ứng dụng cài thêm có timer, điều kiện so số và ngày, hủy đơn, tệp đính kèm; thêm ứng dụng Đổi,
+bù lịch giảng. Sơ đồ BPMN của từng văn bản và trang Giám sát quy trình cho lãnh đạo. Image của đội lên GHCR kèm SBOM,
+provenance. Nâng tại chỗ từ `v1.4.0` bằng `scripts/nang_cap.sh nang`.
+
 ### Đã thêm
 - Cổng `/rest/v1` tới PostgREST cho ứng dụng sinh từ bảng, cần token; dòng "API dữ liệu" trên trang trạng thái (#561).
 - WAF cho `PATCH`, `DELETE` trên `/rest/v1/<bảng>` để sửa, xóa dòng qua PostgREST (luật 10090, #567).
