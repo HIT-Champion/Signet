@@ -59,6 +59,8 @@ Mỗi thay đổi một dòng, kèm số issue hoặc PR trên GitHub; chi tiế
 - Đơn nghỉ phép: nút Hủy đơn ở "Đơn của tôi" cho đơn đang chờ duyệt, hỏi lại trước khi hủy; đơn đã hủy ghi "Đã hủy"
   (#325).
 - "Đơn của tôi" tải 50 đơn mỗi lần, nút "Xem thêm đơn cũ hơn" tải tiếp (#325).
+- Form của ứng dụng có trường tệp đính kèm (`x-moc-file`: PDF, JPEG, PNG, tối đa 20 MB); người gửi đơn và người có
+  việc trong đơn tải tệp qua `/api/workflow/<ứng dụng>/processes/<đơn>/files/<tệp>` (#325).
 - Action `processInstances`, `processInstance` cho lãnh đạo: mọi phiên Flowable của đơn vị kèm bản deploy, bước
   đang chờ, sơ đồ vẽ từ BPMN đã deploy và các bước theo thời gian, cho trang Giám sát quy trình (#603).
 - Trang Giám sát quy trình (`/quy-trinh`) cho lãnh đạo: các phiên đang chạy, đã xong, bấm một phiên xem sơ đồ và các
