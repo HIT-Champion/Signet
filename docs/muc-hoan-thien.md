@@ -36,28 +36,30 @@ nguồn `svc_files/…` = `services/svc-files/src/svc_files/…`, `svc_workflow/
 
 ## 1. Số test
 
-Đếm tĩnh ngày 31/10/2026 trên `develop` 23bfadb (sau bản `v1.4.0`), bằng các lệnh ở mục 4. Số chạy vẫn lấy từ log của
-lần CI [40552387498](https://github.com/HIT-Champion/Signet/actions/runs/40552387498) trên e32dd1d (27/10/2026, xanh
-hết), chưa đếm lại: cây mã lúc đó ít test hơn và chưa có Đổi, bù lịch giảng.
+Đếm tĩnh ngày 01/12/2026 trên `develop` ac0b4a6, bằng các lệnh ở mục 4. Số chạy lấy từ log của lần CI
+[46620971017](https://github.com/HIT-Champion/Signet/actions/runs/46620971017) trên 3b6b290 (01/12/2026, xanh cả 14
+job); từ 3b6b290 tới ac0b4a6 chỉ đổi tài liệu.
 
-| Phần | Thư mục | Cách đếm tĩnh | Đếm tĩnh (23bfadb) | Chạy trong CI (lần 40552387498, 27/10) | Job CI |
+| Phần | Thư mục | Cách đếm tĩnh | Đếm tĩnh (ac0b4a6) | Chạy trong CI (lần 46620971017, 01/12) | Job CI |
 |---|---|---|---|---|---|
-| svc-files | `services/svc-files/tests/` | `grep -rhoE '^\s*(async )?def test_'` | 1 043 hàm | 1 691 đạt, 9 bỏ qua | `unit` (`make test`) |
-| svc-workflow | `services/svc-workflow/tests/` | như trên | 506 hàm | 963 đạt | `unit` (`make test`) |
-| Lệnh vận hành, demo | `scripts/tests/` | như trên (phương thức `unittest`) | 754 hàm | 596 chạy, 594 đạt, 2 bỏ qua | `unit` (`make test`) |
-| Giao diện Văn phòng điện tử | `apps/office/tests/` | `grep -hE '^\s*(test\|it)\('` | 259 lời gọi | 262 đạt | `unit` (`make test`) |
+| svc-files | `services/svc-files/tests/` | `grep -rhoE '^\s*(async )?def test_'` | 1 112 hàm | 2 023 đạt, 9 bỏ qua | `unit` (`make test`) |
+| svc-workflow | `services/svc-workflow/tests/` | như trên | 559 hàm | 1 435 đạt | `unit` (`make test`) |
+| Lệnh vận hành, demo | `scripts/tests/` | như trên (phương thức `unittest`) | 781 hàm | 781 chạy, 778 đạt, 3 bỏ qua | `unit` (`make test`) |
+| Giao diện Văn phòng điện tử | `apps/office/tests/` | `grep -hE '^\s*(test\|it)\('` | 284 lời gọi | 430 đạt | `unit` (`make test`) |
 | Không gian cá nhân P.A.R.A | `apps/ca-nhan/tests/` | như trên | 20 lời gọi | 20 đạt | `unit` (`make test`) |
 | Bảng tin đơn vị | `apps/bang-tin/tests/` | như trên; `def test_` cho tệp Python | 14 lời gọi + 15 hàm | 14 + 15 đạt | `unit` (`make test`) |
-| Đơn nghỉ phép (#301) | `apps/nghi-phep/tests/` | như trên | 33 lời gọi + 12 hàm | 111 + 12 đạt | `unit` (`make test`) |
-| Đổi, bù lịch giảng (#482) | `apps/lich-giang/tests/` | như trên | 32 lời gọi + 12 hàm | chưa có, ra sau lần chạy này | `unit` (`make test`) |
+| Đơn nghỉ phép (#301) | `apps/nghi-phep/tests/` | như trên | 39 lời gọi + 13 hàm | 135 + 13 đạt | `unit` (`make test`) |
+| Đổi, bù lịch giảng (#482) | `apps/lich-giang/tests/` | như trên | 33 lời gọi + 12 hàm | 132 + 12 đạt | `unit` (`make test`) |
 | Trang tài liệu API (#357) | `apps/tai-lieu-api/tests/` | `def test_` | 15 hàm | 15 đạt | `unit` (`make test`) |
-| CSDL + Hasura thật | `db/tests/` | `grep -rhoE '^\s*(async )?def test_'` | 349 hàm | 583 đạt | `db` (`MOC_IT=1`) |
-| Trình duyệt thật (Playwright) | `tests/e2e/` | `grep -hE '^test\('` | 43 test trong 28 tệp `*.spec.ts` | 49 đạt | `chay-thu`, phần `e2e`, bước `make e2e` |
-| Smoke qua cổng APISIX | `scripts/smoke.py` | `grep -cE '^\s*ok\('` | 103 kiểm | 99 kiểm đạt | `chay-thu`, phần `luong-chinh`, bước `make smoke` |
+| Ứng dụng sinh từ bảng (#560) | `apps/sinh/tests/` | như Bảng tin | 30 lời gọi + 6 hàm | 30 + 6 đạt | `unit` (`make test`) |
+| CSDL + Hasura thật | `db/tests/` | `grep -rhoE '^\s*(async )?def test_'` | 370 hàm | 638 đạt | `db` (`MOC_IT=1`) |
+| Trình duyệt thật (Playwright) | `tests/e2e/` | `grep -hE '^test\('` | 46 test trong 30 tệp `*.spec.ts` | 52 đạt | `chay-thu`, phần `e2e`, bước `make e2e` |
+| Smoke qua cổng APISIX | `scripts/smoke.py` | `grep -cE '^\s*ok\('` | 105 kiểm | 103 kiểm đạt | `chay-thu`, phần `luong-chinh`, bước `make smoke` |
 
-**Tổng đếm tĩnh (23bfadb, 31/10): 3 107 test** (1 043 + 506 + 754 + 259 + 20 + 14 + 15 + 33 + 12 + 32 + 12 + 15 + 349 +
-43), cộng 103 kiểm của smoke; **lúc chạy trong CI (lần 40552387498, 27/10): 4 329 test đạt** (1 691 + 963 + 594 + 262 +
-20 + 14 + 15 + 111 + 12 + 15 + 583 + 49 — `scripts` tính 594 vì 2 test bỏ qua), cộng 99 kiểm smoke. Trên cùng cây mã, số
+**Tổng đếm tĩnh (ac0b4a6, 01/12): 3 349 test** (1 112 + 559 + 781 + 284 + 20 + 14 + 15 + 39 + 13 + 33 + 12 + 15 + 30 +
+6 + 370 + 46), cộng 105 kiểm của smoke; **lúc chạy trong CI (lần 46620971017, 01/12): 5 748 test đạt** (2 023 + 1 435 +
+778 + 430 + 20 + 14 + 15 + 135 + 13 + 132 + 12 + 15 + 30 + 6 + 638 + 52 — `scripts` tính 778 vì 3 test bỏ qua), cộng
+103 kiểm smoke. Trên cùng cây mã, số
 lúc chạy lớn hơn số đếm tĩnh vì `pytest.mark.parametrize` và test sinh trong vòng lặp nhân một hàm thành nhiều ca; smoke
 đạt ít hơn số `ok(` vì vài kiểm nằm trong nhánh `if`, chỉ chạy khi đủ điều kiện. Test của `scripts` chỉ bỏ qua có điều
 kiện (`skipIf`, `skipUnless`: thiếu công cụ, thư viện hay thư mục). 9 test bỏ qua của svc-files là
@@ -226,6 +228,8 @@ grep -rhoE '^\s*(async )?def test_' apps/nghi-phep/tests | wc -l   # Đơn ngh�
 grep -hE '^\s*(test|it)\(' apps/lich-giang/tests/*.test.js | wc -l  # Đổi, bù lịch giảng (#482)
 grep -rhoE '^\s*(async )?def test_' apps/lich-giang/tests | wc -l  # Đổi, bù lịch giảng, phần Python
 grep -rhoE '^\s*(async )?def test_' apps/tai-lieu-api/tests | wc -l # trang tài liệu API (#357)
+grep -hE '^\s*(test|it)\(' apps/sinh/tests/*.test.js | wc -l        # ứng dụng sinh từ bảng (#560)
+grep -rhoE '^\s*(async )?def test_' apps/sinh/tests | wc -l        # ứng dụng sinh từ bảng, phần Python
 grep -hE '^test\(' tests/e2e/*.spec.ts | wc -l                     # kịch bản Playwright
 grep -cE '^\s*ok\(' scripts/smoke.py                               # kiểm của make smoke
 grep -cE '^\s*(async )?def test_' services/svc-files/tests/test_*.py   # từng tệp (đổi thư mục cho phần khác)
@@ -234,7 +238,7 @@ grep -cE '^\s*(async )?def test_' services/svc-files/tests/test_*.py   # từng 
 Chạy thật (cần gì cho từng lệnh: README, mục Kiểm thử):
 
 ```bash
-make test                     # hai dịch vụ, scripts, apps/office và năm ứng dụng còn lại ở apps/ — như job unit
+make test                     # hai dịch vụ, scripts, apps/office và sáu ứng dụng còn lại ở apps/ — như job unit
 db/tests/stack.sh up          # PostgreSQL + Hasura cho db/tests — như job db (lệnh đủ ở db/README.md)
 make up && make seed && make smoke && make e2e   # như job chay-thu (phần luong-chinh, e2e)
 make demo-nong-lanh           # từng màn ở mục 2; make help liệt kê tất cả
