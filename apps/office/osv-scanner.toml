@@ -39,6 +39,12 @@ ignoreUntil = 2026-12-31
 reason = "glob 10.5.0, 13.0.6: hủy bằng AbortSignal không dừng hẳn việc duyệt thư mục; chỉ chạy lúc dựng Nuxt."
 
 [[IgnoredVulns]]
+id = "GHSA-qxr8-q827-836c"
+ignoreUntil = 2026-12-31
+# nitropack → @vercel/nft cần glob ^13; bản vá chỉ có ở glob 14.0.6 (13.0.7 chưa vá), công bố 01/12
+reason = "glob 13.0.6: mẫu ignore không bị giới hạn mở rộng ngoặc nhọn; mẫu do công cụ dựng tự đặt, chỉ chạy lúc dựng."
+
+[[IgnoredVulns]]
 id = "GHSA-g3hv-75wg-m249"
 ignoreUntil = 2026-12-31
 # glob, readdir-glob (archiver) kéo minimatch 5.x, 9.x, 10.x; bản vá chỉ có ở minimatch 11 (#461)
