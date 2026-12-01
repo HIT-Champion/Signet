@@ -8,6 +8,10 @@ Mỗi thay đổi một dòng, kèm số issue hoặc PR trên GitHub; chi tiế
 
 ## [Chưa phát hành]
 
+### Đã thêm
+- CI: màn log tập trung đỏ thì in chẩn đoán (dòng mang mã trong `docker logs` và trong Parseable, kết nối driver
+  fluentd ↔ Vector, lỗi fluent của dockerd, tra lại sau 2 phút); thời gian chờ của màn giữ nguyên (#630).
+
 ## [1.5.0] - 2026-12-03
 
 Bản nộp chấm. Ứng dụng sinh từ bảng: tạo bảng trong Supabase Studio, PostgREST sinh API, trang `/sinh` dựng danh
