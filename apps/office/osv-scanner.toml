@@ -27,6 +27,24 @@ ignoreUntil = 2026-12-31
 reason = "nuxt, @nuxt/nitro-server 4.6.3 đã vá; OSV vẫn khớp do khoảng 3.x chưa vá. App-office là trang tĩnh qua nginx."
 
 [[IgnoredVulns]]
+id = "GHSA-96x6-fvhx-49hg"
+ignoreUntil = 2026-12-31
+# Công bố 16/11, vá ở 4.6.4 (khoảng 4.x có fixed), nhưng bản ghi OSV còn khoảng 3.x không có bản vá, mở tới mọi bản
+reason = "nuxt, @nuxt/nitro-server 4.6.4 đã vá; OSV vẫn khớp do khoảng 3.x chưa vá. App-office là trang tĩnh qua nginx."
+
+[[IgnoredVulns]]
+id = "GHSA-f3x9-2chm-73c8"
+ignoreUntil = 2026-12-31
+# Công bố 16/11, vá ở 4.6.4 (khoảng 4.x có fixed), nhưng bản ghi OSV còn khoảng 3.x không có bản vá, mở tới mọi bản
+reason = "nuxt, @nuxt/nitro-server 4.6.4 đã vá; OSV vẫn khớp do khoảng 3.x chưa vá. App-office là trang tĩnh qua nginx."
+
+[[IgnoredVulns]]
+id = "GHSA-hf59-9xwc-2g4p"
+ignoreUntil = 2026-12-31
+# Công bố 16/11, vá ở 4.6.4 (khoảng 4.x có fixed), nhưng bản ghi OSV còn khoảng 3.x không có bản vá, mở tới mọi bản
+reason = "nuxt, @nuxt/nitro-server 4.6.4 đã vá; OSV vẫn khớp do khoảng 3.x chưa vá. App-office là trang tĩnh qua nginx."
+
+[[IgnoredVulns]]
 id = "GHSA-gcqx-w48m-w2h4"
 ignoreUntil = 2026-12-31
 # nuxt → @nuxt/nitro-server → nitropack → @rollup/plugin-node-resolve 16.0.3 (bản mới nhất, vẫn cần deepmerge ^4)

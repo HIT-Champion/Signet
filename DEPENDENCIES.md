@@ -54,9 +54,10 @@ dưới đây bằng `make copyright`; `scripts/tests/test_copyright_txt.py` bá
   (13/11, đọc header `traceparent` tốn thời gian bậc hai, chỉ khi bật truy vết); nuxt 4.6.4 (02/11, GHSA-r99w-jh2x-3mg9,
   GHSA-mjrq-cffv-q4qc) và node-forge 1.4.3 (04/11, bốn GHSA công bố 10/11) cho `apps/office`, chỉ chạy lúc dựng. Khóa
   npm sinh lại cùng cách, `--before` là giờ ra node-forge 1.4.3. 01/12/2026 (cùng #619): nuxt 4.6.4 vá thêm bốn GHSA
-  công bố 16/11; cross-spawn 7.1.0 (28/11, GHSA-ghv9-86vm-4v8m, chỉ hại trên Windows) cho `apps/office` và `website/`,
-  đúng bản vá chứ không lấy 7.1.1, 7.1.2. glob 13.0.6 của `@vercel/nft` (GHSA-qxr8-q827-836c) chỉ có bản vá ở glob 14:
-  ghi vào `apps/office/osv-scanner.toml` như GHSA-3g3m-2fjr-6pw4.
+  công bố 16/11 (ba bản ghi OSV còn khoảng 3.x không có bản vá nên vẫn khớp 4.6.4: ghi vào `osv-scanner.toml`);
+  cross-spawn 7.1.0 (28/11, GHSA-ghv9-86vm-4v8m, chỉ hại trên Windows) cho `apps/office` và `website/`, đúng bản vá chứ
+  không lấy 7.1.1, 7.1.2. glob 13.0.6 của `@vercel/nft` (GHSA-qxr8-q827-836c) chỉ có bản vá ở glob 14: ghi vào
+  `apps/office/osv-scanner.toml` như GHSA-3g3m-2fjr-6pw4.
 - **Digest**: image bên thứ ba trong `docker-compose.yml`, các `Dockerfile` và image Playwright của `make e2e`
   ghi dạng `thẻ@sha256:…`. Docker kéo theo digest (bản đã chạy CI), thẻ chỉ để người đọc: thẻ bị đẩy lại
   (`postgres:16-alpine`, `python:3.13.16-slim`, `clamav/clamav:1.5.4` đã bị đẩy lại sau khi đội kéo) thì
