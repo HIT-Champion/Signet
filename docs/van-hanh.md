@@ -39,8 +39,9 @@ python3 scripts/moc.py tenant check KTCK     # Organization, thành viên, danh 
 - `--short-name` (tùy chọn, #466): tên ngắn cho chỗ hẹp của giao diện, ghi vào `core.tenants.short_name`, vd thanh
   trên cùng của Văn phòng điện tử (rê chuột thấy tên đầy đủ, #521); không khai thì dùng `--name`, không tự cắt chuỗi.
   Đổi tên đơn vị: chạy lại `tenant create` cùng `--code` với `--name` (và `--short-name`) mới; chạy lại mà không khai
-  `--short-name` thì giữ tên ngắn cũ. Hạn chế đã biết: chứng thư ký số cấp trước khi đổi tên chưa được cấp lại, nên
-  văn bản phát hành sau đó vẫn ghi người ký là tên cũ (#520).
+  `--short-name` thì giữ tên ngắn cũ. Lần ký đầu sau khi đổi tên, `svc-files` xoay khóa ký số của đơn vị trong két
+  và xin chứng thư mang tên mới (#520, #595; nhật ký `office.signing.key_rotated`); văn bản ký trước đó vẫn kiểm được
+  vì chứng thư cũ nằm trong tệp PDF.
 - Đã bật wiki nội bộ thì chạy thêm `python3 scripts/moc.py wiki sync` để đơn vị mới có không gian riêng (mục Wiki
   nội bộ); chưa chạy thì người của đơn vị mới chỉ đọc được trang đầu của wiki.
 
@@ -1164,7 +1165,8 @@ ssh -L 3400:127.0.0.1:3400 máy-chủ    # rồi mở http://localhost:3400
   compose, cho `/api/status`.
 - **Giới hạn.** Bảng, cột tạo trong Studio không nằm trong git, chỉ có dòng DDL trong sổ. Chưa có lệnh xuất riêng
   schema `sinh`: dựng lại trên máy khác bằng `moc backup restore` cả CSDL. Schema `sinh` dùng chung mọi đơn vị. Bảng
-  sinh chưa có quy trình duyệt, tệp đính kèm, thông báo.
+  sinh chưa có quy trình duyệt, tệp đính kèm, thông báo (tệp đính kèm mới có ở form của ứng dụng cắm bằng manifest,
+  #618: [`them-ung-dung.md`](them-ung-dung.md) mục 1.10).
 
 ## Hội tụ IT/OT
 
