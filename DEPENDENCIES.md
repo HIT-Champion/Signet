@@ -64,6 +64,8 @@ dưới đây bằng `make copyright`; `scripts/tests/test_copyright_txt.py` bá
   readdir-glob 4.0.0 cho archiver (cùng hàm xuất, dùng minimatch 11). Kèm ws 8.23.1, terser 5.51.4, node-forge 1.4.4.
   Khóa sinh lại với `--before=2026-11-30T14:38:00Z`, giờ ra nft 1.11.18. Mục deepmerge (GHSA-gcqx-w48m-w2h4) cũng gỡ:
   OSV đã rút cảnh báo này ngày 16/11.
+  Cùng #640: `website/` vá websocket-driver 0.8.3, faye-websocket 0.12.0 (ép dưới sockjs, gói này còn ghim `^0.7.4`),
+  ws, http-proxy-middleware, terser; gỡ hai mục miễn quét không còn khớp (deepmerge, minimatch 3.1.5).
 - **Digest**: image bên thứ ba trong `docker-compose.yml`, các `Dockerfile` và image Playwright của `make e2e`
   ghi dạng `thẻ@sha256:…`. Docker kéo theo digest (bản đã chạy CI), thẻ chỉ để người đọc: thẻ bị đẩy lại
   (`postgres:16-alpine`, `python:3.13.16-slim`, `clamav/clamav:1.5.4` đã bị đẩy lại sau khi đội kéo) thì
