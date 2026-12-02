@@ -8,6 +8,10 @@ Mỗi thay đổi một dòng, kèm số issue hoặc PR trên GitHub; chi tiế
 
 ## [Chưa phát hành]
 
+### Bảo mật
+- Trang tài liệu (`website/`): vá `websocket-driver`, `ws`, `http-proxy-middleware`, `terser` của máy chủ xem thử
+  Docusaurus (#641).
+
 ## [1.5.0] - 2026-12-01
 
 Bản nộp chấm. Ứng dụng sinh từ bảng: tạo bảng trong Supabase Studio, PostgREST sinh API, trang `/sinh` dựng danh
