@@ -10,6 +10,8 @@ Mỗi thay đổi một dòng, kèm số issue hoặc PR trên GitHub; chi tiế
 
 ### Bảo mật
 - Vá tar, glob, minimatch, ws trong khóa npm của `apps/office`; gỡ bốn mục miễn quét OSV không còn cần (#639).
+- Trang tài liệu (`website/`): vá `websocket-driver`, `ws`, `http-proxy-middleware`, `terser` của máy chủ xem thử
+  Docusaurus (#640).
 
 ## [1.5.0] - 2026-12-01
 

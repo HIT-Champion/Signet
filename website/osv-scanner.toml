@@ -18,7 +18,8 @@
 # [[IgnoredVulns]] phải có id, ignoreUntil và reason; có bản vá thì nâng phiên bản (hay ép bằng "overrides" trong
 # package.json) và xóa mục.
 #
-# serialize-javascript, tinypool, uuid của sockjs được ép lên bản vá (#349); mục dưới chưa có bản vá nào để ép.
+# serialize-javascript, tinypool, uuid của sockjs được ép lên bản vá (#349); faye-websocket, websocket-driver của
+# sockjs cũng vậy (#640). Hai mục dưới chưa có bản vá nào để ép.
 
 [[IgnoredVulns]]
 id = "GHSA-gcqx-w48m-w2h4"
