@@ -62,7 +62,8 @@ dưới đây bằng `make copyright`; `scripts/tests/test_copyright_txt.py` bá
   và gỡ ba mục glob, minimatch khỏi `osv-scanner.toml`. `overrides` trong `package.json` ép tar 8.0.3 cho
   `@mapbox/node-pre-gyp` (gói này còn cần `^7.4.0`, chỉ nạp tar ở lệnh cài, đóng gói; nft chỉ gọi `find`) và
   readdir-glob 4.0.0 cho archiver (cùng hàm xuất, dùng minimatch 11). Kèm ws 8.23.1, terser 5.51.4, node-forge 1.4.4.
-  Khóa sinh lại với `--before=2026-11-30T14:38:00Z`, giờ ra nft 1.11.18.
+  Khóa sinh lại với `--before=2026-11-30T14:38:00Z`, giờ ra nft 1.11.18. Mục deepmerge (GHSA-gcqx-w48m-w2h4) cũng gỡ:
+  OSV đã rút cảnh báo này ngày 16/11.
 - **Digest**: image bên thứ ba trong `docker-compose.yml`, các `Dockerfile` và image Playwright của `make e2e`
   ghi dạng `thẻ@sha256:…`. Docker kéo theo digest (bản đã chạy CI), thẻ chỉ để người đọc: thẻ bị đẩy lại
   (`postgres:16-alpine`, `python:3.13.16-slim`, `clamav/clamav:1.5.4` đã bị đẩy lại sau khi đội kéo) thì

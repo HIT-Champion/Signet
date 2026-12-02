@@ -43,9 +43,3 @@ id = "GHSA-hf59-9xwc-2g4p"
 ignoreUntil = 2026-12-31
 # Công bố 16/11, vá ở 4.6.4 (khoảng 4.x có fixed), nhưng bản ghi OSV còn khoảng 3.x không có bản vá, mở tới mọi bản
 reason = "nuxt, @nuxt/nitro-server 4.6.4 đã vá; OSV vẫn khớp do khoảng 3.x chưa vá. App-office là trang tĩnh qua nginx."
-
-[[IgnoredVulns]]
-id = "GHSA-gcqx-w48m-w2h4"
-ignoreUntil = 2026-12-31
-# nuxt → @nuxt/nitro-server → nitropack → @rollup/plugin-node-resolve 16.0.3 (bản mới nhất, vẫn cần deepmerge ^4)
-reason = "deepmerge 4.3.1, chưa có bản vá (#387): rollup gộp tùy chọn cấu hình lúc dựng Nuxt; không vào image."

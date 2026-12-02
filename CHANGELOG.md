@@ -9,7 +9,7 @@ Mỗi thay đổi một dòng, kèm số issue hoặc PR trên GitHub; chi tiế
 ## [Chưa phát hành]
 
 ### Bảo mật
-- Vá tar, glob, minimatch, ws trong khóa npm của `apps/office`, gỡ các mục glob, minimatch đang miễn quét OSV (#639).
+- Vá tar, glob, minimatch, ws trong khóa npm của `apps/office`; gỡ bốn mục miễn quét OSV không còn cần (#639).
 
 ## [1.5.0] - 2026-12-01
 
