@@ -8,6 +8,9 @@ Mỗi thay đổi một dòng, kèm số issue hoặc PR trên GitHub; chi tiế
 
 ## [Chưa phát hành]
 
+### Bảo mật
+- Vá tar, glob, minimatch, ws trong khóa npm của `apps/office`, gỡ các mục glob, minimatch đang miễn quét OSV (#639).
+
 ## [1.5.0] - 2026-12-01
 
 Bản nộp chấm. Ứng dụng sinh từ bảng: tạo bảng trong Supabase Studio, PostgREST sinh API, trang `/sinh` dựng danh

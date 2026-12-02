@@ -58,6 +58,11 @@ dưới đây bằng `make copyright`; `scripts/tests/test_copyright_txt.py` bá
   cross-spawn 7.1.0 (28/11, GHSA-ghv9-86vm-4v8m, chỉ hại trên Windows) cho `apps/office` và `website/`, đúng bản vá chứ
   không lấy 7.1.1, 7.1.2. glob 13.0.6 của `@vercel/nft` (GHSA-qxr8-q827-836c) chỉ có bản vá ở glob 14: ghi vào
   `apps/office/osv-scanner.toml` như GHSA-3g3m-2fjr-6pw4.
+  02/12/2026 (#639): `@vercel/nft` 1.11.18 (30/11) dùng glob 14, nên `apps/office` lên glob 14.0.7, minimatch 11.0.9
+  và gỡ ba mục glob, minimatch khỏi `osv-scanner.toml`. `overrides` trong `package.json` ép tar 8.0.3 cho
+  `@mapbox/node-pre-gyp` (gói này còn cần `^7.4.0`, chỉ nạp tar ở lệnh cài, đóng gói; nft chỉ gọi `find`) và
+  readdir-glob 4.0.0 cho archiver (cùng hàm xuất, dùng minimatch 11). Kèm ws 8.23.1, terser 5.51.4, node-forge 1.4.4.
+  Khóa sinh lại với `--before=2026-11-30T14:38:00Z`, giờ ra nft 1.11.18.
 - **Digest**: image bên thứ ba trong `docker-compose.yml`, các `Dockerfile` và image Playwright của `make e2e`
   ghi dạng `thẻ@sha256:…`. Docker kéo theo digest (bản đã chạy CI), thẻ chỉ để người đọc: thẻ bị đẩy lại
   (`postgres:16-alpine`, `python:3.13.16-slim`, `clamav/clamav:1.5.4` đã bị đẩy lại sau khi đội kéo) thì
