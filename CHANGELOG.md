@@ -22,6 +22,11 @@ Mỗi thay đổi một dòng, kèm số issue hoặc PR trên GitHub; chi tiế
 - Vá vue-i18n, minimatch, cross-spawn trong khóa npm của `apps/office`; cross-spawn, dompurify của trang tài liệu
   (`website/`) (#643).
 
+### Đã sửa lỗi
+- Ghi giấy phép BSD-2-Clause của IETF Trust cho phần kiểm Ed25519 viết lại từ RFC 8032 §6 trong
+  `scripts/anchor_sig.py`, kể trong NOTICE; `.gitignore`, `.dockerignore`, `.editorconfig` ghi giấy phép ngay trong tệp
+  (#624).
+
 ## [1.5.0] - 2026-12-01
 
 Bản nộp chấm. Ứng dụng sinh từ bảng: tạo bảng trong Supabase Studio, PostgREST sinh API, trang `/sinh` dựng danh

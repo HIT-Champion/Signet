@@ -750,8 +750,8 @@ người ngoài kiểm được ai ký, tệp có bị sửa sau khi ký hay kh�
    cuối. `/api/verify/<mã>` có `signature`: chuẩn `PAdES-B-B`, ký bởi tên đơn vị trong chứng thư (CN tối đa 64 byte
    UTF-8: tên kèm "Đại học Công nghiệp Hà Nội" dài hơn nên chỉ còn tên đơn vị), CA, số sê-ri, giờ ký (tự ghi, không có
    dấu thời gian tin cậy), `illustrative: true`. Bản cài mới ký là "Trường Công nghệ thông tin và Truyền thông"; dữ liệu
-   nâng từ v1.4.0 thì lần ký đầu sau khi nâng xoay khóa và xin chứng thư mang tên mới (#595); bản online chưa lên v1.5.0
-   vẫn ký là "Khoa Công nghệ thông tin". psql `core.file_signatures`: khóa `moc-ky-so-<đơn vị>`, phiên bản, cùng số
+   nâng từ v1.4.0 thì lần ký đầu sau khi nâng xoay khóa và xin chứng thư mang tên mới (#595).
+   psql `core.file_signatures`: khóa `moc-ky-so-<đơn vị>`, phiên bản, cùng số
    sê-ri.
 4. `python -m svc_files.signing verify` trong svc-files (tệp qua stdin): in nguyên các dòng — "Chữ ký hợp lệ — PKI nội
    bộ Signet (MẪU), chỉ minh họa…", ký bởi, CA, số sê-ri, giờ ký, phủ toàn bộ tệp — thoát 0.

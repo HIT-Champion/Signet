@@ -16,6 +16,11 @@ cùng" làm lại trên bản phát hành cuối, trước 17:00 06/12/2026.
 Ngày 01/12/2026 kiểm lại trên `develop` 3b6b290, CI xanh cả 14 job:
 <https://github.com/HIT-Champion/Signet/actions/runs/46620971017>. Các ô kiểm lại: số PR, issue, commit; ô dựa vào
 CI (giấy phép, cài ra ngoài thư mục mã nguồn); ô không phát hành kèm gói; truy cập không đăng nhập.
+Ngày 06/12/2026 kiểm lại mọi ô và mục "Rà soát cuối cùng" trên bản phát hành cuối `v1.5.0` (`main` 0f3e6c1):
+CI <https://github.com/HIT-Champion/Signet/actions/runs/47616943989>
+xanh mọi job trừ "Quét bí mật và lỗ hổng phụ thuộc":
+gitleaks sạch, OSV đỏ vì 15 lỗ hổng npm công bố 03–04/12 sau khi khóa phụ thuộc,
+vá trên `develop` ở #643. Số PR, issue, commit đếm trên `develop` 4e40db7.
 
 ---
 
@@ -26,7 +31,7 @@ CI (giấy phép, cài ra ngoài thư mục mã nguồn); ô không phát hành 
 | ✅ | Kho mã nguồn công khai trên Internet | <https://github.com/HIT-Champion/Signet>, `gh repo view` báo `PUBLIC` | — |
 | ✅ | Có web viewer duyệt mã trực tiếp trên trình duyệt | GitHub: duyệt mã, lịch sử, blame trên trình duyệt | −3 |
 | ✅ | Truy cập mở, không cần đăng nhập | Trang repo, Releases, Issues và `LICENSE` trả 200 khi tải không đăng nhập, không cookie | −3 |
-| ✅ | **Repo được sử dụng thực tế** | Đề trừ điểm khi "có repo nhưng thực tế không dùng". Đã kiểm (đếm lại 01/12/2026 trên `develop` 3b6b290): 324 PR đã gộp (317 vào `develop`, 7 vào `main`), PR nào cũng có lượt duyệt — riêng #310 GitHub tự ghi đã gộp vì commit của nó vào `develop` qua #361, PR có duyệt; 247 issue, 243 đã đóng; 561 commit trên `develop` của 3 tác giả (`git shortlog -sn`, gộp tên theo `.mailmap`) | **−5** |
+| ✅ | **Repo được sử dụng thực tế** | Đề trừ điểm khi "có repo nhưng thực tế không dùng". Đã kiểm (đếm lại 06/12/2026 trên `develop` 4e40db7): 336 PR đã gộp (328 vào `develop`, 8 vào `main`), PR nào cũng có lượt duyệt — riêng #310 GitHub tự ghi đã gộp vì commit của nó vào `develop` qua #361, PR có duyệt; 252 issue, 245 đã đóng; 573 commit trên `develop` của 3 tác giả (`git shortlog -sn`, gộp tên theo `.mailmap`) | **−5** |
 
 > ⚠️ Mức trừ −5 nặng nhất của tiêu chí này là *"có hệ thống quản lý mã nguồn nhưng trên thực tế
 > không được sử dụng"*. Đây là lý do phải commit đều **từ tháng 9**, không dồn toàn bộ vào tháng 12.
@@ -43,7 +48,7 @@ git shortlog -sn                                            # đóng góp có nh
 | Trạng thái | Yêu cầu | Bằng chứng | Mức trừ nếu thiếu |
 |---|---|---|---|
 | ✅ | Giấy phép được OSI phê duyệt | `LICENSE` — Apache-2.0; GitHub nhận đúng Apache-2.0 (`gh api repos/HIT-Champion/Signet/license`) | điều kiện loại trừ |
-| ✅ | Ghi giấy phép trong **từng tệp mã** | Header Apache-2.0 đầu mỗi tệp; tệp không chèn được header (JSON, ảnh, PDF, tài liệu) khai trong `REUSE.toml`. `./scripts/license-header.sh check` sạch; `reuse lint` (5.0.2): 967/967 tệp có bản quyền và giấy phép, đạt REUSE 3.3 | −5 |
+| ✅ | Ghi giấy phép trong **từng tệp mã** | Header Apache-2.0 đầu mỗi tệp; tệp không chèn được header (JSON, ảnh, PDF, tài liệu) khai trong `REUSE.toml`. `./scripts/license-header.sh check` sạch; `reuse lint` (5.0.2): 1075/1075 tệp có bản quyền và giấy phép, đạt REUSE 3.3 (06/12/2026, trên 0f3e6c1); phần kiểm Ed25519 viết lại từ mã minh họa RFC 8032 §6 trong `scripts/anchor_sig.py` ghi thêm BSD-2-Clause của IETF Trust, kể trong `NOTICE` (#645) | −5 |
 | ✅ | Không xung đột giấy phép giữa các thành phần | `DEPENDENCIES.md`, mục kiểm tra tương thích; `make license-audit` kiểm mọi gói kể cả gói gián tiếp trong SBOM, ngoại lệ có lý do ở `.github/license-exceptions.json`; CI chạy trên mọi PR, xanh ở job "Giấy phép" của 3b6b290 | −5 |
 | ✅ | Có thông báo về **mục đích** của giấy phép | `NOTICE`, mục "Mục đích của giấy phép" | −5 |
 | ✅ | Có **bản sao toàn văn** giấy phép | `LICENSE` (11 KB, toàn văn Apache-2.0) | −5 |
@@ -61,8 +66,8 @@ head -3 LICENSE        # xác nhận là toàn văn, không phải link
 
 | Trạng thái | Yêu cầu | Bằng chứng | Mức trừ nếu thiếu |
 |---|---|---|---|
-| ✅ | Có ≥ 1 release **trước thời điểm nộp bài** | Trang Releases của repo: 7 bản v0.1.0, v1.0.0, v1.1.0, v1.2.0, v1.2.1, v1.3.0, v1.4.0 | −5 |
-| ✅ | Phát hành **theo phiên bản** (SemVer) | Thẻ `v0.1.0`, `v1.0.0`, `v1.1.0`, `v1.2.0`, `v1.2.1`, `v1.3.0`, `v1.4.0`; `CHANGELOG.md` theo SemVer 2.0.0 | −3 |
+| ✅ | Có ≥ 1 release **trước thời điểm nộp bài** | Trang Releases của repo: 8 bản v0.1.0, v1.0.0, v1.1.0, v1.2.0, v1.2.1, v1.3.0, v1.4.0, v1.5.0 | −5 |
+| ✅ | Phát hành **theo phiên bản** (SemVer) | Thẻ `v0.1.0`, `v1.0.0`, `v1.1.0`, `v1.2.0`, `v1.2.1`, `v1.3.0`, `v1.4.0`, `v1.5.0`; `CHANGELOG.md` theo SemVer 2.0.0 | −3 |
 | ✅ | Dùng **định dạng mở** cho gói phát hành | `.tar.gz` — **tuyệt đối không** `.zip`, `.rar`, `.arj`. Mỗi bản kèm gói `.tar.gz` tự sinh và `.sha256`, không tải lên gói nén nào khác; từ v1.1.0 mỗi bản còn kèm SBOM `.cdx.json` và `.sha256` của nó | −3 |
 
 > ⚠️ GitHub **tự động** đính kèm cả `Source code (zip)` và `Source code (tar.gz)` vào mỗi release.
@@ -107,10 +112,10 @@ docker compose up -d --wait && python3 scripts/seed.py && python3 scripts/smoke.
 
 | Trạng thái | Yêu cầu | Bằng chứng | Mức trừ nếu thiếu |
 |---|---|---|---|
-| ✅ | Có tài liệu làm rõ thư viện/gói sử dụng | `COPYRIGHT.txt` (tên, phiên bản, giấy phép, trang chủ; sinh từ `DEPENDENCIES.md`, test chặn lệch); `DEPENDENCIES.md` (lý do chọn); danh mục đầy đủ từng gói (kể cả gián tiếp) kèm giấy phép: SBOM CycloneDX `signet-X.Y.Z.cdx.json` đính kèm bản phát hành từ sau v1.0.0 (`make sbom`); v1.1.0 có `signet-1.1.0.cdx.json` | — |
+| ✅ | Có tài liệu làm rõ thư viện/gói sử dụng | `COPYRIGHT.txt` (tên, phiên bản, giấy phép, trang chủ; sinh từ `DEPENDENCIES.md`, test chặn lệch); `DEPENDENCIES.md` (lý do chọn); danh mục đầy đủ từng gói (kể cả gián tiếp) kèm giấy phép: SBOM CycloneDX `signet-X.Y.Z.cdx.json` đính kèm bản phát hành từ sau v1.0.0 (`make sbom`); v1.1.0 có `signet-1.1.0.cdx.json`; gói nào syft không đọc được giấy phép (action CI, vài gói PyPI, npm) có giấy phép tra tay, kèm lý do, trong `.github/license-exceptions.json` | — |
 | ✅ | Ưu tiên thư viện sẵn có của hệ thống | Dùng image chính thức, không tự đóng gói lại: image thượng nguồn trong `docker-compose.yml` ghim phiên bản và digest. Image đội tự dựng là mã của đội (dịch vụ, ứng dụng) và APISIX: image `apache/apisix` chính thức thêm tệp `plugin.wasm` chép từ image chính thức của coraza-proxy-wasm 0.6.0, kiểm SHA-256 | −5 |
 | ✅ | **Không** phát hành kèm gói của dự án phụ thuộc | Không commit `vendor/`, `node_modules/`, `third_party/` (CI job "Giấy phép" kiểm). Lúc kiểm 26/10 trên 62bff8d ô này để trống vì phông Be Vietnam Pro (OFL-1.1) có 3 bản TTF trong repo; #305 (PR #314) bỏ các tệp đó, lấy từ gói npm `@fontsource/be-vietnam-pro` lúc dựng. Kiểm lại 01/12/2026 trên `develop` 3b6b290: `git ls-tree -r` không còn tệp `.ttf`, `.otf`, `.woff`, `.woff2` nào, không có `vendor/`, `node_modules/`, `third_party/` | −5 |
-| ✅ | **Không** chỉnh sửa mã nguồn gói đính kèm | Không fork-sửa upstream; tùy biến ở lớp config/plugin. Repo không có tệp `.patch`, Dockerfile không vá mã thượng nguồn; tùy biến bằng route APISIX, metadata Hasura, realm và theme Keycloak | −5 |
+| ✅ | **Không** chỉnh sửa mã nguồn gói đính kèm | Không fork-sửa upstream; tùy biến ở lớp config/plugin. Repo không có tệp `.patch`, Dockerfile không vá mã thượng nguồn (image `wiki` chỉ bỏ `install.php`, trình cài đặt web mà DokuWiki khuyên xóa sau khi cài, không sửa tệp mã nào); tùy biến bằng route APISIX, metadata Hasura, realm và theme Keycloak | −5 |
 
 > ⚠️ Đây là tiêu chí **xung khắc nhất** với bản chất "lắp ghép open-core" của Signet. Nguyên tắc
 > an toàn: `docker-compose.yml` kéo image thượng nguồn **nguyên bản có ghim thẻ phiên bản**; mọi
@@ -126,8 +131,8 @@ git ls-files | grep -E '(vendor|third_party|node_modules)/' && echo "VI PHẠM" 
 
 | Trạng thái | Yêu cầu | Bằng chứng | Mức trừ nếu thiếu |
 |---|---|---|---|
-| ✅ | Có hệ thống ghi nhận lỗi (bug tracker) | GitHub Issues **đã bật** + mẫu báo lỗi + **có issue thật**: mẫu `bug_report.yml`, `feature_request.yml`; 247 issue, 243 đã đóng (01/12/2026) | −5 |
-| ✅ | Có lịch sử thay đổi (changelog) | `CHANGELOG.md` theo Keep a Changelog, có mục cho v0.1.0, v1.0.0, v1.1.0, v1.2.0, v1.2.1, v1.3.0, v1.4.0 và mục "Chưa phát hành" (CI job "Tài liệu" kiểm) | −5 |
+| ✅ | Có hệ thống ghi nhận lỗi (bug tracker) | GitHub Issues **đã bật** + mẫu báo lỗi + **có issue thật**: mẫu `bug_report.yml`, `feature_request.yml`; 252 issue, 245 đã đóng (06/12/2026) | −5 |
+| ✅ | Có lịch sử thay đổi (changelog) | `CHANGELOG.md` theo Keep a Changelog, có mục cho v0.1.0, v1.0.0, v1.1.0, v1.2.0, v1.2.1, v1.3.0, v1.4.0, v1.5.0 và mục "Chưa phát hành" (CI job "Tài liệu" kiểm) | −5 |
 | ✅ | Có README và hướng dẫn | `README.md`, bản tiếng Anh `README.en.md`; xem nhanh và bản đồ tài liệu ở `docs/README.md` | −5 |
 
 > ⚠️ Bật Issues nhưng để trống trông như chưa dùng bao giờ. Trong quá trình phát triển, hãy mở
@@ -140,12 +145,19 @@ git ls-files | grep -E '(vendor|third_party|node_modules)/' && echo "VI PHẠM" 
 
 Làm trên bản phát hành cuối, trước 17:00 06/12/2026. Lần kiểm ở các bảng trên không thay cho mục này.
 
-- [ ] Clone repo vào máy sạch, chạy đủ chuỗi `clone → make env → make up` thành công
-- [ ] Mở repo bằng trình duyệt ẩn danh, xác nhận truy cập được không cần đăng nhập
-- [ ] Trang Releases có ≥ 1 bản phát hành kèm gói `.tar.gz` tự sinh, SBOM `.cdx.json` và `.sha256` của cả hai
-- [ ] `make license-check` sạch trên toàn bộ cây mã nguồn; `make sbom && make license-audit` đạt
-- [ ] `SECURITY.md` có trên trang chủ repo; *Private vulnerability reporting* đã bật (`docs/git_flow.md` mục 10)
-- [ ] `DEPENDENCIES.md` đã điền đủ, không còn dòng *chưa chốt*
-- [ ] `CHANGELOG.md` có mục cho mọi phiên bản đã phát hành
-- [ ] Issues có lịch sử thật: issue đã mở và đã đóng
-- [ ] Không có tệp nào chứa mật khẩu thật hoặc khóa API (`git log -p | grep -i 'api[_-]key'`)
+- [x] Clone repo vào máy sạch, chạy đủ chuỗi `clone → make env → make up` thành công: job `chay-thu`, các phần
+  `cai-dat`, `luong-chinh`, `e2e`, `https`, `ai`, `sao-luu` dựng từ bản clone sạch trên máy CI, xanh trên 0f3e6c1; gói
+  `signet-1.5.0.tar.gz` giải nén ra chạy được `make env` và `make check`
+- [x] Mở repo bằng trình duyệt ẩn danh, xác nhận truy cập được không cần đăng nhập: trang repo, Releases, Issues,
+  Actions, `LICENSE` và gói `.sha256` trả 200 khi tải không cookie
+- [x] Trang Releases có ≥ 1 bản phát hành kèm gói `.tar.gz` tự sinh, SBOM `.cdx.json` và `.sha256` của cả hai: v1.5.0
+  có đủ bốn tệp, `sha256sum -c` khớp cả hai
+- [x] `make license-check` sạch trên toàn bộ cây mã nguồn; `make sbom && make license-audit` đạt: kiểm license-check
+  và `reuse lint` tại chỗ, license-audit là job "Giấy phép (PoF #2)" xanh trên 0f3e6c1
+- [x] `SECURITY.md` có trên trang chủ repo; *Private vulnerability reporting* đã bật (`docs/git_flow.md` mục 10):
+  API `private-vulnerability-reporting` trả `enabled: true`
+- [x] `DEPENDENCIES.md` đã điền đủ, không còn dòng *chưa chốt*
+- [x] `CHANGELOG.md` có mục cho mọi phiên bản đã phát hành: 0.1.0 tới 1.5.0
+- [x] Issues có lịch sử thật: issue đã mở và đã đóng: 252 issue, 245 đã đóng
+- [x] Không có tệp nào chứa mật khẩu thật hoặc khóa API (`git log -p | grep -i 'api[_-]key'`):
+  bước gitleaks quét toàn bộ lịch sử commit, sạch trên 0f3e6c1 và `develop`

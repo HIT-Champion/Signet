@@ -8,7 +8,7 @@
 > **Văn phòng điện tử** quản lý văn bản đến, văn bản đi theo Nghị định 30/2020/NĐ-CP.
 
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](./LICENSE)
-[![CI](https://github.com/HIT-Champion/Signet/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/HIT-Champion/Signet/actions/workflows/ci.yml)
+[![CI](https://github.com/HIT-Champion/Signet/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/HIT-Champion/Signet/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/HIT-Champion/Signet)](https://github.com/HIT-Champion/Signet/releases)
 
 Sản phẩm dự thi **Olympic Tin học Sinh viên Việt Nam 2026 — nội dung Phần mềm Nguồn mở (OLP PMNM 2026)**, chủ đề
@@ -268,8 +268,8 @@ cd /opt/moc && docker compose up -d --wait
 python3 scripts/seed.py                 # dữ liệu mẫu, lần đầu
 ```
 
-- `PREFIX` mặc định là `/opt/moc`. Phiên bản lấy từ `git describe`; cài từ gói `.tar.gz` thì đặt tay:
-  `make install PREFIX=/opt/moc MOC_VERSION=0.1.0`.
+- `PREFIX` mặc định là `/opt/moc`. Phiên bản lấy từ `git describe`; gói `.tar.gz` từ 1.2.0 có tệp `VERSION`
+  (gạch đầu dòng dưới); gói cũ hơn thì đặt tay: `make install PREFIX=/opt/moc MOC_VERSION=0.1.0`.
 - Gói có tệp `VERSION` ở thư mục gốc thì phiên bản đã ghi sẵn trong đó (`git archive` điền khi đóng gói), `make install`
   tự đọc, không cần đặt tay.
 - Nâng cấp: dừng bản cài, `make install` lại với cùng `PREFIX`. Compose, cấu hình và image được thay; `.env` của bản
@@ -282,9 +282,8 @@ python3 scripts/seed.py                 # dữ liệu mẫu, lần đầu
 
 **Bản online** <https://signet.htechcs.com> chạy bản phát hành mới nhất trên máy của đội, ra Internet qua Cloudflare
 Tunnel; `.github/workflows/ban-online.yml` kiểm hằng ngày bản đó đúng thẻ mới nhất. Tài khoản dùng thử gửi kèm hồ sơ dự
-thi; repo không công khai mật khẩu. Từ tối 31/10/2026, bản online chạy `v1.4.0` cộng các bản vá đã gộp vào `develop`
-nhưng chưa gắn thẻ: giao diện (#470, #481, #495, #500) và trợ lý hỏi đáp (#496, #503, #504); `/api/status` vẫn báo
-`1.4.0`. Ứng dụng ngành Đổi, bù lịch giảng (#483) cài thêm bằng `moc app install`. Các tính năng chưa phát hành khác
+thi; repo không công khai mật khẩu. Bản online chạy `v1.5.0` (`/api/status` báo `1.5.0`,
+kiểm 06/12/2026). Các tính năng chưa phát hành
 (mục "Chưa phát hành" của [`CHANGELOG.md`](CHANGELOG.md)) có khi tự cài từ mã nguồn. Trợ lý hỏi đáp của bản online viết
 câu trả lời qua API ngoài chuẩn OpenAI (`MOC_ASK_API=openai`, mô hình `gpt-6-luna-wd`, không phải mô hình nguồn mở): chỉ
 câu hỏi và các đoạn căn cứ rời máy, đã che số CCCD/CMND, số điện thoại, email, số tài khoản; họ tên và địa chỉ không
@@ -385,8 +384,8 @@ nguyên bản (image chính thức, không sửa mã thượng nguồn).
 
 ```
 apps/                Văn phòng điện tử (office/, Nuxt 4) · Không gian cá nhân P.A.R.A (ca-nhan/) · Bảng tin đơn vị
-                     (bang-tin/), Đơn nghỉ phép (nghi-phep/), Đổi, bù lịch giảng (lich-giang/): ba ứng dụng cắm bằng
-                     moc app install · Tài liệu API bằng Swagger UI (tai-lieu-api/)
+                     (bang-tin/), Đơn nghỉ phép (nghi-phep/), Đổi, bù lịch giảng (lich-giang/), Ứng dụng sinh từ bảng
+                     (sinh/): bốn ứng dụng cắm bằng moc app install · Tài liệu API bằng Swagger UI (tai-lieu-api/)
 services/            svc-workflow/: Hasura Actions, quy trình BPMN, thông báo, nhắc hạn, gợi ý giao việc
                      svc-files/: tệp, kiểm dịch, tìm kiếm, dựng PDF, ký số, cổng xác thực, các tác tử AI
                      ot-sensor/: cảm biến nhiệt độ giả lập (profile iot-sim)
@@ -399,6 +398,7 @@ seed/ tests/e2e/     Dữ liệu mẫu hư cấu · test trình duyệt (Playwri
 docs/                Tài liệu sản phẩm; api/: tài liệu API; du-thi/: tài liệu dự thi
 docker-compose.yml   Toàn hệ thống, chia profile core, app, ai, iot, logs…
 Makefile             Lối vào mọi lệnh: make env, up, seed, test, smoke, install…
+website/             Trang tài liệu (Docusaurus), đăng lên GitHub Pages
 ```
 
 > Signet trước đây tên **Mộc**. Tên mã kỹ thuật `moc` vẫn giữ trong mã và cấu hình: biến `MOC_*`, realm `moc`, lệnh

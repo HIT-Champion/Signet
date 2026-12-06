@@ -121,12 +121,12 @@ Ngoài Docker Hub, lần cài đầu còn tải từ các nguồn sau, mirror tr
 ## 3. Lấy mã nguồn và cấu hình
 
 Từ đây chạy bằng người dùng `moc` (`sudo -iu moc`). Lấy đúng một bản phát hành: thẻ mới nhất ở trang Release (dưới
-đây `v1.4.0`) hoặc gói `signet-X.Y.Z.tar.gz` của Release, không lấy nhánh mặc định `develop`. Bản cài từ `develop` mang
-phiên bản `1.4.0-N-g…` (`git describe`), nên reconciler theo bản phát hành (`MOC_GITOPS_FOLLOW=release`, mục 7) lượt
+đây `v1.5.0`) hoặc gói `signet-X.Y.Z.tar.gz` của Release, không lấy nhánh mặc định `develop`. Bản cài từ `develop` mang
+phiên bản `1.5.0-N-g…` (`git describe`), nên reconciler theo bản phát hành (`MOC_GITOPS_FOLLOW=release`, mục 7) lượt
 đầu không nhận bản đang chạy mà dừng trang cài lại; bản cài từ thẻ thì được nhận nguyên.
 
 ```bash
-git clone -b v1.4.0 https://github.com/HIT-Champion/Signet.git ~/Signet
+git clone -b v1.5.0 https://github.com/HIT-Champion/Signet.git ~/Signet
 cd ~/Signet
 make env          # sinh .env, mọi mật khẩu ngẫu nhiên
 ```
