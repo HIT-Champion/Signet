@@ -8,6 +8,11 @@ Mỗi thay đổi một dòng, kèm số issue hoặc PR trên GitHub; chi tiế
 
 ## [Chưa phát hành]
 
+### Đã thêm
+- Tạo ứng dụng sinh từ lời mô tả: trợ lý tư vấn đề xuất đặc tả (`POST /api/sinh/tu-van`), `POST /rest/v1/rpc/tao`
+  (chỉ quản trị đơn vị) kiểm, xem trước rồi tạo bảng, báo cáo, mẫu in qua khung; công tắc mặc định tắt, hạn mức
+  mỗi đơn vị trong 24 giờ (#637).
+
 ### Bảo mật
 - Vá tar, glob, minimatch, ws trong khóa npm của `apps/office`; gỡ bốn mục miễn quét OSV không còn cần (#639).
 - Trang tài liệu (`website/`): vá `websocket-driver`, `ws`, `http-proxy-middleware`, `terser` của máy chủ xem thử

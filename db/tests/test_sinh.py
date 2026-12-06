@@ -247,8 +247,8 @@ def test_table_created_by_superuser_is_caught():
 
 
 def test_apps_cannot_take_the_sinh_schemas():
-    assert {"sinh", "sinh_khung"} <= ung_dung.RESERVED_SCHEMAS
-    for schema in ("sinh", "sinh_khung"):
+    assert {"sinh", "sinh_khung", "sinh_tao"} <= ung_dung.RESERVED_SCHEMAS
+    for schema in ("sinh", "sinh_khung", "sinh_tao"):
         with pytest.raises(SQLError, match="apps_schema_name_check"):
             sql("insert into core.apps (name, title, path, schema_name, version, manifest, manifest_sha256)"
                 f" values ('thu-lay', 'Thử', '/thu-lay', '{schema}', '1.0.0', '{{}}', repeat('a', 64))")
