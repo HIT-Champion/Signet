@@ -12,9 +12,14 @@ Ba nguyên tắc chung:
 
 - **AI gợi ý, người quyết định.** Không tác tử nào tự tạo văn bản, tự giao việc hay trả lời thay người: văn thư đối
   chiếu rồi tự lưu form, lãnh đạo tự bấm giao, câu trả lời của mô hình luôn đi kèm câu trích nguyên văn và nguồn.
-- **Chạy tại chỗ, không có mô hình vẫn chạy.** Mô hình chạy trong Ollama trên máy của tổ chức, mạng nội bộ không ra
-  Internet. Không bật profile `ai` (mặc định, cả CI) thì cả bốn phần vẫn chạy bằng quy tắc, OCR và tìm kiếm toàn văn;
-  cột "không bật `ai`" trong các bảng dưới đây là đường đó.
+- **Chạy tại chỗ theo mặc định, không có mô hình vẫn chạy.** Mặc định mô hình chạy trong Ollama trên máy của tổ
+  chức, mạng nội bộ không ra Internet. Tùy chọn `MOC_ASK_API=openai` (#430, xem `.env.example`) cho riêng bước viết
+  câu trả lời của F4.2 gọi một máy chủ chuẩn OpenAI ở `MOC_ASK_API_URL`: câu hỏi và tối đa 4 đoạn căn cứ, đã che
+  số CCCD/CMND, số điện thoại, email, số tài khoản (không che họ tên, địa chỉ), rời máy chủ tới đó. Tùy chọn riêng
+  `MOC_EMBED_API=openai` (#498) đưa cả bước nhúng (tìm theo nghĩa) ra một máy chủ như vậy: khi đó mọi đoạn văn bản
+  không hạn chế trong chỉ mục, câu hỏi và trích yếu văn bản đến (F4.3), che như trên, đều rời máy chủ. Gợi ý trích yếu
+  (F4.1) luôn ở Ollama. Không bật profile `ai` (mặc định, cả CI) thì cả bốn phần vẫn chạy bằng quy tắc, OCR và tìm
+  kiếm toàn văn; cột "không bật `ai`" trong các bảng dưới đây là đường đó.
 - **Số đo là cổng CI.** Mỗi lệnh `make do-…` thoát 1 khi dưới ngưỡng hoặc khi có rò rỉ (nguồn bị cấm, căn cứ là văn
   bản hạn chế, che nhầm). `do-doc-van-ban`, `do-hoi-dap`, `do-giao-viec` là bước của CI job `chay-thu`, phần `ai`
   (`.github/workflows/ci.yml`; phần này mang tên nhóm tác tử AI, CI không bật profile `ai`); `do-che-pii` chạy trong
@@ -25,7 +30,7 @@ Ba nguyên tắc chung:
 | Mã | Tác tử (danh tính) · mã nguồn | Mô hình, công cụ | Không bật `ai` | Đo lại | Kết quả chính |
 |---|---|---|---|---|---|
 | F4.1 | `moc-doc-reader` · `services/svc-files/src/svc_files/docread/` | Quy tắc thể thức NĐ 30, pypdf, Tesseract `vie`; Qwen3-1.7B chỉ viết trích yếu | Đủ sáu ô, trích yếu theo quy tắc | `make do-doc-van-ban` | 22 văn bản mẫu: số ký hiệu đúng 20/22, ngày ban hành 22/22, 0 ô "chắc chắn" sai (22/10/2026; trùng ở 3 lần chạy CI ngày 26/10/2026) |
-| F4.2 | `moc-assistant` · `services/svc-files/src/svc_files/assist/` | Meilisearch tìm lai, Qwen3-Embedding-0.6B, Qwen3-1.7B | Tìm từ khóa, trả câu trích nguyên văn | `make do-hoi-dap` | 19 câu: recall@3 16/16, từ chối đúng 3/3, 0 nguồn bị cấm; câu trả lời của mô hình qua kiểm 16/16 (23/10/2026, bản online) |
+| F4.2 | `moc-assistant` · `services/svc-files/src/svc_files/assist/` | Meilisearch tìm lai, Qwen3-Embedding-0.6B, Qwen3-1.7B | Tìm từ khóa, trả câu trích nguyên văn | `make do-hoi-dap` | 54 câu (19 câu tra cứu văn bản): recall@3 16/16, từ chối đúng 3/3, 0 nguồn bị cấm (30/10/2026, CI, không bật `ai`); câu trả lời của mô hình qua kiểm 16/16 (19 câu, 23/10/2026, bản online) |
 | F4.3 | `moc-assigner` · `services/svc-workflow/src/svc_workflow/advisor.py`, `suggest.py` | Bỏ phiếu kNN có trọng số trên phần truy xuất của F4.2; **không** mô hình sinh | Chạy đủ (tìm từ khóa) | `make do-giao-viec` | 29 văn bản lịch sử, bỏ một ra: top-1 29/29 (gốc so sánh 55 %), 0 căn cứ là văn bản hạn chế (22/10/2026) |
 | F4.4 | Bộ lọc, không phải tác tử · `services/svc-files/src/svc_files/pii.py` | Nhận dạng theo cấu trúc bằng `re`, chỉ thư viện chuẩn Python | Luôn bật | `make do-che-pii` | 81 063 ký tự kho mẫu: 0 chỗ che nhầm; 18/18 đột biến mã bị test bắt (28/10/2026) |
 
@@ -61,10 +66,11 @@ không dùng".
 - **Máy đo.**
   - *Máy A* — máy dev của đội: AMD Ryzen 7 7735HS, 16 luồng (số đo trong README dịch vụ và các lần đo không cần
     Docker ngày 23/10/2026: Python 3.14.6 qua `uv`, pypdf 6.21.1).
-  - *Máy B* — laptop chạy bản online của đội: Intel Core i5-12500H, 16 luồng, 15 GiB RAM; Ollama 0.35.1 giới hạn
-    8 lõi và 6 GB (`MOC_AI_CPUS=8`, `MOC_AI_MEM_LIMIT`), mô hình `qwen3:1.7b` + `qwen3-embedding:0.6b`.
-- **Nguồn** ghi ở từng bảng: README dịch vụ, `CHANGELOG.md`, hoặc nhật ký của lần chạy (nhật ký không nằm trong repo —
-  chạy lại đúng lệnh ghi kèm là ra bảng cùng dạng).
+  - *Máy B* — laptop của đội chạy bản online tới 31/10/2026 (từ đó bản online chạy trên một máy Windows qua WSL2,
+    chưa đo lại): Intel Core i5-12500H, 16 luồng, 15 GiB RAM; Ollama 0.35.1 giới hạn 8 lõi và 6 GB
+    (`MOC_AI_CPUS=8`, `MOC_AI_MEM_LIMIT`), mô hình `qwen3:1.7b` + `qwen3-embedding:0.6b`.
+- **Nguồn** ghi ở từng bảng: README dịch vụ, `CHANGELOG.md` ở một commit cũ, hoặc nhật ký của lần chạy (nhật ký không
+  nằm trong repo — chạy lại đúng lệnh ghi kèm là ra bảng cùng dạng).
 - **Số của CI.** Ba lần chạy xanh trên `develop` ngày 26/10/2026, CI job `chay-thu`, phần `ai`, máy chạy
   `ubuntu-24.04` của GitHub (không phải máy A, B), **không bật mô hình ngôn ngữ** (không có cả mô hình nhúng): run
   40273958769 tại `034fcf0`, 40275440368 tại `1799525`, 40277791744 tại `9498628`. Số trùng nhau ở cả ba lần thì ghi
@@ -202,8 +208,8 @@ loại (`loai`). 19 câu tra cứu văn bản (`van_ban`) giữ nguyên từ tr�
   `do-hoi-dap` đếm bằng `office_documents_aggregate` đúng bộ lọc đó, bằng token người hỏi, so cả số lẫn bộ lọc trợ lý
   đọc từ câu.
 
-3 câu trên văn bản thật của nguồn công khai A (#446), người hỏi là văn thư Khoa CNTT; `make seed` nạp các thông tư
-này thành văn bản đến, đáp án là số ký hiệu + trang của tệp PDF bản Công báo:
+3 câu trên văn bản thật của nguồn công khai A (#446), người hỏi là văn thư Trường CNTT & TT; `make seed` nạp các
+thông tư này thành văn bản đến, đáp án là số ký hiệu + trang của tệp PDF bản Công báo:
 
 - 2 câu `cong_khai`, tìm như câu `van_ban`: "Thí sinh được đăng ký tối đa bao nhiêu nguyện vọng?" (06/2026/TT-BGDĐT,
   tr. 18), "Thông tư số 10/2020/TT-BGDĐT hết hiệu lực từ ngày nào?" (58/2026/TT-BGDĐT, tr. 5);
@@ -281,10 +287,10 @@ của chúng chỉ in ra, không làm đỏ.
 - Trước khi máy chủ tự gán trích dẫn, cùng mô hình chỉ qua kiểm 0 / 19 (viết đúng nội dung nhưng không ghi `[n]`) —
   vì vậy trích dẫn do máy chủ gán theo bằng chứng (README svc-files).
 
-**Chưa đo.** Chấm câu trả lời bằng người (hiện chỉ kiểm từ khóa và trích dẫn); bộ câu hỏi lớn hơn 19 câu, trên kho
-thật; so `qwen3:1.7b` với `qwen3:4b` (`MOC_ASK_MODEL`); tỉ lệ mô hình làm theo lệnh chèn trong văn bản — cách đo: thêm
-văn bản mẫu chứa lệnh chèn vào `scripts/hoi_dap_mau.py` cùng câu hỏi nhắm vào nó, chạy `do-hoi-dap` với `ai`. Trên dữ
-liệu thật câu hỏi không được lưu; tỉ lệ `no_evidence`, `model_rejected` đếm được từ `diff` của các dòng sổ
+**Chưa đo.** Chấm câu trả lời bằng người (hiện chỉ kiểm từ khóa và trích dẫn); bộ câu tra cứu văn bản lớn hơn 19
+câu, trên kho thật; so `qwen3:1.7b` với `qwen3:4b` (`MOC_ASK_MODEL`); tỉ lệ mô hình làm theo lệnh chèn trong văn bản —
+cách đo: thêm văn bản mẫu chứa lệnh chèn vào `scripts/hoi_dap_mau.py` cùng câu hỏi nhắm vào nó, chạy `do-hoi-dap` với
+`ai`. Trên dữ liệu thật câu hỏi không được lưu; tỉ lệ `no_evidence`, `model_rejected` đếm được từ `diff` của các dòng sổ
 `assistant.answered` (có `status`, `warnings`, số nguồn được trích).
 
 **Giới hạn.** Ngưỡng và hằng số kiểm chỉnh trên kho mẫu nhỏ; kiểm theo từ không bắt được câu sai mà dùng đúng chữ của
@@ -300,10 +306,12 @@ Danh sách đủ ở README svc-files.
   lời dặn mô hình.
 - *Văn bản hạn chế không bao giờ vào chỉ mục:* `chunks.eligible` loại văn bản hạn chế, văn bản đến đã hủy, văn bản đi
   chưa phát hành (`assist/chunks.py`); bật hạn chế thì vòng đồng bộ xóa mọi đoạn, hậu kiểm che khoảng trễ vài giây.
-- *Không có căn cứ thì không gọi mô hình:* `no_evidence`, câu trả lời y hệt dù văn bản không tồn tại hay người hỏi
-  không được đọc (`assist/answer.py`).
+- *Không có căn cứ thì mô hình không đọc chữ nào của văn bản:* `no_evidence`, câu trả lời y hệt dù văn bản không tồn
+  tại hay người hỏi không được đọc; lượt `generate` chỉ nhờ mô hình diễn đạt lại lời báo không tìm thấy
+  (`assist/answer.py`).
 - *Kiểm trích dẫn và con số trước khi trả:* máy chủ bỏ mọi `[n]` mô hình ghi, rồi gán cho từng câu đoạn chứa **mọi** số
-  từ 2 chữ số của câu và ≥ 60 % từ mới của câu; một câu không có căn cứ là loại cả câu trả lời, người dùng vẫn có câu
+  từ 2 chữ số của câu và ≥ 60 % từ mới của câu; câu có số không có trong nguồn là loại cả câu trả lời, câu thiếu căn
+  cứ khác thì bỏ riêng câu đó (không còn câu nào có căn cứ thì loại), người dùng vẫn có câu
   trích (`assist/grounding.py`; test `tests/test_assist_grounding.py`). Câu trích ở chế độ `extract` là nguyên văn lớp
   chữ PDF (`assist/extract.py`).
 - *Chống chèn lệnh:* chữ nguồn và câu hỏi trong thẻ `<nguon>`, `<cau_hoi>`; thẻ trùng tên bị bỏ, mọi `<` `>` còn lại
@@ -341,7 +349,7 @@ mồi) hoặc top-1 dưới 60 % (`none`, `failed` tính là sai).
 
 **Kết quả.**
 
-| | `CHANGELOG.md` mục [1.0.0] | Lần chạy trình tự job CI, 22/10/2026, máy A, không bật `ai` | 26/10/2026 · CI, 3 lần · không bật `ai` |
+| | `CHANGELOG.md` mục [1.0.0] ở commit d7b4def | Lần chạy trình tự job CI, 22/10/2026, máy A, không bật `ai` | 26/10/2026 · CI, 3 lần · không bật `ai` |
 |---|---|---|---|
 | top-1 | 29 / 29 | 29 / 29 | 29 / 29 |
 | Gốc so sánh "luôn đoán đơn vị đông nhất" | 55 % | 55 % | 55 % |
@@ -353,7 +361,9 @@ mồi) hoặc top-1 dưới 60 % (`none`, `failed` tính là sai).
 | Lượt tìm theo nghĩa | — | 0 / 29 | 0 / 29 |
 | Căn cứ là văn bản hạn chế | — | 0 | 0 |
 
-`CHANGELOG.md` không ghi ngày và máy của lần đo; cột thứ hai là nhật ký của lần chạy ngày 22/10 (không nằm trong repo).
+Cột đầu lấy từ `CHANGELOG.md` mục [1.0.0] ở commit d7b4def (`git show d7b4def:CHANGELOG.md`; số thêm vào ở 58a4b39),
+commit cuối trước khi #348 rút gọn CHANGELOG: bản hiện tại không còn các số này. Mục đó không ghi ngày và máy của lần
+đo; cột thứ hai là nhật ký của lần chạy ngày 22/10 (không nằm trong repo).
 Cột thứ ba là bước `make do-giao-viec` của 3 run ở mục "Cách đọc số đo": mọi số trừ độ trễ và số văn bản của dòng thật
 trùng nhau ở cả ba lần, ổn định qua 3 lần. So với lần 22/10, sai số hạn giảm từ 1,3 xuống 0,9 ngày, lệch ≤ 1 ngày tăng
 từ 20 lên 23 / 29, cả 29 gợi ý mang độ tin cậy cao: **chưa rõ nguyên nhân**. Mã bỏ phiếu (`suggest.py`, `advisor.py`)
@@ -403,8 +413,8 @@ theo "dãy số đủ dài". `services/svc-workflow/src/svc_workflow/pii.py` là
 
 - *Che nhầm* trên mọi chữ của kho mẫu, đọc như bản chạy thật (lớp chữ và bố cục PDF, TSV OCR có sẵn): 22 văn bản đến,
   6 văn bản hỏi đáp, 1 248 chuỗi nhãn, câu hỏi, lịch sử giao việc — phải 0 chỗ bị che (`tests/test_pii_corpus.py`).
-- *Bắt đúng* trên bộ định dạng tổng hợp (`tests/test_pii.py`): 95 chỗ dương tính trong 84 chuỗi, 80 chuỗi âm tính khó
-  (giấy tờ, ngày, tiền, UUID, mã số thuế, đầu số chưa cấp, dãy số nhỏ của bảng…), 1 144 ca đột biến dữ liệu vào —
+- *Bắt đúng* trên bộ định dạng tổng hợp (`tests/test_pii.py`): 109 chỗ dương tính trong 96 chuỗi, 87 chuỗi âm tính khó
+  (giấy tờ, ngày, tiền, UUID, mã số thuế, đầu số chưa cấp, dãy số nhỏ của bảng…), 1 291 ca đột biến dữ liệu vào —
   số theo README svc-files.
 - *Đột biến mã:* 18 bản sửa hỏng có chủ đích của `pii.py`, mỗi bản phải bị ít nhất một test bắt
   (`tests/test_pii_mutation.py`).
@@ -456,4 +466,5 @@ PostgreSQL, Keycloak, Meilisearch, Ollama không qua bộ lọc. Danh sách đ�
 | Image Ollama ghim cả digest; trọng số đối chiếu mã băm bản kê | `docker-compose.yml`, `DEPENDENCIES.md` |
 | Tác tử có danh tính riêng, chỉ ghi được ba loại dòng sổ; người ghi và thuê ước ép từ phiên, gửi lên bị từ chối | `db/metadata/databases/default/tables/core_audit_log.yaml` |
 | Không có mô hình vẫn chạy đủ; svc-files dò Ollama mỗi 60 giây, bật / tắt profile không phải khởi động lại | `docread/summarize.py`, `assist/ai.py` |
-| Mọi mô hình chỉ nhận chữ của văn bản không hạn chế, đã che thông tin cá nhân | các mục F4.1–F4.4 ở trên |
+| Mọi mô hình chỉ nhận chữ của văn bản không hạn chế, đã che số CCCD/CMND, số điện thoại, email, số tài khoản (không che họ tên, địa chỉ) | các mục F4.1–F4.4 ở trên |
+| Mặc định không chữ nào gửi mô hình rời máy chủ. Chỉ khi đặt `MOC_ASK_API=openai` (#430): bước viết câu trả lời F4.2 gửi câu hỏi và tối đa 4 đoạn căn cứ, đã che, tới máy chủ chuẩn OpenAI ở `MOC_ASK_API_URL`; khi đặt `MOC_EMBED_API=openai` (#498): bước nhúng gửi mọi đoạn trong chỉ mục (không có văn bản hạn chế), câu hỏi và trích yếu F4.3, đã che, tới `MOC_EMBED_API_URL`; khóa API nằm trong két | `.env.example`, `svc_files/config.py`, `assist/ai.py`, `assist/grounding.py` (`MAX_SOURCES`) |

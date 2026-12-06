@@ -76,6 +76,8 @@ class FakeFlowable:
     fail_complete: int = 0  # số lần hoàn thành việc tiếp theo lỗi (Flowable quá tải), các lệnh khác vẫn chạy
     deleted: list[str] = field(default_factory=list)
     slow: bool = False  # nhường lượt khi khởi chạy quy trình: hai lần gọi chen nhau như trên mạng thật
+    # lịch sử bước của từng phiên quy trình (id → historic activity instances), cho sơ đồ quy trình (#603)
+    activity_rows: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
 
     def add_task(self, task_id: str, form_key: str, *, assignee: str | None = None, groups: list[str] | None = None,
                  tenant: uuid.UUID = TENANT, urgency: str = "normal", created: str = "2026-10-18T09:00:00Z",
@@ -176,6 +178,11 @@ class FakeFlowable:
             raise FlowableError("down")
         self.variables.setdefault(process_id, {}).update(variables)
 
+    async def activities(self, process_id: str) -> list[dict[str, Any]]:
+        if self.down:
+            raise FlowableError("down")
+        return self.activity_rows.get(process_id, [])
+
 
 @dataclass
 class FakeHasura:
@@ -211,6 +218,8 @@ class FakeHasura:
     lookups: list[dict[str, Any]] = field(default_factory=list)
     # văn bản hạn chế (F3.7): tệp tải lên ở chế độ hạn chế; người đọc được văn bản (as_user); lỗi khi cấp quyền xem
     sealed: set[str] = field(default_factory=set)
+    # core.files cho tệp đính kèm form của ứng dụng (#325): id → dòng, kèm tenant_id
+    files: dict[str, dict[str, Any]] = field(default_factory=dict)
     viewers: set[str] = field(default_factory=set)
     fail_share: bool = False
     # lần gọi khác gắn quy trình này vào văn bản ngay trước lần ghi của mình (giành process_id thua)
@@ -487,6 +496,10 @@ class FakeHasura:
             found = [w for w in self.writes if w[0] == "GhiSuKien" and w[1]["event"]["kind"] == variables["kind"]
                      and w[1]["event"]["data"].get("sla_task_id") == variables["task"]["sla_task_id"]]
             return {"office_document_events": [{"id": 1}] if found else []}
+        if op == "AppFiles":
+            return {"core_files": [{k: v for k, v in row.items() if k != "tenant_id"}
+                                   for fid, row in self.files.items()
+                                   if fid in variables["ids"] and row["tenant_id"] == str(actor.tenant_id)]}
         if op == "People":
             pool = self.tenant_users.get(actor.tenant_id, self.users)
             return {"core_users": [{"id": u, "role": r["role"], "department_id": r["department_id"],
@@ -555,9 +568,15 @@ class FakeHasura:
         return {}
 
     async def as_user(self, actor: Actor, query: str, variables: dict[str, Any] | None = None) -> dict[str, Any]:
-        assert "query Visible" in query
+        doc_id = (variables or {})["id"]
         seen = actor.tenant_id == TENANT and actor.user_id in self.viewers
-        return {"office_documents_by_pk": {"id": (variables or {})["id"]} if seen else None}
+        if "query DocumentProcess" in query:
+            # như quyền select của Hasura: cùng đơn vị; văn bản hạn chế thì phải có tên trong danh sách xem
+            doc = {DOC: self.document, OUT: self.outgoing}.get(doc_id)
+            ok = doc is not None and actor.tenant_id == TENANT and (not doc.get("restricted") or seen)
+            return {"office_documents_by_pk": {"process_id": doc["process_id"]} if ok else None}
+        assert "query Visible" in query
+        return {"office_documents_by_pk": {"id": doc_id} if seen else None}
 
     async def aclose(self) -> None: ...
 

@@ -15,6 +15,7 @@
     "more": "Xem thêm"
   },
   "nav": {
+    "home": "Trang chủ",
     "inbox": "Hộp việc",
     "incoming": "Văn bản đến",
     "receive": "Tiếp nhận văn bản",
@@ -30,7 +31,8 @@
     "metrics": "Số đo",
     "feedback": "Góp ý",
     "selfCheck": "Tự chẩn đoán",
-    "sensors": "Sơ đồ cảm biến"
+    "sensors": "Sơ đồ cảm biến",
+    "monitor": "Giám sát quy trình"
   },
   "role": {
     "clerk": "Văn thư",
@@ -125,9 +127,11 @@
     "tab": {
       "received": "Chờ vào sổ",
       "active": "Đang xử lý",
+      "overdue": "Quá hạn",
       "done": "Đã xong",
       "all": "Tất cả"
     },
+    "overdueHint": "Văn bản chưa xong (kể cả chờ vào sổ, chờ chỉ đạo) đã qua hạn giải quyết, quá hạn lâu nhất ở trên. Ô Quá hạn ở trang Điều hành không tính văn bản hạn chế.",
     "number": "Số đến",
     "symbol": "Số, ký hiệu",
     "issuer": "Cơ quan ban hành",
@@ -353,6 +357,17 @@
       "hint": "Tệp đính kèm trùng SHA-256 với bản chụp của nguồn. Hệ thống không gọi nguồn lúc chạy.",
       "statusLink": "Xem tuổi dữ liệu",
       "stale": "Bản chụp đã {n} ngày, quá hạn làm mới."
+    },
+    "process": {
+      "title": "Sơ đồ quy trình",
+      "label": "Sơ đồ quy trình BPMN của văn bản này. Danh sách các bước ở ngay dưới sơ đồ.",
+      "hint": "Quy trình Flowable của văn bản: bước đã qua, bước đang chờ, nhánh đã đi, timer quá hạn đã bắn.",
+      "loading": "Đang tải sơ đồ…",
+      "none": "Văn bản này chưa có quy trình xử lý.",
+      "done": "Đã qua",
+      "active": "Đang chờ",
+      "todo": "Chưa tới",
+      "steps": "Các bước"
     }
   },
   "form": {
@@ -459,12 +474,8 @@
       "viec_cua_toi": "việc của bạn",
       "dem_van_ban": "số lượng văn bản"
     },
-    "understood": "Đã hiểu là câu hỏi về: {route}",
-    "rewritten": "· Tìm theo: {text}",
-    "routeReason": "Mã lý do: {code}",
     "outOfScope": "Câu này nằm ngoài phạm vi của trợ lý: trợ lý không tra thời tiết, tin tức hay kiến thức chung và không viết hộ.",
     "directTitle": "Câu trả lời",
-    "dataNote": "Số đếm thẳng trong dữ liệu bạn được xem, không qua mô hình ngôn ngữ.",
     "openInbox": "Mở Hộp việc",
     "openList": "Mở danh sách văn bản",
     "label": "Câu hỏi",
@@ -482,29 +493,40 @@
     "year": "Năm",
     "anyYear": "Mọi năm",
     "yearValue": "Năm {year}",
-    "searching": "Đang tìm trong kho văn bản…",
-    "generating": "Đang soạn câu trả lời từ các đoạn trích (có thể mất đến 40 giây)",
+    "searching": "Đang đọc câu hỏi và tìm nguồn…",
     "elapsed": "{s} giây",
-    "generatingHint": "Câu trích nguyên văn bên trên dùng được ngay — bấm Dừng hoặc nhấn Esc nếu không cần chờ.",
     "waiting": "Đang chờ câu trả lời trước soạn xong…",
+    "writing": {
+      "documents": "Đang soạn câu trả lời từ {n} đoạn văn bản tìm được…",
+      "guide": "Đang soạn câu trả lời từ hướng dẫn sử dụng…",
+      "data": "Đang soạn câu trả lời từ dữ liệu của bạn…",
+      "reply": "Trợ lý đang trả lời…"
+    },
     "stop": "Dừng",
     "stopped": "Đã dừng soạn câu trả lời — đang hiện câu trích nguyên văn.",
     "generateFailed": "Chưa soạn được câu trả lời: {reason}",
     "retryGenerate": "Soạn lại câu trả lời",
     "extractTitle": "Câu trích nguyên văn",
     "modelTitle": "Trả lời của trợ lý",
-    "modelNote": "Do mô hình ngôn ngữ viết — đối chiếu nguồn trước khi dùng",
     "maskedNote": "Số điện thoại, số định danh, email, số tài khoản trong văn bản được che trước khi gửi mô hình — số thật nằm trong văn bản nguồn: xem câu trích nguyên văn và các nguồn bên dưới.",
+    "declinedAnswer": "Không tìm thấy nội dung trả lời đúng câu hỏi này trong các văn bản bạn được xem. Hãy hỏi cụ thể hơn: tên văn bản, số ký hiệu, điều khoản hoặc việc cần làm.",
+    "showFound": "Xem các đoạn đã tìm được",
+    "hideFound": "Ẩn các đoạn đã tìm được",
     "showExtract": "Xem câu trích nguyên văn",
     "hideExtract": "Ẩn câu trích nguyên văn",
     "passagesOnly": "Chưa trích được câu trả lời ngắn — xem các đoạn liên quan bên dưới.",
     "noEvidence": "Không tìm thấy văn bản nào bạn được xem có nội dung này. Thử diễn đạt khác hoặc dùng Tìm kiếm.",
     "openSearch": "Tìm kiếm với câu này",
-    "keyword": "Tìm theo từ khóa",
-    "semantic": "Tìm theo từ khóa và theo nghĩa",
     "took": "{s} giây",
     "history": "Các câu hỏi trong phiên này",
-    "historyNote": "Câu hỏi và câu trả lời chỉ giữ trên trang này, không lưu ở máy chủ — tải lại trang là mất.",
+    "historyNote": "Lịch sử trò chuyện chỉ lưu trong trình duyệt này, theo tài khoản của bạn — không lưu ở máy chủ; đăng xuất là xóa.",
+    "chats": {
+      "new": "Cuộc trò chuyện mới",
+      "open": "Lịch sử trò chuyện ({n})",
+      "turns": "{n} câu hỏi",
+      "remove": "Xóa cuộc trò chuyện “{title}”",
+      "opened": "Đã mở lại cuộc trò chuyện “{title}”."
+    },
     "scope": {
       "title": "Chỉ hỏi trong văn bản",
       "chip": "Trong {label}",
@@ -790,6 +812,7 @@
       "quy-trinh": "Quy trình",
       "luu-tru": "Lưu trữ tệp",
       "tim-kiem": "Tìm kiếm",
+      "api-du-lieu": "API dữ liệu",
       "tro-ly-ai": "Trợ lý AI"
     },
     "checkedAt": "Kiểm lúc {time}",
@@ -927,6 +950,9 @@
       "register": {
         "printed": "In sổ đăng ký"
       },
+      "period": {
+        "closed": "Chốt kỳ số liệu điều hành"
+      },
       "case_file": {
         "archived": "Nộp lưu hồ sơ",
         "read": "Đọc hồ sơ lưu trữ",
@@ -959,7 +985,8 @@
         "case_files": "Hồ sơ",
         "case_file_documents": "Văn bản trong hồ sơ",
         "dispatches": "Liên thông văn bản",
-        "maturity_assessments": "Tự chẩn đoán H-P-D-I"
+        "maturity_assessments": "Tự chẩn đoán H-P-D-I",
+        "period_closes": "Kỳ số liệu đã chốt"
       },
       "core": {
         "files": "Tệp tải lên",
@@ -1248,14 +1275,18 @@
     "openHint": "Chờ vào sổ, chờ chỉ đạo, đang xử lý",
     "overdue": "Quá hạn",
     "overdueHint": "Chưa xử lý xong (kể cả chờ vào sổ) mà đã qua hạn giải quyết",
+    "overdueList": "Xem danh sách",
     "urgent": "Khẩn chưa xong",
     "urgentHint": "Khẩn, thượng khẩn, hỏa tốc",
     "avgDays": "Số ngày trung bình",
     "daysValue": "{n} ngày",
-    "avgHint": "Từ vào sổ đến khi xong, 12 tháng gần nhất · {done} văn bản",
+    "avgHint": "Từ vào sổ đến khi xong, {months} tháng gần nhất · {done} văn bản",
+    "period": "Kỳ xem số liệu theo tháng",
+    "lastMonths": "{n} tháng gần nhất",
     "noneDone": "Chưa có văn bản nào xử lý xong",
     "byStatus": "Văn bản đến theo trạng thái",
     "byDepartment": "Văn bản đến đang xử lý theo phòng chủ trì",
+    "departmentHint": "Chỉ tính văn bản đang xử lý. Văn bản quá hạn còn chờ vào sổ hay chờ chỉ đạo chỉ có ở ô Quá hạn phía trên, nên tổng cột Quá hạn có thể nhỏ hơn ô đó.",
     "processing": "Thời gian xử lý theo tháng xong",
     "outgoing": "Văn bản đi phát hành theo tháng",
     "inTime": "Trong hạn",
@@ -1279,6 +1310,21 @@
     "average": "Trung bình",
     "status": "Trạng thái",
     "underHour": "dưới 1 giờ"
+  },
+  "periodClose": {
+    "title": "Chốt kỳ số liệu",
+    "hint": "Chốt một tháng đã qua: số liệu được ghi một lần, không sửa, không xóa được; mã băm vào sổ kiểm toán. Văn bản đến chưa xong và quá hạn là số tại lúc chốt, không phải số cuối tháng: muốn sát số cuối kỳ thì chốt ngay đầu tháng sau.",
+    "month": "Tháng cần chốt",
+    "submit": "Chốt kỳ",
+    "confirm": "Chốt số liệu tháng {month}? Sau khi chốt không sửa, không xóa được.",
+    "closed": "Đã chốt số liệu tháng {month}.",
+    "empty": "Chưa chốt kỳ nào.",
+    "period": "Kỳ",
+    "closedAt": "Chốt lúc",
+    "open": "Chưa xong lúc chốt",
+    "overdue": "Quá hạn lúc chốt",
+    "done": "Xong trong kỳ",
+    "sha256": "Mã băm SHA-256"
   },
   "archiveBoard": {
     "title": "Văn bản đã nộp lưu (kho lạnh)",
@@ -1409,28 +1455,71 @@
     "feedbackValue": "Điểm trung bình {avg}/5 trên {n} góp ý",
     "feedbackLink": "Xem góp ý"
   },
+  "monitor": {
+    "title": "Giám sát quy trình",
+    "subtitle": "Mọi phiên quy trình Flowable của đơn vị: văn bản và đơn của các ứng dụng",
+    "forbidden": "Chỉ lãnh đạo đơn vị xem được trang này.",
+    "hint": "Mỗi văn bản, mỗi đơn gửi lên là một phiên quy trình. Danh sách tự làm mới 15 giây, phiên đang mở 5 giây.",
+    "filter": "Lọc theo trạng thái",
+    "state": {
+      "running": "Đang chạy",
+      "finished": "Đã xong",
+      "all": "Tất cả"
+    },
+    "total": "{n} phiên",
+    "empty": "Không có phiên quy trình nào.",
+    "list": "Các phiên quy trình",
+    "col": {
+      "process": "Quy trình",
+      "version": "Bản",
+      "startedBy": "Người gửi",
+      "startedAt": "Bắt đầu",
+      "current": "Bước đang chờ",
+      "status": "Trạng thái"
+    },
+    "app": "ứng dụng {app}",
+    "unclaimed": "chưa ai nhận",
+    "prev": "Trang trước",
+    "next": "Trang sau",
+    "page": "Trang {page} / {pages}",
+    "detail": "Chi tiết phiên",
+    "instanceId": "Mã phiên",
+    "deployed": "quy trình {key}, bản deploy {version}",
+    "noDiagram": "Bản BPMN đã deploy không có bố cục (DI) nên không vẽ được sơ đồ; các bước vẫn ở dưới.",
+    "steps": "Các bước theo thời gian",
+    "waiting": "đang chờ",
+    "kind": {
+      "startEvent": "bắt đầu",
+      "endEvent": "kết thúc",
+      "userTask": "việc của người",
+      "serviceTask": "việc tự động",
+      "boundaryEvent": "hẹn giờ, sự kiện biên"
+    }
+  },
   "lineage": {
     "nav": "Phả hệ số liệu",
     "title": "Phả hệ số liệu",
-    "subtitle": "Biểu đồ nào của trang Điều hành lấy số từ khung nhìn nào, khung nhìn đọc bảng nào — tính từ catalog CSDL lúc mở trang, không khai tay — cùng lượt nộp lưu gần nhất. Chỉ có tên bảng, khung nhìn và cạnh, không có dữ liệu văn bản.",
+    "subtitle": "Biểu đồ nào của trang Điều hành lấy số từ khung nhìn nào, khung nhìn đọc bảng nào — tính từ catalog CSDL lúc mở trang, không khai tay — cùng lượt nộp lưu và lượt nạp dữ liệu công khai gần nhất. Chỉ có tên bảng, khung nhìn và cạnh, không có dữ liệu văn bản.",
     "source": "Nguồn số liệu",
     "sourceOf": "Nguồn số liệu: {chart}",
     "kpis": "Thẻ số liệu đầu trang",
     "chart": "Biểu đồ",
     "allCharts": "Mọi biểu đồ",
     "graph": "Đồ thị phả hệ",
-    "graphHint": "Dữ liệu chảy từ trái sang phải: bảng → khung nhìn → biểu đồ; bảng → Parquet → gói lưu trữ. Nét đứt: bước cuối của nộp lưu ghi lại vào CSDL. Rê chuột lên một nút để xem tên đầy đủ.",
+    "graphHint": "Dữ liệu chảy từ trái sang phải: nguồn công khai → lượt nạp → bảng; bảng → khung nhìn → biểu đồ; bảng → Parquet → gói lưu trữ. Nét đứt: bước cuối của nộp lưu ghi lại vào CSDL. Rê chuột lên một nút để xem tên đầy đủ.",
     "kind": {
       "chart": "Biểu đồ",
       "view": "Khung nhìn",
       "table": "Bảng",
-      "job": "Bước nộp lưu",
-      "object": "Đối tượng lưu trữ (S3)"
+      "job": "Bước xử lý (nộp lưu, nạp dữ liệu)",
+      "object": "Đối tượng lưu trữ (S3)",
+      "source": "Nguồn dữ liệu công khai"
     },
     "edge": {
       "read": "đọc",
       "archive": "nộp lưu",
-      "commit": "nộp lưu ghi vào CSDL"
+      "commit": "nộp lưu ghi vào CSDL",
+      "load": "nạp dữ liệu công khai"
     },
     "sourceKind": {
       "table": "bảng",
@@ -1456,7 +1545,8 @@
       "files": "Chép tệp nóng → lạnh",
       "tables": "Bảng → Parquet + kiểm",
       "manifest": "Lập gói (manifest)",
-      "commit": "Ghi lại vào CSDL"
+      "commit": "Ghi lại vào CSDL",
+      "open_data": "Nạp dữ liệu công khai"
     },
     "inputs": "Đầu vào",
     "outputs": "Đầu ra",
@@ -1465,7 +1555,13 @@
     "reports": "Mọi khung nhìn báo cáo ({n})",
     "reportsHint": "Mọi view office.v_… trong CSDL, kể cả khung nhìn chưa có biểu đồ trên trang Điều hành (vd của trang Số đo).",
     "usedBy": "Biểu đồ dùng",
-    "export": "Tải OpenLineage (.jsonl)"
+    "export": "Tải OpenLineage (.jsonl)",
+    "loads": "Lượt nạp dữ liệu công khai gần nhất",
+    "loadsHint": "Mỗi nguồn một dòng: tệp của bản chụp mà lượt nạp dùng (svc-files đã đối chiếu SHA-256 với manifest của nguồn) và số văn bản mới ghi vào office.documents.",
+    "loadsNone": "Chưa có lượt nạp dữ liệu công khai nào của đơn vị ghi phả hệ.",
+    "loadSource": "Nguồn",
+    "loadNew": "Văn bản mới",
+    "loadAt": "Xong lúc"
   },
   "quality": {
     "status": {

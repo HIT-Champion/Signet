@@ -27,30 +27,38 @@
 | 16 | [Vì sao cài ứng dụng bằng dòng lệnh, không có nút trên giao diện?](#16-vì-sao-cài-ứng-dụng-bằng-dòng-lệnh-không-có-nút-trên-giao-diện) | Tiêu chí 9, nguyên lý (iv) |
 | 17 | [Kho lạnh có thật sự tách khỏi kho nóng không?](#17-kho-lạnh-có-thật-sự-tách-khỏi-kho-nóng-không) | Nguyên lý (i), cụm ④ |
 | 18 | [Sản phẩm tên Signet, sao lệnh và cấu hình vẫn là `moc`?](#18-sản-phẩm-tên-signet-sao-lệnh-và-cấu-hình-vẫn-là-moc) | PoF #3, #6 |
+| 19 | [Hasura cũng sinh API từ bảng, sao còn thêm PostgREST?](#19-hasura-cũng-sinh-api-từ-bảng-sao-còn-thêm-postgrest) | Tiêu chí 7, 10 |
+| 20 | [Vậy lõi dựng trên Supabase à? Phần của đội ở đâu?](#20-vậy-lõi-dựng-trên-supabase-à-phần-của-đội-ở-đâu) | Tiêu chí 7 |
+| 21 | [Báo cáo, mẫu in có phải viết mã không?](#21-báo-cáo-mẫu-in-có-phải-viết-mã-không) | Tiêu chí 7, 10 |
+| 22 | [Gửi một văn bản, một đơn thì quy trình chạy thế nào, xem được không?](#22-gửi-một-văn-bản-một-đơn-thì-quy-trình-chạy-thế-nào-xem-được-không) | R1–R7, tiêu chí 7 |
 
 ## 1. Open-Core nằm ở đâu, ứng dụng khác dùng lại lõi thế nào?
 
-Tầng 1 là profile `core` của `docker-compose.yml` (Keycloak, APISIX, Hasura + PostgreSQL, Flowable, SeaweedFS,
-Meilisearch, ClamAV, OpenBao, `svc-files`, `svc-workflow`), không có giao diện: chỉ APISIX mở cổng ra ngoài, đường quản
-trị (`/console`, `/v1/metadata`, `/admin`…) trả 404. Ứng dụng nào cũng gọi lõi qua một cổng bằng token Keycloak —
-GraphQL cho dữ liệu, REST cho tệp, tìm kiếm, WebSocket cho thông báo; riêng cổng xác thực văn bản không cần token — và
-đơn vị, vai trò luôn lấy từ token. Dữ liệu dùng chung nằm ở schema `core` (đơn vị, tệp, sổ kiểm toán, thông báo); Văn
-phòng điện tử có schema `office` riêng, ứng dụng mới thêm schema của nó và một client Keycloak theo mẫu `app-office`,
-không sửa `core`. Có ba ứng dụng Tầng 2: Văn phòng điện tử (`app-office`, gồm cả cổng xác thực công khai `/xac-thuc`),
-Không gian cá nhân P.A.R.A (`app-ca-nhan`, `/ca-nhan/`) và Bảng tin đơn vị (`/bang-tin/`). Ứng dụng thứ hai làm tay:
-thêm schema `personal`, và thêm client `app-ca-nhan`, một route, một service vào chính các tệp cấu hình của lõi (realm,
-`apisix.yaml`, `docker-compose.yml`); không sửa dòng nào trong `services/`, và dùng chung phiên đăng nhập, sổ kiểm toán,
-quét mã độc của lõi. Ứng dụng thứ ba cắm bằng một lệnh: `moc app install apps/bang-tin/app.yaml` đọc manifest rồi tạo
-client Keycloak, route APISIX, container, schema và migration chạy bằng vai trò CSDL riêng của ứng dụng (không có quyền
-gì trên lõi), quyền Hasura và Event Trigger nhận sự kiện văn bản của lõi; các tệp lõi không đổi (`git diff` trống), gỡ
-thì giữ dữ liệu. `smoke.py` và các màn demo thao tác như người dùng qua đúng cổng đó, bằng token của tài khoản mẫu. Ứng
-dụng còn mang được quy trình duyệt của riêng nó lên động cơ quy trình của lõi (câu 15).
+Tầng 1 là profile `core` của `docker-compose.yml` (Keycloak, APISIX, Hasura + PostgreSQL, PostgREST, Flowable,
+SeaweedFS, Meilisearch, ClamAV, OpenBao, Centrifugo, Prometheus/Alertmanager/Grafana, `svc-files`, `svc-workflow`),
+không có giao diện: chỉ APISIX mở cổng ra ngoài, đường quản trị (`/console`, `/v1/metadata`, `/admin`…) trả 404. Ứng
+dụng nào cũng gọi lõi qua một cổng bằng token Keycloak — GraphQL cho dữ liệu, REST `/rest/v1` (PostgREST) cho bảng sinh,
+REST cho tệp, tìm kiếm, WebSocket cho thông báo; riêng cổng xác thực văn bản không cần token — và đơn vị, vai trò luôn
+lấy từ token. Dữ liệu dùng chung nằm ở schema `core` (đơn vị, tệp, sổ kiểm toán, thông báo); Văn phòng điện tử có schema
+`office` riêng, ứng dụng mới thêm schema của nó và một client Keycloak theo mẫu `app-office`, không sửa `core`. Có năm
+ứng dụng Tầng 2: Văn phòng điện tử (`app-office`, gồm cả cổng xác thực công khai `/xac-thuc`), Không gian cá nhân
+P.A.R.A (`app-ca-nhan`, `/ca-nhan/`), Bảng tin đơn vị (`/bang-tin/`), Đơn nghỉ phép (`/nghi-phep/`) và trang Ứng dụng
+sinh từ bảng (`/sinh/`), cùng một ứng dụng ngành Tầng 3, Đổi, bù lịch giảng (`/lich-giang/`, #482). Ứng dụng thứ hai làm
+tay: thêm schema `personal`, và thêm client `app-ca-nhan`, một route, một service vào chính các tệp cấu hình của lõi
+(realm, `apisix.yaml`, `docker-compose.yml`); không sửa dòng nào trong `services/`, và dùng chung phiên đăng nhập, sổ
+kiểm toán, quét mã độc của lõi. Các ứng dụng sau đó (Bảng tin, Đơn nghỉ phép, `/sinh`, Đổi, bù lịch giảng) cắm bằng một
+lệnh: `moc app install apps/bang-tin/app.yaml` đọc manifest rồi tạo client Keycloak, route APISIX, container, schema và
+migration chạy bằng vai trò CSDL riêng của ứng dụng (không có quyền gì trên lõi), quyền Hasura và Event Trigger nhận sự
+kiện văn bản của lõi; các tệp lõi không đổi (`git diff` trống), gỡ thì giữ dữ liệu. `smoke.py` và các màn demo thao tác
+như người dùng qua đúng cổng đó, bằng token của tài khoản mẫu. Ứng dụng còn mang được quy trình duyệt của riêng nó lên
+động cơ quy trình của lõi (câu 15).
 
 Chỗ lõi chưa sạch, đội nói thẳng: Văn phòng điện tử vẫn nằm trong lõi ở cả ba lớp. Mã: phần nghiệp vụ văn phòng phía máy
-chủ (Actions vào sổ, phát hành, dựng PDF văn bản đi, vòng nộp lưu) chạy chung tiến trình với lõi, trong thư mục
-`office/` của `svc-files` và `svc-workflow`. CSDL: 29 trên 45 bảng Hasura theo dõi thuộc schema `office` (15 `core`, 1
-`personal`); 31 trên 36 migration đụng `office`, 26 trong số đó nhắc tới cả `core` lẫn `office` trong cùng một tệp, nên
-muốn dựng CSDL lõi không có Văn phòng thì phải tách lại các tệp đó. Cổng: route của `svc-files` trong
+chủ (Actions vào sổ, phát hành, dựng PDF văn bản đi, vòng nộp lưu) chạy chung tiến trình với lõi, trong gói `office/` và
+các mô-đun Văn phòng khác của `svc-files` (`docread/`, `render.py`, `archive.py`…) và `svc-workflow` (`workflow.py`,
+`sla.py`…), xếp nhóm trong `scripts/ranh_gioi_loi.py`. CSDL: 30 trên 47 bảng Hasura theo dõi thuộc schema `office` (16
+`core`, 1 `personal`); 36 trên 47 migration đụng `office`, 29 trong số đó nhắc tới cả `core` lẫn `office` trong cùng một
+tệp, nên muốn dựng CSDL lõi không có Văn phòng thì phải tách lại các tệp đó. Cổng: route của `svc-files` trong
 `platform/apisix/apisix.yaml` mang luôn `/api/documents/*`, `/api/registers/*`, `/api/case-files/*`. Phần đã làm là bước
 1–2 của `docs/architecture.md` §4.7 (#302): mã Văn phòng tách thành router riêng sau cờ `MOC_OFFICE_ENABLED`; tắt cờ thì
 hai dịch vụ vẫn lên, không gắn route, Action, BPMN hay vòng nền nào của Văn phòng, phần lõi của `make smoke` và
@@ -111,11 +119,11 @@ chỉ có bản mã, bản rõ chỉ ở trong bộ nhớ cho người có tên 
 `svc-workflow`) lấy bí mật từ két bằng AppRole, không qua biến môi trường. Mọi thay đổi vào sổ kiểm toán chuỗi băm
 SHA-256, đầu chuỗi neo định kỳ (mặc định 10 phút) ra bucket khóa ghi: `make audit` tính lại cả chuỗi ngoài CSDL và chỉ
 ra dòng bị sửa, kể cả khi người sửa tắt trigger hay viết lại cả chuỗi. Giới hạn đã ghi: phần mềm thượng nguồn
-(PostgreSQL, Keycloak, Flowable, Hasura, SeaweedFS, Meilisearch, Centrifugo; Parseable, Scorpio, restic khi bật profile)
-vẫn nhận bí mật qua biến môi trường, và `.env` vẫn là nguồn của mọi bí mật, kể cả khóa mở két (static seal, để két tự mở
-khi khởi động lại); các container gọi nhau bằng HTTP trong mạng nội bộ, Hasura nối CSDL bằng siêu người dùng; chưa có
-bản WebAssembly nào mang Coraza đã vá 12 lỗ hổng công bố 02/10/2026 — hai lỗ mức high có biện pháp ở cổng, các cách lẩn
-WAF mức medium thì dịch vụ vẫn tự kiểm đầu vào.
+(PostgreSQL, Keycloak, Flowable, Hasura, PostgREST, SeaweedFS, Meilisearch, Centrifugo; Parseable, Scorpio, restic,
+Studio, postgres-meta, Node-RED, DokuWiki khi bật profile) vẫn nhận bí mật qua biến môi trường, và `.env` vẫn là nguồn
+của mọi bí mật, kể cả khóa mở két (static seal, để két tự mở khi khởi động lại); các container gọi nhau bằng HTTP trong
+mạng nội bộ, Hasura nối CSDL bằng siêu người dùng; chưa có bản WebAssembly nào mang Coraza đã vá 12 lỗ hổng công bố
+02/10/2026 — hai lỗ mức high có biện pháp ở cổng, các cách lẩn WAF mức medium thì dịch vụ vẫn tự kiểm đầu vào.
 
 **Bằng chứng:** `platform/keycloak/README.md`; `platform/apisix/README.md` mục WAF (luật, loại trừ, lỗ hổng của Coraza
 3.3.3; ClamAV soi nội dung tệp); `make smoke` khối "Tường lửa ứng dụng web"; `make demo-kiem-dich`, `make demo-han-che`,
@@ -137,7 +145,12 @@ i5-12500H, Ollama 0.35.1 dùng 8 lõi CPU, `python3 scripts/demo.py do-hoi-dap`,
 mẫu nhỏ, câu hỏi do đội viết: đây là mức trần, chưa phải số trên văn bản thật. CI không bật profile `ai`: phần `ai` của
 CI chạy đường không mô hình (tìm theo từ khóa, trả lời bằng câu trích) và giữ phần quyền — câu về quyền hay văn bản hạn
 chế mà ra nguồn bị cấm thì CI đỏ. Đường có mô hình (Ollama, Qwen3) chỉ được kiểm bằng test đơn vị với mô hình giả và lần
-đo tay ở trên; chưa có bước CI nào gọi mô hình thật.
+đo tay ở trên; chưa có bước CI nào gọi mô hình thật. Tùy chọn, tắt mặc định (#430): `MOC_ASK_API=openai` cho riêng bước
+viết câu trả lời đi tới một máy chủ nói chuẩn OpenAI (vLLM, llama.cpp tự chạy, hoặc dịch vụ đám mây). Khi đó câu hỏi
+và tối đa 4 đoạn căn cứ, đã che như trên, rời máy chủ tới nơi đặt API; `svc-files` vẫn kiểm từng câu với đoạn nguồn.
+Tìm theo nghĩa vẫn ở Ollama, trừ khi bật thêm `MOC_EMBED_API=openai` (#498, cũng tắt mặc định): khi đó mọi đoạn văn bản
+không hạn chế trong chỉ mục, đã che, cũng rời máy chủ để nhúng ([`van-hanh.md`](../van-hanh.md) mục Trợ lý hỏi đáp qua
+API ngoài).
 
 **Bằng chứng:** `make demo-hoi-dap`, `make do-hoi-dap` (thoát 1 khi có nguồn bị cấm), `make demo-che-pii`,
 `make do-che-pii`; `services/svc-files/README.md` (bảng số đo); [`docs/danh-gia-ai.md`](../danh-gia-ai.md) (CI không bật
@@ -150,10 +163,12 @@ do-hoi-dap)", không có mô hình.
 `make backup` sao lưu mọi CSDL (nghiệp vụ, Keycloak, Flowable), toàn bộ tệp và két OpenBao vào kho restic mã hóa; để
 CSDL và tệp cùng một thời điểm, Signet tạm dừng ghi vài giây. `make restore` kiểm bản sao đọc được trọn vẹn rồi mới thay
 dữ liệu, ghi lần khôi phục vào sổ kiểm toán; `make audit` sau đó vẫn khớp mốc neo. CI diễn tập đúng chuỗi sao lưu → xóa
-dữ liệu → khôi phục → smoke ở mọi pull request. Tự phục hồi: reconciler (systemd timer mỗi 60 giây) dựng lại container
-bị xóa, chạy lại container đã dừng hay unhealthy, và khi bật GitOps thì đưa cấu hình bị sửa tay về đúng commit; két tự
-mở khóa nên khởi động lại không cần người. Giới hạn: một máy, nên mất phần dữ liệu từ lần sao lưu gần nhất; kho sao lưu
-phải chép ra máy khác, `.env` (khóa kho, khóa két) cất riêng; chưa đo thời gian khôi phục trên dữ liệu lớn.
+dữ liệu → khôi phục → smoke ở mọi pull request. Tự phục hồi: reconciler (mỗi phút một lượt: systemd timer, bản online
+chạy WSL2 dùng cron) dựng lại container bị xóa, chạy lại container đã dừng hay unhealthy, và khi bật GitOps thì đưa cấu
+hình bị sửa tay về đúng commit; két tự mở khóa nên máy Linux có systemd khởi động lại không cần người (bản online
+chạy WSL2: Windows khởi động lại thì cần đăng nhập để bật WSL, Docker, cron). Giới hạn: một máy, nên mất phần dữ
+liệu từ lần sao lưu gần nhất; kho sao lưu phải chép ra máy khác, `.env` (khóa kho, khóa két) cất riêng; chưa đo thời
+gian khôi phục trên dữ liệu lớn.
 
 **Bằng chứng:** [`docs/van-hanh.md`](../van-hanh.md) mục "Sao lưu và khôi phục", "GitOps và tự phục hồi";
 [`docs/trien-khai.md`](../trien-khai.md) §7 (sao lưu hằng đêm); `make demo-tu-phuc-hoi`; CI job `chay-thu`, phần
@@ -178,10 +193,11 @@ không cần đăng nhập, không lộ địa chỉ hay lỗi nội bộ.
 
 Sau lần cài đầu (tải image, chữ ký ClamAV, `make ai-model`), đăng nhập, TOTP, quy trình, tìm kiếm, OCR và mô hình AI đều
 chạy tại chỗ; giao diện không tải phông hay script từ CDN; ký số không gọi dịch vụ dấu thời gian bên ngoài. Kho tệp, két
-và mô hình nằm trong mạng Docker `internal`, không ra Internet. Cần Internet: tải chữ ký ClamAV mới (image đã kèm sẵn
-một bộ, bộ tải về giữ trong volume `clamav_data`), kéo commit mới cho GitOps, và cho người ngoài truy cập (Cloudflare
-Tunnel hay Caddy). Trong thư mục cài, image của đội đã dựng sẵn (`pull_policy: never`), khởi động lại không phải dựng.
-Chưa diễn tập chạy hẳn không mạng trong CI; checklist trình diễn có bước tắt mạng rồi chạy smoke trên máy dự phòng.
+và mô hình nằm trong các mạng Docker nội bộ (`storage`, `secrets`, `ai`, đặt `internal: true`), không ra Internet. Cần
+Internet: tải chữ ký ClamAV mới (image đã kèm sẵn một bộ, bộ tải về giữ trong volume `clamav_data`), kéo commit mới cho
+GitOps, và cho người ngoài truy cập (Cloudflare Tunnel hay Caddy). Trong thư mục cài, image của đội đã dựng sẵn
+(`pull_policy: never`), khởi động lại không phải dựng. Chưa diễn tập chạy hẳn không mạng trong CI; checklist trình diễn
+có bước tắt mạng rồi chạy smoke trên máy dự phòng.
 
 **Bằng chứng:** `docker-compose.yml` (mạng `storage`, `secrets`, `ai`; `OLLAMA_NO_CLOUD`); `scripts/install.sh`
 (`pull_policy: never`); `DEPENDENCIES.md` (dòng "Dịch vụ dấu thời gian TSA"); [`docs/demo-script.md`](../demo-script.md)
@@ -192,8 +208,10 @@ mục "Checklist trước giờ trình diễn".
 Không có tiền giấy phép: mọi thành phần là phần mềm nguồn mở, GitHub và Cloudflare gói Free đủ dùng; chi phí là máy và
 điện. Đo bằng `docker stats` trên bản online 1.3.0 ngày 31/10/2026: profile mặc định (19 dịch vụ, 18 chạy liên tục) dùng
 khoảng 4,6 GiB RAM, nhiều nhất là ClamAV 0,9 GiB, Meilisearch 0,75 GiB, Keycloak 0,6 GiB; bật Ollama với hai mô hình
-mặc định đã nạp (`qwen3:1.7b`, `qwen3-embedding:0.6b`) thêm 3,2 GiB, tổng khoảng 7,8 GiB. Vì vậy máy chủ đề xuất 4 vCPU,
-8 GB RAM, 40 GB đĩa khi chưa bật AI và 16 GB khi bật (Ollama giới hạn mặc định 6 GB RAM, 4 lõi; đặt lại bằng
+mặc định đã nạp (`qwen3:1.7b`, `qwen3-embedding:0.6b`) thêm 3,2 GiB, tổng khoảng 7,8 GiB. Từ #569 profile mặc định có 21
+dịch vụ, 19 chạy liên tục (thêm PostgREST khoảng 25 MiB, `rest-init` chạy một lần); bật profile `studio` thêm khoảng 300
+MiB. Lúc ClamAV nạp lại chữ ký (mỗi ngày, khoảng 10 giây) thêm khoảng 0,93 GiB (#288). Vì vậy máy chủ đề xuất 4 vCPU, 8
+GB RAM, 40 GB đĩa khi chưa bật AI và 16 GB khi bật (Ollama giới hạn mặc định 6 GB RAM, 4 lõi; đặt lại bằng
 `MOC_AI_MEM_LIMIT`, `MOC_AI_CPUS`). Số đo lấy trên máy nhiều RAM, chưa chạy thử trên máy đúng 8 GB. Bản online
 <https://signet.htechcs.com> chạy trên một máy Windows qua WSL2 từ 31/10/2026 (trước đó là một laptop i5-12500H của
 đội), ra Internet qua Cloudflare Tunnel, không cần IP công khai.
@@ -225,9 +243,9 @@ bảng thành phần); `.github/license-exceptions.json`; CI job `license`
 
 `git clone` → `make env` (sinh `.env`, mật khẩu ngẫu nhiên; không sửa tệp mã nào) → `make up` → `make seed`; chỉ cần
 Docker, Make và Python 3.10 thư viện chuẩn, đều là phần mềm nguồn mở. CI làm đúng chuỗi đó trên máy sạch ở mọi pull
-request, rồi smoke, e2e trên trình duyệt thật và 21 màn demo. `make install PREFIX=…` cài ra ngoài thư mục mã nguồn,
-CI smoke lại từ bản cài. Bản phát hành là gói `.tar.gz` kèm `.sha256` (`make release`). Chưa có người ngoài đội tự cài
-từ README trên máy sạch: việc này còn trong kế hoạch.
+request, rồi smoke, e2e trên trình duyệt thật và 22 màn demo. `make install PREFIX=…` cài ra ngoài thư mục mã nguồn, CI
+smoke lại từ bản cài. Bản phát hành là gói `.tar.gz` kèm `.sha256` (`make release`). Chưa có người ngoài đội tự cài từ
+README trên máy sạch: việc này còn trong kế hoạch.
 
 **Bằng chứng:** README mục "Cài đặt từ mã nguồn"; CI job `build` ("Dựng từ mã nguồn (PoF #4)"), job `chay-thu`, phần
 `cai-dat`, bước "Cài ra ngoài thư mục mã nguồn và chạy từ đó (make install)"; [`pof-checklist.md`](pof-checklist.md)
@@ -245,7 +263,7 @@ sổ kiểm toán, kiểm chứng từ bên ngoài) nằm ở lõi để ứng d
 lời kèm nguồn, gợi ý giao việc kèm căn cứ, mỗi lượt tác tử làm việc để lại một dòng sổ kiểm toán mang danh tính riêng
 của nó (loại `agent`).
 
-**Bằng chứng:** README mục "Bài toán", "Tính năng", "Bằng chứng 4 nguyên lý";
+**Bằng chứng:** README mục "Giới thiệu", "Tính năng", "Bằng chứng 4 nguyên lý";
 [`docs/dac-ta-san-pham.md`](../dac-ta-san-pham.md) §5, §9; `make demo-doc-van-ban`, `make demo-giao-viec`,
 `make demo-nong-lanh`.
 
@@ -253,18 +271,21 @@ của nó (loại `agent`).
 
 Chưa có trục streaming sự kiện (Kafka…): sự kiện nằm trong PostgreSQL (dòng thời gian văn bản, outbox liên thông), đủ
 cho một máy. Ứng dụng cắm bằng `moc app install` nhận ba loại sự kiện văn bản qua Hasura Event Trigger (luồng
-`core.app_events`): gửi lại khi lỗi, nhưng không đọc lại từ một vị trí, không bảo đảm thứ tự. Chưa có thực thi kịch
-bản serverless (cụm ⑤). Low-code mới ở mức khai báo: ứng dụng cắm thêm khai form bằng JSON Schema và trang dựng form từ
-chính tệp đó, không viết mã giao diện (`apps/nghi-phep/public/schema-form.js`), khai quy trình bằng BPMN XML; form
-của Văn phòng điện tử vẫn viết trong mã (#303), chưa có trình thiết kế quy trình hay form trên giao diện (bpmn-js bị
-loại vì giấy phép). Quy trình của ứng dụng cắm thêm mới là quy trình duyệt: chưa có timer, bước tự động, gọi API ra
-ngoài; form chưa có tệp đính kèm (#325). Thông báo gửi trong ứng dụng qua
-WebSocket (Centrifugo) và, khi cấu hình, qua email, webhook chat, SMS, Zalo; SMS, Zalo do từng người tự bật, email
-chưa cho từng người tắt, SMS và Zalo chưa thử với tài khoản thật.
-Một máy, không chịu lỗi nhiều nút, chưa đo tải; bản online chạy trên một máy Windows qua WSL2 và Cloudflare Tunnel,
-chưa lên VPS thật.
-Ký số chỉ minh họa bằng CA nội bộ, chưa liên thông Trục văn bản quốc gia, không dùng cho văn bản mật; số đo AI trên
-kho văn bản giả lập, chưa có đơn vị dùng thật.
+`core.app_events`): gửi lại khi lỗi, nhưng không đọc lại từ một vị trí, không bảo đảm thứ tự. Thực thi kịch bản
+serverless (cụm ⑤) mới một phần: Node-RED (profile `tu-dong`, tắt mặc định) cho người vận hành soạn flow gọi API lõi
+bằng robot của đơn vị; chưa có endpoint webhook và bước BPMN gọi flow. Low-code mới ở mức khai báo: ứng dụng cắm thêm
+khai form bằng JSON Schema và trang dựng form từ chính tệp đó, không viết mã giao diện
+(`apps/nghi-phep/public/schema-form.js`), khai quy trình bằng BPMN XML; form của Văn phòng điện tử vẫn viết trong mã
+(#303). Form của ứng dụng cắm thêm có trang Dựng form cho quản trị đơn vị (`/ung-dung/dung-form`, #403): khai trường,
+xem trước, tải tệp JSON Schema để đặt vào gói ứng dụng. Chưa có trình thiết kế quy trình trên giao diện (bpmn-js bị loại
+vì giấy phép). Quy trình của ứng dụng cắm thêm mới là quy trình duyệt: timer chỉ là thời hạn hằng trên việc người làm;
+chưa có bước tự động, gọi API ra ngoài, quy trình con. Form có trường tệp đính kèm, mỗi trường một tệp (#325). Ứng dụng
+sinh từ bảng (Studio, PostgREST, trang `/sinh`) chưa có quy trình duyệt, tệp đính kèm hay thông báo; bảng tạo trong
+Studio chưa nằm trong git ([`them-ung-dung.md`](../them-ung-dung.md) mục 8.5). Thông báo gửi trong ứng dụng qua
+WebSocket (Centrifugo) và, khi cấu hình, qua email, webhook chat, SMS, Zalo; SMS, Zalo do từng người tự bật, email chưa
+cho từng người tắt, SMS và Zalo chưa thử với tài khoản thật. Một máy, không chịu lỗi nhiều nút, chưa đo tải; bản online
+chạy trên một máy Windows qua WSL2 và Cloudflare Tunnel, chưa lên VPS thật. Ký số chỉ minh họa bằng CA nội bộ, chưa liên
+thông Trục văn bản quốc gia, không dùng cho văn bản mật; số đo AI trên kho văn bản giả lập, chưa có đơn vị dùng thật.
 
 **Bằng chứng:** [`ke-hoach-phat-trien.md`](ke-hoach-phat-trien.md) §6 "Không làm — và lý do";
 [`docs/dac-ta-san-pham.md`](../dac-ta-san-pham.md) §4.4; [`docs/trien-khai.md`](../trien-khai.md) §8; các mục "Còn gì
@@ -278,17 +299,21 @@ của `apps/office`, lấy dữ liệu từ lõi qua cổng như mọi trang kh�
 còn lại đi theo phần mềm nguồn mở dùng nguyên bản, và không cái nào là màn hình nghiệp vụ:
 
 - Bàn điều khiển cho người vận hành máy chủ: trang quản trị Keycloak, Grafana, và khi bật profile thì Parseable (log),
-  Mailpit (hộp thư thử). Cả bốn chỉ nghe `127.0.0.1`, từ xa phải qua đường hầm SSH. Cổng công khai duy nhất là
-  APISIX, và route `chan` của cổng chặn `/admin`, `/console`, `/realms/*` (trừ realm của Signet), `/flowable-rest/*`
-  cùng các API nội bộ. Không ứng dụng nào gọi tới các bàn này.
+  Mailpit (hộp thư thử), Supabase Studio (profile `studio`, tạo bảng cho ứng dụng sinh), Jaeger (profile `trace`). Cả
+  sáu chỉ nghe `127.0.0.1`, từ xa phải qua đường hầm SSH; riêng trình soạn Node-RED (profile `tu-dong`) đi qua cổng ở
+  `/tu-dong/`, đăng nhập Keycloak, chỉ vai trò `operator` vào được. Cổng công khai duy nhất là APISIX, và route `chan`
+  của cổng chặn `/admin`, `/console`, `/realms/*` (trừ realm của Signet), `/flowable-rest/*` cùng các API nội bộ. Không
+  ứng dụng nào gọi tới các bàn này. Studio là bàn của người vận hành nền tảng, thấy dữ liệu mọi đơn vị nên không dành
+  cho quản trị đơn vị; người dùng làm việc với bảng sinh ở trang `/sinh` của tầng ứng dụng.
 - Trang đăng nhập của Keycloak (theme `signet`): theo OIDC, người dùng nhập mật khẩu, và mã TOTP với vai trò bắt buộc
   (văn thư, lãnh đạo, tổ trưởng, quản trị đơn vị), ở trang của dịch vụ danh tính chứ không ở ứng dụng. Nhờ vậy không
-  ứng dụng nào thấy mật khẩu, và ba ứng dụng dùng chung một lần đăng nhập. Theme chỉ thêm CSS, logo và câu chữ tiếng
+  ứng dụng nào thấy mật khẩu, và mọi ứng dụng dùng chung một lần đăng nhập. Theme chỉ thêm CSS, logo và câu chữ tiếng
   Việt, tiếng Anh, không thay mẫu trang; cổng chỉ mở đường đăng nhập của realm Signet.
 - Không có giao diện: Hasura tắt console (`HASURA_GRAPHQL_ENABLE_CONSOLE: "false"`); Flowable dùng bản REST, không có
   giao diện (QĐ-009).
 
-**Bằng chứng:** `docker-compose.yml` (cổng của Keycloak, Grafana, Parseable, Mailpit gắn `127.0.0.1`);
+**Bằng chứng:** `docker-compose.yml` (cổng của Keycloak, Grafana, Parseable, Mailpit và Studio, `MOC_STUDIO_PORT`,
+gắn `127.0.0.1`);
 `platform/apisix/apisix.yaml` (route `keycloak` chỉ mở realm `${MOC_REALM}`, route `chan`);
 [`docs/architecture.md`](../architecture.md) §2 và QĐ-009; README, bảng địa chỉ ở mục "Chạy thử";
 [`docs/van-hanh.md`](../van-hanh.md) mục "Giám sát".
@@ -300,11 +325,12 @@ Khai mục `workflow` trong manifest: các tệp BPMN và form JSON Schema của
 nội dung. BPMN chỉ được dùng phần tử của một quy trình duyệt (danh sách trắng: không `scriptTask`, `serviceTask`,
 listener hay biểu thức tùy ý, vì chúng chạy bằng quyền của động cơ); khóa quy trình mang tiền tố `<tên>.` nên không chạm
 được quy trình Văn phòng hay của ứng dụng khác. Form kiểm cả ở trình duyệt lẫn ở lõi, có trần chi phí cho `pattern` để
-một form không làm đứng dịch vụ. Trang của ứng dụng gọi API chung `/api/workflow/<tên>/…` qua APISIX: lấy form, gửi
-đơn, xem đơn của mình, xem và hoàn thành việc. API chỉ nhận token của client `app-<tên>` (claim `azp`); đơn vị, phòng,
-người gửi lấy từ token, việc giao theo nhóm `t:<đơn vị>:<vai trò>` hay theo phòng. Không ứng dụng nào gọi thẳng
-Flowable: cổng chặn `/flowable-rest/*`. Ứng dụng mẫu Đơn nghỉ phép (`apps/nghi-phep`) không có máy chủ nghiệp vụ, không
-có bảng, cắm bằng `moc app install` như Bảng tin. Giới hạn: mới là quy trình duyệt, như câu 13 (#325).
+một form không làm đứng dịch vụ. Trang của ứng dụng gọi API chung `/api/workflow/<tên>/…` qua APISIX: lấy form, gửi đơn,
+xem đơn của mình (chia trang), hủy đơn còn chờ duyệt, xem và hoàn thành việc, tải tệp đính kèm. API chỉ nhận token của
+client `app-<tên>` (claim `azp`); đơn vị, phòng, người gửi lấy từ token, việc giao theo nhóm `t:<đơn vị>:<vai trò>` hay
+theo phòng. Không ứng dụng nào gọi thẳng Flowable: cổng chặn `/flowable-rest/*`. Ứng dụng mẫu Đơn nghỉ phép
+(`apps/nghi-phep`) không có máy chủ nghiệp vụ, không có bảng, cắm bằng `moc app install` như Bảng tin. Giới hạn: mới là
+quy trình duyệt, như câu 13 (#325).
 
 **Bằng chứng:** [`docs/them-ung-dung.md`](../them-ung-dung.md) mục 1.10 (kiểm BPMN, kiểm form, bảng API) và mục 7;
 `apps/nghi-phep/app.yaml`; `services/svc-workflow/src/svc_workflow/apps/` (`bpmn.py`, `forms.py`, `api.py`);
@@ -359,3 +385,77 @@ kiểm, biến `MOC_*` nằm trong `.env` của mọi bản cài. Vì vậy đ�
 **Bằng chứng:** README mục "Tài liệu" (ghi chú về tên mã); `.github/workflows/release.yml` (tên gói phát hành);
 `docker-compose.yml` (`HASURA_GRAPHQL_JWT_SECRET`: issuer `${MOC_PUBLIC_URL}/realms/${MOC_REALM:-moc}`);
 `platform/apisix/apisix.yaml` (`discovery` theo `MOC_REALM`).
+
+## 19. Hasura cũng sinh API từ bảng, sao còn thêm PostgREST?
+
+Hasura sinh GraphQL, nhưng quyền nằm ở metadata: mỗi bảng mới phải track rồi khai quyền cho từng vai trò, đúng phần
+viết tay mà hội đồng vòng trường chỉ ra. Hasura lại nối bằng siêu người dùng nên không dùng được RLS của PostgreSQL.
+PostgREST thấy bảng, cột mới ngay khi được báo nạp lại lược đồ, và dựa hẳn vào RLS mà khung của đội bật cho mọi bảng
+trong schema `sinh`: quyền của ứng dụng sinh nằm một chỗ là CSDL. Lõi và Văn phòng điện tử vẫn dùng GraphQL, vì giao
+diện Văn phòng (khoảng 24.600 dòng trong `apps/office/app`) đã viết trên đó. Hai kiểu API là chủ ý: GraphQL cho nghiệp
+vụ viết tay, REST cho bảng sinh. Cả hai dùng cùng một token Keycloak, cùng cổng APISIX, cùng WAF. RLS là cơ chế mới
+với Signet và chỉ bảo đảm trên đường `/rest/v1`.
+
+**Bằng chứng:** [`docs/architecture.md`](../architecture.md) QĐ-014; [`docs/them-ung-dung.md`](../them-ung-dung.md) mục
+8; `db/tests/test_sinh.py` (hai đơn vị không thấy dòng của nhau, policy thêm sau không làm lộ chéo);
+`scripts/kiem_sinh.py` chạy trong job "Chạy thử: e2e" của CI trên hệ thống dựng thật, WAF bật, token Keycloak của hai
+đơn vị (#568).
+
+## 20. Vậy lõi dựng trên Supabase à? Phần của đội ở đâu?
+
+Không. Signet dùng ba thành phần nguyên bản, ghim digest: Studio và postgres-meta của Supabase, cùng PostgREST (dự án
+độc lập mà Supabase dùng). Signet không dùng Supabase Auth (Keycloak làm đăng nhập một lần), Storage (`svc-files` kiểm
+dịch mọi tệp), Realtime, Edge Functions hay image CSDL của Supabase. Phần của đội:
+- khung bằng SQL gắn vào mọi bảng tạo trong Studio: cách ly đơn vị bằng RLS, cột chuẩn lấy từ token, sổ kiểm toán chuỗi
+  băm, chặn lệnh gỡ các bảo vệ đó;
+- nối token Keycloak vào PostgREST qua APISIX, không sửa realm;
+- trang `/sinh` dựng danh sách, biểu mẫu từ OpenAPI mà PostgREST sinh.
+
+Đó là nguyên tắc Open-Core của Signet: điều phối phần mềm nguồn mở trưởng thành, không viết lại. Signet không "tự sinh
+toàn bộ backend": quy trình vẫn là BPMN viết tay chạy trên Flowable, chưa có trình vẽ quy trình. Lý do cũ không dùng
+Supabase (sợ yếu ở tính nguyên gốc) đã đính chính, có ghi ngày.
+
+**Bằng chứng:** [`docs/architecture.md`](../architecture.md) §1.1, QĐ-014; [`olp-2026-de-thi.md`](olp-2026-de-thi.md)
+đoạn "Vì sao không đứng trên Supabase" và dòng đính chính; [`DEPENDENCIES.md`](../../DEPENDENCIES.md) (ba image, giấy
+phép Apache-2.0, MIT); migration `1792281604400_sinh_khung`.
+
+## 21. Báo cáo, mẫu in có phải viết mã không?
+
+Với bảng của ứng dụng sinh thì không. Báo cáo là một dòng trong bảng `sinh.bao_cao`: người dùng chọn bảng nguồn, cột
+nhóm (enum hay ngày), phép tính (đếm, tổng, trung bình) và kiểu hiện (bảng, cột, tròn) bằng chính biểu mẫu chung của
+`/sinh`, rồi bấm Xem báo cáo. Trang kiểm khai báo rồi gọi hàm gộp của PostgREST bằng token người xem; RLS lọc theo đơn
+vị trước khi gộp, nên mỗi đơn vị chỉ thấy số của mình. Mẫu in là một dòng trong `sinh.mau_in`: văn bản thuần có chỗ
+trống `{{tên cột}}`. Bấm In thì `svc-files` lấy dòng bằng token người in, trộn vào mẫu, đặt dưới khung A4 có quốc hiệu
+và tên đơn vị, rồi dựng PDF bằng WeasyPrint.
+
+Mẫu không phải HTML, vì ba lẽ: lưu HTML qua `/rest/v1` sẽ vướng luật XSS của WAF, muốn lưu phải mở ngoại lệ ở đúng chỗ
+người dùng nhập chữ; mẫu không có thẻ thì không có đường chạy script, đọc tệp hay gọi vào mạng nội bộ (WeasyPrint vẫn
+chỉ được tải `data:`); người soạn mẫu là cán bộ nghiệp vụ, không phải người viết HTML.
+
+Phần còn viết trong mã: khuôn văn bản đi và sổ đăng ký của Văn phòng điện tử, bốn view dashboard của Văn phòng. Báo cáo
+mới có một cột nhóm, một phép tính, chưa lọc theo khoảng ngày, chưa xuất tệp; mẫu in chưa có bảng, ảnh.
+
+**Bằng chứng:** [`docs/them-ung-dung.md`](../them-ung-dung.md) mục 8.6, 8.7; migration `1792281604500_sinh_bao_cao`,
+`1792281604600_sinh_mau_in`; `apps/sinh/tests/bao-cao.test.js`, `in.test.js`;
+`services/svc-files/tests/test_sinh_print.py` (thoát HTML, bộ tải từ chối `file:`, `http:`); `scripts/kiem_sinh.py`
+trong job "Chạy thử: e2e" (hai đơn vị chỉ thấy số của mình, in ra PDF, đơn vị khác nhận `404`); lý do văn bản thuần ở
+#586; màn "Ngoài 4 nguyên lý: ứng dụng sinh từ bảng" của [`../demo-script.md`](../demo-script.md).
+
+## 22. Gửi một văn bản, một đơn thì quy trình chạy thế nào, xem được không?
+
+Mỗi văn bản vào sổ, mỗi văn bản đi trình duyệt, mỗi đơn của ứng dụng cắm thêm là một phiên quy trình trong Flowable của
+lõi, chạy theo tệp BPMN đã deploy. Lãnh đạo đơn vị mở trang **Giám sát quy trình** (`/quy-trinh`) thấy mọi phiên của
+đơn vị: quy trình nào, bản deploy mấy, ai gửi, đang chờ bước nào, ai đang giữ bước. Bấm một phiên thì có sơ đồ BPMN tô
+bước đã qua, đang chờ, nhánh đã đi, cùng các bước theo thời gian; trang tự làm mới nên người duyệt bấm ở máy khác thì
+vài giây sau sơ đồ đổi bước. Sơ đồ vẽ từ BPMN của đúng bản deploy của phiên, nên ứng dụng vừa cài có sơ đồ ngay mà
+không ai vẽ thêm. Đổi quy trình không cần dừng hệ thống: cài lại ứng dụng với BPMN mới thì Flowable tạo bản deploy
+mới; đơn gửi sau chạy bản mới, đơn đang dở chạy bản cũ tới hết. Trang chỉ đọc khung quy trình và tên người, không biến
+thô hay nội dung đơn; chỉ lãnh đạo đơn vị gọi được, phiên của đơn vị khác trả `404`. Giới hạn: trang chỉ xem, lãnh đạo
+chưa hủy, giao lại hay chuyển phiên cũ sang bản mới; người gửi tự hủy được đơn còn chờ duyệt (nút Hủy đơn ở "Đơn của
+tôi", #613); chưa có trình sửa quy trình (câu 15).
+
+**Bằng chứng:** `services/svc-workflow/src/svc_workflow/giam_sat.py` và `tests/test_giam_sat.py` (lọc theo đơn vị,
+`404`, `503`, sơ đồ từ BPMN đã deploy); `apps/office/app/pages/quy-trinh.vue`; e2e `tests/e2e/van-ban-den.spec.ts`
+(bước giám sát quy trình); bản 2 để demo `apps/nghi-phep/demo/don-nghi-phep.v2.bpmn20.xml` và test của nó trong
+`services/svc-workflow/tests/test_app_bpmn.py`; màn "Ngoài 4 nguyên lý: giám sát quy trình" của
+[`../demo-script.md`](../demo-script.md).

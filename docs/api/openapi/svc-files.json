@@ -134,6 +134,84 @@
         ]
       }
     },
+    "/api/sinh/{bang}/{row_id}/pdf": {
+      "get": {
+        "summary": "In một dòng của bảng sinh theo mẫu in (#586)",
+        "description": "Mẫu (`sinh.mau_in`) và dòng lấy qua /rest/v1 bằng token của người gọi: RLS lọc theo đơn vị. Mẫu là văn bản thuần: `{{ten_cot}}`, dòng trống sang đoạn mới, dòng `# ` là tiêu đề.",
+        "operationId": "print_row_api_sinh__bang___row_id__pdf_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "bang",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Tên bảng trong schema `sinh`, vd `yeu_cau`",
+              "title": "Bang"
+            },
+            "description": "Tên bảng trong schema `sinh`, vd `yeu_cau`"
+          },
+          {
+            "name": "row_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Cột `id` của dòng (số nguyên dương)",
+              "title": "Row Id"
+            },
+            "description": "Cột `id` của dòng (số nguyên dương)"
+          },
+          {
+            "name": "mau",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "`id` của mẫu trong `sinh.mau_in` cho bảng này",
+              "default": "",
+              "title": "Mau"
+            },
+            "description": "`id` của mẫu trong `sinh.mau_in` cho bảng này"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Trang A4: đơn vị, quốc hiệu, ngày, thân mẫu",
+            "content": {
+              "application/pdf": {}
+            }
+          },
+          "400": {
+            "description": "Tên bảng, id hay mau sai dạng"
+          },
+          "401": {
+            "description": "Thiếu hoặc sai token"
+          },
+          "404": {
+            "description": "Không có dòng hay mẫu, mẫu của bảng khác, hoặc của đơn vị khác: trả như nhau"
+          },
+          "503": {
+            "description": "Dịch vụ dữ liệu, CSDL chưa sẵn sàng; `busy` (kèm `Retry-After`) khi in quá giờ"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/files": {
       "post": {
         "summary": "Tải tệp lên: quét ClamAV, sạch mới lưu",
@@ -264,6 +342,24 @@
             "description": "Vào sổ từng văn bản sau khi tiếp nhận (cấp số đến, khởi chạy quy trình, báo lãnh đạo). Lô có vào sổ tối đa MOC_IMPORT_REGISTER_MAX_ROWS dòng"
           },
           {
+            "name": "open_data",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Mã nguồn dữ liệu công khai mà lô nạp lại (thư mục trong MOC_OPEN_DATA_DIR, vd cong-bao-gddt): tệp các dòng trỏ tới phải có trong manifest.json của nguồn, đúng SHA-256. Lô xong thì ghi phả hệ OpenLineage, job moc.open_data.load.<mã> (#445)",
+              "title": "Open Data"
+            },
+            "description": "Mã nguồn dữ liệu công khai mà lô nạp lại (thư mục trong MOC_OPEN_DATA_DIR, vd cong-bao-gddt): tệp các dòng trỏ tới phải có trong manifest.json của nguồn, đúng SHA-256. Lô xong thì ghi phả hệ OpenLineage, job moc.open_data.load.<mã> (#445)"
+          },
+          {
             "name": "Idempotency-Key",
             "in": "header",
             "required": false,
@@ -319,7 +415,7 @@
             "description": "`too_large` (thân yêu cầu, tệp dữ liệu MOC_IMPORT_DATA_MAX_MB, zip MOC_IMPORT_ZIP_MAX_MB, tổng cỡ tệp các dòng trỏ tới — mỗi lần trỏ tính một lần — MOC_IMPORT_STORE_MAX_MB) · `too_many_rows` (MOC_IMPORT_MAX_ROWS; register=true: MOC_IMPORT_REGISTER_MAX_ROWS)"
           },
           "422": {
-            "description": "`infected` / `unscannable` — chính tệp dữ liệu bị trạm quét chặn, đã ghi `file.rejected` vào sổ kiểm toán, không tạo lô"
+            "description": "`infected` / `unscannable` — chính tệp dữ liệu bị trạm quét chặn, đã ghi `file.rejected` vào sổ kiểm toán, không tạo lô · `unknown_source` — `open_data` không phải nguồn công khai dùng được trên máy chủ · `open_data_mismatch` — tệp các dòng trỏ tới không có trong manifest của nguồn hoặc khác SHA-256"
           },
           "429": {
             "description": "`too_many_imports` — đơn vị đã có MOC_IMPORT_MAX_OPEN lô chưa xong (kèm `Retry-After`)"
@@ -1089,7 +1185,7 @@
         ],
         "responses": {
           "200": {
-            "description": "valid: văn bản đã phát hành; not_found: không có văn bản nào khớp",
+            "description": "valid: văn bản đã phát hành, câu trả lời là JSON-LD (thêm @context, @id là URL trang xác thực in trong mã QR, @type; khóa ánh xạ sang Dublin Core Terms, schema.org); not_found: không có văn bản nào khớp",
             "content": {
               "application/json": {
                 "schema": {
@@ -1137,7 +1233,7 @@
         ],
         "responses": {
           "200": {
-            "description": "valid: văn bản đã phát hành; not_found: không có văn bản nào khớp",
+            "description": "valid: văn bản đã phát hành, câu trả lời là JSON-LD (thêm @context, @id là URL trang xác thực in trong mã QR, @type; khóa ánh xạ sang Dublin Core Terms, schema.org); not_found: không có văn bản nào khớp",
             "content": {
               "application/json": {
                 "schema": {
@@ -1877,7 +1973,7 @@
               "data"
             ],
             "title": "Source",
-            "description": "extract: câu trích nguyên văn · model: mô hình viết, máy chủ kiểm và gán [n] theo bằng chứng · fixed: câu cố định cho câu hỏi ngoài phạm vi · data: câu có số từ dữ liệu của người hỏi"
+            "description": "extract: câu trích nguyên văn · model: mô hình viết, máy chủ kiểm và gán [n] theo bằng chứng · fixed: câu máy chủ soạn sẵn (ngoài phạm vi, câu hỏi trước) · data: câu có số từ dữ liệu của người hỏi"
           },
           "model": {
             "anyOf": [
@@ -2100,12 +2196,12 @@
               "dem_van_ban"
             ],
             "title": "Route",
-            "description": "Đường bộ định tuyến đã chọn: van_ban: tìm trong kho văn bản · gioi_thieu: câu về chính trợ lý, câu chào · huong_dan: cách dùng Signet, trả lời từ hướng dẫn sử dụng · ngoai_pham_vi: câu cố định, không tìm · viec_cua_toi: đếm việc trong Hộp việc của người hỏi · dem_van_ban: đếm văn bản người hỏi được xem. Trừ van_ban, huong_dan, các đường không gọi mô hình, cả khi mode=generate"
+            "description": "Đường bộ định tuyến đã chọn: van_ban: tìm trong kho văn bản · gioi_thieu: câu về chính trợ lý, câu chào · huong_dan: cách dùng Signet, trả lời từ hướng dẫn sử dụng · ngoai_pham_vi: câu cố định, không tìm · viec_cua_toi: đếm việc trong Hộp việc của người hỏi · dem_van_ban: đếm văn bản người hỏi được xem. Lượt mode=generate của mọi đường đều nhờ mô hình viết lời đáp"
           },
           "route_reason": {
             "type": "string",
             "title": "Route Reason",
-            "description": "Mã lý do, máy đọc: `kw:<mẫu>` (mẫu đã khớp) hoặc `mac-dinh`",
+            "description": "Mã lý do, máy đọc: `llm:<mã>` (mô hình chọn đường), `kw:<mẫu>` (mẫu đã khớp, khi không có bước ý định), `mac-dinh`, `khong-khop-huong-dan`, `khong-thay-van-ban` (kho văn bản không có đoạn nào, trả lời theo hướng dẫn sử dụng), `so-ky-hieu` (câu nêu đúng số ký hiệu của một văn bản: hỏi trong văn bản đó) hoặc `luoi-an-toan` (câu ngắn không rõ ý, không có đoạn nào: trả lời bằng lời giới thiệu)",
             "examples": [
               "kw:lam-duoc-gi"
             ]

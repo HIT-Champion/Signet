@@ -14,10 +14,11 @@
 Sản phẩm dự thi **Olympic Tin học Sinh viên Việt Nam 2026 — nội dung Phần mềm Nguồn mở (OLP PMNM 2026)**, chủ đề
 DX-OS Open-Core.
 
-**Dùng thử:** <https://signet.htechcs.com> (bản phát hành mới nhất, xem [Chạy thử](#chạy-thử)) · tự cài trên máy mình
-bằng bốn lệnh ở [Cài đặt từ mã nguồn](#cài-đặt-từ-mã-nguồn-building-from-source).
+**Dùng thử:** <https://signet.htechcs.com> (bản phát hành mới nhất kèm vài bản vá, xem [Chạy thử](#chạy-thử)) ·
+tự cài trên máy mình bằng bốn lệnh ở [Cài đặt từ mã nguồn](#cài-đặt-từ-mã-nguồn-building-from-source).
 
-**Xem nhanh 5 phút, tìm tài liệu theo từng phần:** [`docs/README.md`](docs/README.md).
+**Xem nhanh 5 phút, tìm tài liệu theo từng phần:** [`docs/README.md`](docs/README.md) · trang tài liệu
+<https://hit-champion.github.io/Signet/>.
 
 **Đọc nhanh:** [Giới thiệu](#giới-thiệu) · [Kiến trúc](#kiến-trúc) · [Tính năng](#tính-năng) ·
 [4 nguyên lý](#bằng-chứng-4-nguyên-lý) · [Công nghệ](#công-nghệ-và-giấy-phép) ·
@@ -48,8 +49,9 @@ chức tự cài, tự làm chủ. Ứng dụng mới chỉ cần cắm vào lõ
 
 ## Kiến trúc
 
-[![Sơ đồ kiến trúc: người dùng đi qua cổng APISIX vào các ứng dụng Tầng 2 và các dịch vụ lõi Tầng 1; cột phải là
-kênh thông báo bên ngoài: email, webhook, SMS, Zalo](docs/anh/kien-truc-tong-the.gif)](docs/anh/kien-truc-tong-the.gif)
+[![Sơ đồ kiến trúc: người dùng đi qua cổng APISIX vào bốn không gian H-P-D-I của Tầng 2 và các dịch vụ lõi Tầng 1;
+cột phải là kênh thông báo bên ngoài: email, webhook, SMS,
+Zalo](docs/anh/kien-truc-tong-the.gif)](docs/anh/kien-truc-tong-the.gif)
 
 Signet theo khung ba tầng của đề DX-OS:
 
@@ -62,14 +64,15 @@ Signet theo khung ba tầng của đề DX-OS:
   thêm tay vào cấu hình lõi (client Keycloak, route ở cổng, bảng và quyền trong CSDL). Bảng tin đơn vị và Đơn nghỉ phép
   cắm vào bằng một lệnh `moc app install` mà không sửa tệp nào của lõi
   ([`docs/them-ung-dung.md`](docs/them-ung-dung.md)).
-- **Tầng 3 — ứng dụng ngành** (bán hàng, kho, học tập, quan hệ khách hàng…): đề không bắt buộc, Signet chưa làm. Ứng
-  dụng ngành sẽ cắm vào như Bảng tin, bằng `moc app install`.
+- **Tầng 3 — ứng dụng ngành** (bán hàng, kho, học tập, quan hệ khách hàng…): đề không bắt buộc. Ứng dụng đầu tiên là
+  Đổi, bù lịch giảng (`apps/lich-giang`): giảng viên đề nghị, trưởng bộ môn rồi lãnh đạo đơn vị duyệt trên quy trình của
+  lõi; cắm vào như Bảng tin, bằng `moc app install`.
 
 | Không gian | Màn hình, ứng dụng ở Tầng 2 |
 |---|---|
 | [H] Con người | Không gian cá nhân P.A.R.A (tệp của từng người), Bảng tin đơn vị, trang Ứng dụng của Văn phòng; wiki DokuWiki (profile `wiki`). Đăng nhập một lần, vai trò, đơn vị lấy từ Keycloak ở Tầng 1 |
-| [P] Quy trình | Văn phòng điện tử: tiếp nhận, văn bản đến, văn bản đi, hộp việc và Lịch hạn, sổ đăng ký; Đơn nghỉ phép; trang Dựng form cho quản trị |
-| [D] Dữ liệu | Văn phòng điện tử: Điều hành, Số đo, Phả hệ số liệu, Sơ đồ cảm biến, Sổ kiểm toán, Hồ sơ công việc (nộp lưu sang kho lạnh, phòng đọc); trang Tài liệu API (REST, GraphQL) |
+| [P] Quy trình | Văn phòng điện tử: tiếp nhận, văn bản đến, văn bản đi, hộp việc và Lịch hạn, sổ đăng ký, Giám sát quy trình cho lãnh đạo; Đơn nghỉ phép; ứng dụng sinh từ bảng (`/sinh`: biểu mẫu, báo cáo, in phiếu); trang Dựng form cho quản trị |
+| [D] Dữ liệu | Văn phòng điện tử: Điều hành, Số đo, Phả hệ số liệu, Sơ đồ cảm biến, Sổ kiểm toán, Hồ sơ công việc (nộp lưu sang kho lạnh, phòng đọc), trang Trạng thái báo tuổi hai nguồn dữ liệu công khai (`/trang-thai`); trang Tài liệu API (REST, GraphQL) |
 | [I] Trí tuệ | Văn phòng điện tử: Tìm kiếm toàn văn, Hỏi đáp (tìm theo từ khóa và theo nghĩa), gợi ý ô khi tiếp nhận văn bản đến, gợi ý giao việc |
 
 Chỉ cổng APISIX mở ra ngoài, mọi yêu cầu qua tường lửa ứng dụng web ở đó trước khi tới lõi; nhãn trên mũi tên là đường
@@ -93,13 +96,13 @@ xử lý → trả lời → phát hành → lưu trữ** theo Nghị định 30
 
 | Vấn đề hiện nay | Signet xử lý bằng | Không gian |
 |---|---|---|
-| Văn bản thất lạc, không biết đang nằm ở bàn ai | Vào sổ, luồng xử lý BPMN, hộp việc của đúng người, thông báo tức thời | [P] |
+| Văn bản thất lạc, không biết đang nằm ở bàn ai | Vào sổ, luồng xử lý BPMN, hộp việc của đúng người, thông báo tức thời; sơ đồ quy trình trên trang văn bản chỉ bước nào đã qua, bước nào đang chờ | [P] |
 | Quá hạn giải quyết mà không ai nhắc | Hạn theo từng việc được giao, tự nhắc rồi báo lãnh đạo; văn bản khẩn lên đầu | [P] |
 | Nhập sai, vào sổ trùng | Chặn nhập sai ở cả form, máy chủ và CSDL theo một JSON Schema dùng chung (Poka-yoke); chặn vào sổ trùng | [P] |
 | Văn thư gõ lại từng công văn đến | Tác tử đọc lớp chữ PDF hoặc nhận dạng chữ bản scan, gợi ý sẵn số ký hiệu, ngày, cơ quan, trích yếu | [I] |
 | Đơn vị gửi văn bản cho nhau qua email | Liên thông trên cùng bản cài: bên nhận có ngay văn bản đến, tệp trùng từng byte, kèm mã xác thực | [P] |
 | Văn bản nhạy cảm bị lộ | Mã hóa từng tệp, chỉ giải mã trong bộ nhớ cho người có tên; bản mở đóng tên người xem lên mọi trang | [P] |
-| Lãnh đạo không biết việc nghẽn ở đâu | Dashboard điều hành từ số liệu thật | [D] |
+| Lãnh đạo không biết việc nghẽn ở đâu | Dashboard điều hành từ số liệu thật; trang Giám sát quy trình: mọi phiên của đơn vị, cả văn bản lẫn đơn của ứng dụng, đang chờ ở bước nào, ai giữ | [D], [P] |
 | Tìm lại văn bản cũ mất thời gian | Tìm toàn văn, cả chữ trong tệp PDF đính kèm và bản scan (nhận dạng chữ); trợ lý hỏi đáp trả lời kèm số ký hiệu và trang | [I] |
 
 Ngoài ra: sổ đăng ký văn bản đến, đi đúng mẫu NĐ 30; nhiều đơn vị trên một bản cài, mỗi người chỉ thấy dữ liệu của
@@ -123,9 +126,14 @@ bản vừa vào sổ, vừa phát hành hiện lên theo sự kiện của lõi
 (`make demo-cai-ung-dung`). Cách làm, mô hình tin cậy và giới hạn: [`docs/them-ung-dung.md`](docs/them-ung-dung.md)
 mục 1.
 
+Ứng dụng có quy trình riêng chạy trên Flowable của lõi qua `/api/workflow/<tên>/…` (#301). Đơn nghỉ phép
+(`apps/nghi-phep`, `/nghi-phep/`): trưởng phòng duyệt, nghỉ quá 3 ngày làm việc thì thêm bước hiệu trưởng, để quá
+2 ngày chưa duyệt thì đơn tự chuyển lên hiệu trưởng; người gửi hủy được đơn còn chờ, đính kèm giấy tờ PDF hay ảnh
+(`make demo-quy-trinh`).
+
 ### Trợ lý AI chạy tại chỗ
 
-AI trong Signet chỉ **gợi ý**, người quyết định; mọi thứ chạy trên máy chủ của tổ chức, không gửi dữ liệu ra ngoài.
+AI trong Signet chỉ **gợi ý**, người quyết định; mặc định mọi thứ chạy trên máy chủ của tổ chức, dữ liệu không ra ngoài.
 
 | Tác tử | Làm gì |
 |---|---|
@@ -135,13 +143,18 @@ AI trong Signet chỉ **gợi ý**, người quyết định; mọi thứ chạy
 | Che thông tin cá nhân | Số CCCD, điện thoại, email, tài khoản ngân hàng bị che trước khi tới mô hình và nhật ký; người có quyền đọc văn bản vẫn thấy số thật |
 
 Cả bốn chạy được **không cần mô hình ngôn ngữ**, nên CI, máy yếu, máy không có Internet đều chạy. Mô hình cục bộ
-(Ollama, Qwen3 1,7B, chạy trên CPU) viết trích yếu và câu trả lời: `make ai-model` rồi `make up-ai`. Số đo và giới hạn
-từng tác tử: [`docs/danh-gia-ai.md`](docs/danh-gia-ai.md).
+(Ollama, Qwen3 1,7B, chạy trên CPU) viết trích yếu và câu trả lời: `make ai-model` rồi `make up-ai`. Riêng bước viết
+câu trả lời có thể gọi API ngoài chuẩn OpenAI thay Ollama (`MOC_ASK_API=openai`, tắt mặc định, #430); khi bật, câu hỏi
+và tối đa 4 đoạn văn bản làm căn cứ rời máy chủ, đã che số CCCD/CMND, số điện thoại, email, số tài khoản; họ tên và
+địa chỉ không được che. Bước nhúng (tìm theo nghĩa) cũng chuyển được ra API ngoài (`MOC_EMBED_API=openai`, tắt mặc
+định, #498); khi bật, mọi đoạn văn bản không hạn chế trong chỉ mục, che như trên, rời máy chủ. Số đo và giới hạn từng
+tác tử:
+[`docs/danh-gia-ai.md`](docs/danh-gia-ai.md).
 
 ### Ảnh chụp màn hình
 
 Chụp tự động trong lượt e2e (`make e2e`), dữ liệu mẫu hư cấu. Giao diện mặc định tiếng Việt; trang nào của Văn
-phòng điện tử, Không gian cá nhân và Bảng tin cũng có bản tiếng Anh.
+phòng điện tử, Không gian cá nhân, Bảng tin và Đơn nghỉ phép cũng có bản tiếng Anh.
 
 | Văn thư tải công văn lên, tác tử điền sẵn các ô | Lãnh đạo xem việc nghẽn ở đâu | Người nhận tự kiểm văn bản, không cần đăng nhập |
 |---|---|---|
@@ -180,10 +193,14 @@ Bảng đầy đủ (phiên bản, giấy phép, trang chủ): [`COPYRIGHT.txt`]
 | Cổng | Apache APISIX | 3.18.0 | Apache-2.0 | Cổng duy nhất mở ra ngoài: kiểm JWT ở biên, danh sách trắng đường dẫn, giới hạn tốc độ |
 | Cổng | Coraza, OWASP CRS (coraza-proxy-wasm) | 3.3.3, 4.14.0 (0.6.0) | Apache-2.0 | Tường lửa ứng dụng web chạy trong APISIX: soi mọi yêu cầu trước khi kiểm token, tải tấn công nhận 403 |
 | [H] | Keycloak | 26.7.5 | Apache-2.0 | Đăng nhập một lần, TOTP; vai trò, đơn vị, phòng đưa vào token |
+| [H] | DokuWiki | 2026-07-14c | GPL-2.0 | Wiki nội bộ, mỗi đơn vị một không gian, đăng nhập qua Keycloak, tùy chọn (profile `wiki`) |
 | [P] | Flowable | 8.0.0 | Apache-2.0 | Quy trình BPMN văn bản đến, văn bản đi |
 | [P] | Centrifugo | 6.9.7 | Apache-2.0 | Thông báo tức thời qua WebSocket, kênh riêng từng người |
+| [P] | Node-RED | 5.0.8 | Apache-2.0 | Tự động hóa bằng flow, gọi lõi qua robot của đơn vị, tùy chọn (profile `tu-dong`) |
 | [D] | PostgreSQL | 16 | PostgreSQL | CSDL chính, sổ kiểm toán chuỗi băm |
 | [D] | Hasura GraphQL Engine CE | 2.51.0 | Apache-2.0 | GraphQL tự sinh, quyền theo vai trò và đơn vị đến từng dòng |
+| [D] | PostgREST | 14.18 | MIT | REST tự sinh (`/rest/v1`) cho bảng của ứng dụng sinh (schema `sinh`); cách ly đơn vị bằng RLS của khung |
+| [D] | Supabase Studio, postgres-meta | 2026.10.12, 0.100.0 | Apache-2.0 | Người vận hành nền tảng tạo bảng, thêm cột trong `sinh` (profile `studio`, chỉ mở trên máy chủ) |
 | [D] | SeaweedFS | 4.48 | Apache-2.0 | Kho tệp chuẩn S3, kho lạnh khóa ghi cho hồ sơ nộp lưu |
 | [D] | Meilisearch CE | 1.54.3 | MIT | Tìm toàn văn, chỉ mục đoạn của trợ lý hỏi đáp |
 | [I] | Ollama, trọng số Qwen3 | 0.35.1 | MIT; trọng số Apache-2.0 | Mô hình ngôn ngữ cục bộ, tùy chọn (profile `ai`) |
@@ -193,11 +210,12 @@ Bảng đầy đủ (phiên bản, giấy phép, trang chủ): [`COPYRIGHT.txt`]
 | IT/OT | Scorpio Broker, PostGIS | 6.0.2, 16-3.5 | BSD-3-Clause, GPL-2.0 | Bản sao số của cảm biến theo NGSI-LD (profile `iot`) |
 | Vận hành | Prometheus, Alertmanager, Grafana OSS | 3.15.0, 0.34.1, 13.2.3 | Apache-2.0, AGPL-3.0 | Giám sát cổng API và trạng thái từng thành phần, chỉ trong mạng nội bộ; cảnh báo tới chuông của quản trị đơn vị |
 | Vận hành | Vector, Parseable | 0.59.0, 3.2.4 | MPL-2.0, AGPL-3.0 | Log tập trung đã che thông tin cá nhân, tùy chọn (profile `logs`) |
+| Vận hành | Jaeger | 2.22.0 | Apache-2.0 | Truy vết phân tán qua APISIX, `svc-files`, `svc-workflow`, tùy chọn (profile `trace`) |
 | Vận hành | restic | 0.19.1 | BSD-2-Clause | Sao lưu mã hóa CSDL, tệp, két |
 
-Mọi giấy phép đều được OSI phê duyệt. Thành phần GPL, AGPL (ClamAV, PostGIS, Grafana, Parseable) chạy thành dịch vụ
-độc lập, giao tiếp qua mạng, không liên kết mã nên không xung đột với Apache-2.0. Giấy phép mọi gói, kể cả gói gián
-tiếp, được kiểm tự động bằng `make license-audit`.
+Mọi giấy phép đều được OSI phê duyệt. Thành phần GPL, AGPL (ClamAV, PostGIS, Grafana, Parseable, DokuWiki) chạy thành
+dịch vụ độc lập, giao tiếp qua mạng, không liên kết mã nên không xung đột với Apache-2.0. Giấy phép mọi gói, kể cả gói
+gián tiếp, được kiểm tự động bằng `make license-audit`.
 
 ## Cài đặt từ mã nguồn (Building From Source)
 
@@ -208,7 +226,7 @@ tiếp, được kiểm tự động bằng `make license-audit`.
 | Docker Engine | 24.0 | kèm plugin `docker compose` v2 từ 2.17 và `docker buildx` |
 | GNU Make | 4.0 | điều phối lệnh |
 | Python | 3.10 | chỉ thư viện chuẩn, không cài thêm gì: dữ liệu mẫu, smoke, demo, sao lưu, cài đặt và các lệnh vận hành |
-| RAM | 8 GB | profile mặc định (19 dịch vụ, 18 chạy liên tục) đo được khoảng 4,6 GiB khi chạy bản 1.3.0 (`docker stats`, 31/10/2026; ClamAV 0,9 GiB, Meilisearch 0,75 GiB, Keycloak 0,6 GiB, APISIX 0,5 GiB, Hasura 0,4 GiB); bật mô hình AI (profile `ai`, hai mô hình mặc định đã nạp) thêm khoảng 3,2 GiB, nên cần 16 GB |
+| RAM | 8 GB | profile mặc định (19 dịch vụ, 18 chạy liên tục) đo được khoảng 4,6 GiB khi chạy bản 1.3.0 (`docker stats`, 31/10/2026; ClamAV 0,9 GiB, lên 1,9 GiB trong khoảng 10 giây mỗi lần nạp lại chữ ký, Meilisearch 0,75 GiB, Keycloak 0,6 GiB, APISIX 0,5 GiB, Hasura 0,4 GiB). Từ #569 profile mặc định có 21 dịch vụ, 19 chạy liên tục: thêm `rest` (PostgREST, khoảng 25 MiB) và `rest-init` chạy một lần; bật profile `studio` thêm khoảng 300 MiB (đo trong CI ngày 04/11/2026, #568). Bật mô hình AI (profile `ai`, hai mô hình mặc định đã nạp) thêm khoảng 3,2 GiB, nên cần 16 GB |
 | Đĩa trống | 10 GB | image khoảng 5 GB; mô hình AI thêm khoảng 2 GB |
 
 Toàn bộ công cụ dùng để dựng Signet đều là phần mềm nguồn mở. Không cần bất kỳ công cụ nguồn đóng hay tự chế nào.
@@ -263,9 +281,14 @@ python3 scripts/seed.py                 # dữ liệu mẫu, lần đầu
 ## Chạy thử
 
 **Bản online** <https://signet.htechcs.com> chạy bản phát hành mới nhất trên máy của đội, ra Internet qua Cloudflare
-Tunnel; `.github/workflows/ban-online.yml` kiểm hằng ngày bản đó đúng thẻ mới nhất. Tài khoản dùng thử gửi kèm hồ sơ
-dự thi; repo không công khai mật khẩu. Tính năng chưa phát hành (mục "Chưa phát hành" của
-[`CHANGELOG.md`](CHANGELOG.md)) có khi tự cài từ mã nguồn.
+Tunnel; `.github/workflows/ban-online.yml` kiểm hằng ngày bản đó đúng thẻ mới nhất. Tài khoản dùng thử gửi kèm hồ sơ dự
+thi; repo không công khai mật khẩu. Từ tối 31/10/2026, bản online chạy `v1.4.0` cộng các bản vá đã gộp vào `develop`
+nhưng chưa gắn thẻ: giao diện (#470, #481, #495, #500) và trợ lý hỏi đáp (#496, #503, #504); `/api/status` vẫn báo
+`1.4.0`. Ứng dụng ngành Đổi, bù lịch giảng (#483) cài thêm bằng `moc app install`. Các tính năng chưa phát hành khác
+(mục "Chưa phát hành" của [`CHANGELOG.md`](CHANGELOG.md)) có khi tự cài từ mã nguồn. Trợ lý hỏi đáp của bản online viết
+câu trả lời qua API ngoài chuẩn OpenAI (`MOC_ASK_API=openai`, mô hình `gpt-6-luna-wd`, không phải mô hình nguồn mở): chỉ
+câu hỏi và các đoạn căn cứ rời máy, đã che số CCCD/CMND, số điện thoại, email, số tài khoản; họ tên và địa chỉ không
+được che. Bản tự cài mặc định dùng Ollama tại chỗ ([`DEPENDENCIES.md`](DEPENDENCIES.md)).
 
 **Bản tự cài:** mật khẩu chung của các tài khoản mẫu là giá trị `MOC_DEMO_PASSWORD` trong `.env`. Văn thư, lãnh đạo,
 tổ trưởng, trưởng bộ môn và quản trị đơn vị bắt buộc xác thực hai bước: sau mật khẩu nhập mã TOTP. `make seed` cài sẵn
@@ -275,12 +298,12 @@ TOTP bằng mã QR ở lần đăng nhập đầu.
 
 | Tài khoản | Vai trò | Thấy gì |
 |---|---|---|
-| `vanthu` | Văn thư Khoa CNTT | Tiếp nhận, vào sổ; cấp số, phát hành văn bản đi; mọi văn bản của khoa |
-| `truongkhoa` | Lãnh đạo khoa | Hộp việc chỉ đạo, ký duyệt văn bản đi; dashboard điều hành; mọi văn bản của khoa |
+| `vanthu` | Văn thư Trường CNTT & TT | Tiếp nhận, vào sổ; cấp số, phát hành văn bản đi; mọi văn bản của đơn vị |
+| `truongkhoa` | Hiệu trưởng (lãnh đạo đơn vị) | Hộp việc chỉ đạo, ký duyệt văn bản đi; dashboard điều hành; mọi văn bản của đơn vị |
 | `totruongdt`, `truongbmktpm` | Tổ trưởng Đào tạo, trưởng Bộ môn KTPM | Văn bản giao cho tổ, bộ môn; phân công; duyệt dự thảo |
 | `chuyenviendt`, `giamkhao`, `giangvienktpm` | Chuyên viên, giảng viên | Văn bản được giao cho mình; soạn, trình văn bản đi |
-| `quantri` | Quản trị đơn vị | Sổ kiểm toán của khoa; không đọc nội dung văn bản |
-| `vanthukt`, `truongkhoakt` | Khoa Kinh tế | Chỉ văn bản của Khoa Kinh tế |
+| `quantri` | Quản trị đơn vị | Sổ kiểm toán của đơn vị; không đọc nội dung văn bản |
+| `vanthukt`, `truongkhoakt` | Trường Kinh tế | Chỉ văn bản của Trường Kinh tế |
 
 Ban giám khảo thử nhanh bằng `giamkhao` (chuyên viên, không cần TOTP): hộp việc có sẵn một công văn khẩn chờ xử lý
 và một dự thảo phúc đáp bị tổ trưởng trả lại chờ sửa.
@@ -291,10 +314,12 @@ và một dự thảo phúc đáp bị tổ trưởng trả lại chờ sửa.
 | <http://localhost:8080/ca-nhan/> | Không gian cá nhân P.A.R.A | Có |
 | <http://localhost:8080/tai-lieu-api/> | Tài liệu API (Swagger UI): đọc API lõi và API Văn phòng điện tử, đăng nhập để gọi thử qua cổng | Không bắt buộc |
 | <http://localhost:8080/bang-tin/> | Bảng tin đơn vị, sau khi cắm bằng `make app-install APP=apps/bang-tin/app.yaml` | Có |
+| <http://localhost:8080/sinh/> | Ứng dụng sinh từ bảng: danh sách, biểu mẫu dựng từ bảng tạo trong Studio, báo cáo khai báo, in phiếu PDF theo mẫu, sau khi cắm bằng `make app-install APP=apps/sinh/app.yaml` | Có |
 | <http://localhost:8080/xac-thuc> | Cổng xác thực văn bản: nhập mã hoặc thả tệp PDF; mã của văn bản mẫu ở trang chi tiết văn bản (Văn bản đi, tab Đã phát hành) | Không |
 | <http://localhost:8080/trang-thai> | Trạng thái hệ thống | Không |
 | <http://127.0.0.1:8180/admin> | Quản trị Keycloak, chỉ mở trên máy chủ (tài khoản `KEYCLOAK_ADMIN_*`) | Có |
 | <http://127.0.0.1:3300> | Grafana giám sát cổng API, chỉ mở trên máy chủ (từ xa: đường hầm SSH) | Không |
+| <http://127.0.0.1:3400> | Supabase Studio: người vận hành nền tảng tạo bảng cho ứng dụng sinh, profile `studio`, chỉ mở trên máy chủ (từ xa: đường hầm SSH) | Không |
 
 ## Vận hành và kiểm thử
 
@@ -305,8 +330,9 @@ Các việc của người quản trị trên bản cài đang chạy nằm ở 
 | [Thêm đơn vị](docs/van-hanh.md#thêm-đơn-vị-thuê-ước) (khoa, phòng, trường thành viên) | `python3 scripts/moc.py tenant create …` |
 | [Sao lưu và khôi phục](docs/van-hanh.md#sao-lưu-và-khôi-phục) mọi CSDL, tệp, két vào kho restic mã hóa | `make backup`, `make restore` |
 | [Két bí mật](docs/van-hanh.md#két-bí-mật) OpenBao: giới hạn, nâng cấp két cũ để ký số | `make demo-ket-bi-mat` |
-| [GitOps và tự phục hồi](docs/van-hanh.md#gitops-và-tự-phục-hồi): systemd timer; đặt `MOC_GITOPS_ALLOWED_SIGNERS` thì chỉ áp commit đã ký | `make reconcile` |
+| [GitOps và tự phục hồi](docs/van-hanh.md#gitops-và-tự-phục-hồi): systemd timer hoặc cron, mỗi phút một lượt; theo nhánh `deploy` hoặc theo thẻ phát hành (`MOC_GITOPS_FOLLOW=release`), nâng có sao lưu và tự lùi (`MOC_GITOPS_MODE=nang-cap`); đặt `MOC_GITOPS_ALLOWED_SIGNERS` thì chỉ áp bản đã ký | `make reconcile` |
 | [Giám sát](docs/van-hanh.md#giám-sát) cổng API bằng Prometheus + Grafana | đường hầm SSH tới cổng 3300 |
+| [Ứng dụng sinh từ bảng](docs/van-hanh.md#ứng-dụng-sinh-từ-bảng-supabase-studio): tạo bảng trong Supabase Studio, PostgREST sinh API, trang `/sinh` dựng biểu mẫu | thêm `studio` vào `MOC_EXTRA_PROFILES`, `make up` |
 | [Log tập trung](docs/van-hanh.md#log-tập-trung): Vector + Parseable, tra theo mã yêu cầu `X-Request-Id` | `make logs-up`, `make logs-tra ID=…` |
 | [Hội tụ IT/OT](docs/van-hanh.md#hội-tụ-itot): broker NGSI-LD, cảm biến | `make demo-it-ot` |
 | [Dữ liệu công khai](docs/van-hanh.md#dữ-liệu-công-khai): bản chụp thông tư Bộ GD&ĐT từ Công báo, kiểm SHA-256, tuổi dữ liệu | `make du-lieu-mo` |
@@ -316,7 +342,7 @@ Các việc của người quản trị trên bản cài đang chạy nằm ở 
 
 | Lệnh | Kiểm gì | Cần |
 |---|---|---|
-| `make test` | Test đơn vị của `svc-files`, `svc-workflow`, lệnh vận hành; kiểm form theo `schemas/` trên cùng bộ ca thử với máy chủ và CSDL; test của Không gian cá nhân và Bảng tin | Python + [uv](https://github.com/astral-sh/uv); Node 24 và `npm ci` trong `apps/office` |
+| `make test` | Test đơn vị của `svc-files`, `svc-workflow`, lệnh vận hành; test của Văn phòng điện tử, gồm kiểm form theo `schemas/` trên cùng bộ ca thử với máy chủ và CSDL; test của Không gian cá nhân, Bảng tin, Đơn nghỉ phép, ứng dụng Đổi, bù lịch giảng và trang Tài liệu API | Python + [uv](https://github.com/astral-sh/uv); Node 24 và `npm ci` trong `apps/office` |
 | `make smoke` | Đi trọn luồng văn bản đến, văn bản đi qua cổng APISIX; cổng xác thực, thông báo WebSocket, sổ kiểm toán; chặn dữ liệu sai, EICAR, đường quản trị; cách ly đơn vị; giới hạn tốc độ; két bí mật; reconciler; nộp lưu; giám sát; WAF chặn tải tấn công mà không chặn nhầm dữ liệu thật | Hệ thống đang chạy + `make seed` |
 | `make e2e` | Trình duyệt thật (Playwright, trong container): form sai bị chặn trước khi gửi, thả tệp vào trang xác thực, hai người dùng cùng lúc nhận thông báo, sổ kiểm toán, dashboard, ký số | Như trên |
 | `make do-doc-van-ban`, `do-hoi-dap`, `do-giao-viec`, `do-che-pii`, `do-so-lieu-sau` | Đo các tác tử AI trên bộ mẫu có đáp án (đúng / sai / trống từng trường, recall@3, độ phủ); số đo "sau" theo đặc tả §8 | Hệ thống đang chạy (`do-che-pii` không cần) |
@@ -359,7 +385,8 @@ nguyên bản (image chính thức, không sửa mã thượng nguồn).
 
 ```
 apps/                Văn phòng điện tử (office/, Nuxt 4) · Không gian cá nhân P.A.R.A (ca-nhan/) · Bảng tin đơn vị
-                     (bang-tin/, cắm bằng moc app install) · Tài liệu API bằng Swagger UI (tai-lieu-api/)
+                     (bang-tin/), Đơn nghỉ phép (nghi-phep/), Đổi, bù lịch giảng (lich-giang/): ba ứng dụng cắm bằng
+                     moc app install · Tài liệu API bằng Swagger UI (tai-lieu-api/)
 services/            svc-workflow/: Hasura Actions, quy trình BPMN, thông báo, nhắc hạn, gợi ý giao việc
                      svc-files/: tệp, kiểm dịch, tìm kiếm, dựng PDF, ký số, cổng xác thực, các tác tử AI
                      ot-sensor/: cảm biến nhiệt độ giả lập (profile iot-sim)

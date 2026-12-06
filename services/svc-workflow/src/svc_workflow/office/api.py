@@ -44,6 +44,7 @@ from ..config import ConfigError, Settings
 from ..dispatch import Dispatcher
 from ..files import FilesClient, ServiceToken
 from ..flowable import FlowableClient
+from ..giam_sat import Monitor, MonitorError
 from ..hasura import Actor, HasuraClient, HasuraError
 from ..notify import Notifier
 from ..ot import MAP_ROLES, TOKEN_HEADER, OtBridge, map_result
@@ -154,6 +155,7 @@ class Office:
         # gắn router con thành một mục _IncludedRouter trong app.routes, danh sách route sẽ khác trước (OpenAPI thì
         # không đổi). Thứ tự khai quyết thứ tự trong docs/api/openapi/svc-workflow.json
         settings, workflow, ot = self.settings, self.workflow, self.ot
+        monitor = Monitor(self.flowable, workflow.hasura, settings.processes_dir)
 
         @app.post("/ot/notify/{tenant}", status_code=204,
                      summary="Nhận thông báo của subscription NGSI-LD: cảm biến vượt ngưỡng → dự thảo báo cáo sự cố "
@@ -187,7 +189,7 @@ class Office:
 
         @app.post("/actions/{name}",
                      summary="Chạy một Hasura Action: receiveIncoming, registerIncoming, submitOutgoing, myTasks, "
-                             "completeTask, otSensorMap",
+                             "completeTask, otSensorMap, documentProcess, processInstances, processInstance",
                      openapi_extra=ACTION_DOC)
         async def action(name: str, request: Request) -> JSONResponse:
             given = request.headers.get("x-moc-action-secret", "")
@@ -219,13 +221,25 @@ class Office:
                     # sơ đồ cảm biến (F3.10): chỉ tenant NGSI-LD của đơn vị trong phiên; chưa bật IT/OT thì "off"
                     result = (await ot.sensor_map(actor.tenant_id) if ot is not None
                               else map_result("off", settings.ot_threshold, settings.ot_stale_min, datetime.now(UTC)))
+                elif name == "documentProcess" and actor.role in MAP_ROLES:
+                    # sơ đồ quy trình (#603): bốn vai trò đọc văn bản; quyền từng văn bản do Hasura xét theo phiên
+                    result = await workflow.document_process(
+                        actor, str(payload.get("documentId", "")), settings.processes_dir,
+                    )
+                elif name == "processInstances" and actor.role == "director":
+                    # giám sát quy trình (#603): mọi phiên của đơn vị, văn bản lẫn đơn của ứng dụng; chỉ lãnh đạo
+                    given = {k: v for k, v in payload.items() if v is not None}
+                    result = await monitor.instances(actor, given.get("state", "running"), given.get("offset", 0),
+                                                     given.get("limit", 20))
+                elif name == "processInstance" and actor.role == "director":
+                    result = await monitor.instance(actor, payload.get("id"))
                 elif name == "completeTask":
                     result = await workflow.complete_task(
                         actor, str(payload.get("taskId", "")), str(payload.get("outcome", "")), payload.get("data"),
                     )
                 else:
                     return action_error(403, "forbidden", "Vai trò không được dùng thao tác này")
-            except WorkflowError as exc:
+            except (WorkflowError, MonitorError) as exc:
                 log.info(json.dumps({"event": "office.action.rejected", "action": name, "code": exc.code,
                                      "fields": exc.fields, "user_id": actor.user_id, "request_id": actor.request_id}))
                 return action_error(exc.status, exc.code, exc.message, exc.fields)

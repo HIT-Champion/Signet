@@ -50,7 +50,7 @@ h1 { font-size: 1.375rem; margin: 0.5rem 0 0.25rem; }
 h2 { font-size: 1rem; margin: 0 0 0.5rem; }
 h1:focus, h2:focus { outline: none; }
 a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible,
-h1:focus-visible, h2:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+h1:focus-visible, h2:focus-visible, .the:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
 
 /* liên kết bỏ qua: chỉ hiện khi bàn phím tới */
 .bo-qua { position: absolute; left: -9999px; top: 0.5rem; padding: 0.5rem 0.75rem; background: #fff;
@@ -67,10 +67,11 @@ h1:focus-visible, h2:focus-visible { outline: 2px solid var(--focus); outline-of
 .who { font-weight: 600; }
 
 /* nút cao tối thiểu 44px như Văn phòng */
-.btn, .sf-submit { display: inline-flex; align-items: center; justify-content: center; min-height: 44px;
-  padding: 0.5rem 1rem; border-radius: 0.5rem; border: 1px solid transparent; font-weight: 600; cursor: pointer; }
-.btn.ghost { background: none; border-color: #8a8466; color: var(--stone-900); }
-.btn.ghost:hover { background: #e6d9ab; }
+.btn, .sf-submit, .sf-file-remove { display: inline-flex; align-items: center; justify-content: center;
+  min-height: 44px; padding: 0.5rem 1rem; border-radius: 0.5rem; border: 1px solid transparent; font-weight: 600;
+  cursor: pointer; }
+.btn.ghost, .sf-file-remove { background: none; border-color: #8a8466; color: var(--stone-900); }
+.btn.ghost:hover, .sf-file-remove:hover { background: #e6d9ab; }
 .sf-submit { background: var(--brand-700); color: #fff; }
 .sf-submit:hover { background: var(--brand-800); }
 /* lúc đang gửi schema-form.js đặt aria-disabled (nút vẫn nhận tiêu điểm, trình đọc màn hình đọc được) */
@@ -101,6 +102,17 @@ h1:focus-visible, h2:focus-visible { outline: 2px solid var(--focus); outline-of
 .nhan-dong-y { background: var(--green-50); color: var(--green-800); border: 1px solid #86efac; }
 .nhan-tu-choi { background: var(--red-50); color: var(--red-700); border: 1px solid #fecaca; }
 .nhan-xong { background: var(--stone-100); color: var(--stone-900); border: 1px solid var(--stone-300); }
+.nhan-huy { background: var(--stone-100); color: var(--stone-900); border: 1px dashed var(--stone-300); }
+/* hủy đơn, xem thêm (#325) */
+.the-nut { display: flex; justify-content: flex-end; margin-top: 0.75rem; }
+.xem-them { margin-top: 0.75rem; }
+.btn.nguy { background: var(--red-700); border-color: var(--red-700); color: #fff; }
+.btn.nguy:hover { background: #991b1b; }
+dialog { max-width: min(28rem, calc(100% - 2rem)); border: 1px solid #d9ddd4; border-radius: 0.75rem;
+  padding: 1.25rem; color: var(--stone-900); background: #fff; }
+dialog::backdrop { background: rgb(32 40 32 / 0.45); }
+dialog h2 { margin: 0 0 0.5rem; font-size: 1.125rem; }
+.hoi-nut { display: flex; gap: 0.75rem; flex-wrap: wrap; justify-content: flex-end; margin-top: 1rem; }
 .chi-tiet { display: grid; grid-template-columns: minmax(7rem, max-content) 1fr; gap: 0.25rem 1rem;
   margin: 0.75rem 0 0; }
 .chi-tiet dt { color: var(--stone-600); }
@@ -124,6 +136,10 @@ h1:focus-visible, h2:focus-visible { outline: 2px solid var(--focus); outline-of
 .sf-top { padding: 0.75rem 1rem; border-radius: 0.5rem; background: var(--red-50); border: 1px solid #fecaca; }
 .sf-top p, .sf-top ul { margin: 0; }
 .sf-actions { display: flex; gap: 0.75rem; }
+/* ô tệp (#325): tên tệp đã tải lên, nút bỏ tệp; nút tải về trong thẻ đơn */
+.sf-file { margin: 0; overflow-wrap: anywhere; }
+.sf-file-remove { justify-self: start; }
+.tai-ve { margin-left: 0.5rem; }
 
 .foot { padding: 1rem 1.25rem; font-size: 0.8125rem; color: var(--stone-600); text-align: center; }
 

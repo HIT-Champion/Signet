@@ -43,7 +43,7 @@ hệ thống đang chạy (cần make seed trước). Chỉ dùng thư viện ch
         trình, dự thảo vào luồng văn bản đi; sơ đồ cảm biến kho (/cam-bien) tô màu từng phòng và gắn cờ chất lượng
         (mất tín hiệu, ngoài dải, trùng observedAt, observedAt ở tương lai). (make demo-it-ot)
     python3 scripts/demo.py lien-thong
-        Liên thông văn bản trong hệ thống (F3.12, không thuộc 4 nguyên lý): Khoa CNTT phát hành công văn gửi Khoa
+        Liên thông văn bản trong hệ thống (F3.12, không thuộc 4 nguyên lý): Trường CNTT & TT phát hành công văn gửi Khoa
         Kinh tế; bên nhận tự có văn bản đến cùng tệp (cùng SHA-256), cùng mã xác thực; vào sổ, lãnh đạo có việc chỉ
         đạo; sổ kiểm toán của cả hai đơn vị ghi lại; văn bản hạn chế không gửi được. (make demo-lien-thong)
     python3 scripts/demo.py doc-van-ban
@@ -96,7 +96,7 @@ hệ thống đang chạy (cần make seed trước). Chỉ dùng thư viện ch
         ghi out/so-lieu-sau.json; thoát 1 khi không đủ 5 văn bản để tìm hoặc một lần tìm không ra văn bản cần tìm
         trong 20 kết quả đầu. (make do-so-lieu-sau)
     python3 scripts/demo.py nap-lo
-        Nạp lô văn bản đến qua API (cụm ⑤ Tầng 1): văn thư Khoa Kinh tế gửi 200 văn bản đến một lần (NDJSON + zip tệp
+        Nạp lô văn bản đến qua API (cụm ⑤ Tầng 1): văn thư Trường Kinh tế gửi 200 văn bản đến một lần (NDJSON + zip tệp
         đính kèm, scripts/nap_lo_mau.py); svc-files xử lý nền, mỗi dòng đi đúng đường tiếp nhận lẻ (ClamAV, Action
         receiveIncoming thay mặt văn thư); lỗi từng dòng đúng bảng dòng sai cố ý, tệp EICAR trong zip bị chặn, mỗi văn
         bản một dòng sổ kiểm toán, dòng có tệp bị Action từ chối được gỡ tệp; gửi lại không nhân đôi văn bản hay tệp;
@@ -120,6 +120,12 @@ hệ thống đang chạy (cần make seed trước). Chỉ dùng thư viện ch
         gửi đơn qua API chung bằng token app-nghi-phep (dữ liệu sai → 422 đúng mã từng trường); chỉ trưởng phòng cùng
         phòng thấy và duyệt được; token của client khác → 403; hộp việc Văn phòng điện tử không lẫn việc nghỉ phép;
         duyệt → đơn kết thúc với quyết định đồng ý; cài lại không đổi gì; gỡ giữ lịch sử đơn. (make demo-quy-trinh)
+    python3 scripts/demo.py lich-giang
+        Ứng dụng ngành (Tầng 3) Đổi, bù lịch giảng (apps/lich-giang), cùng cơ chế với quy-trinh, hai cấp duyệt: cài một
+        lệnh; giảng viên gửi đề nghị (ngày dạy mới đã qua → 422 x-moc-date); trưởng Bộ môn KTPM thấy, phòng khác và
+        lãnh đạo khoa chưa thấy; bộ môn không đồng ý → đề nghị dừng, khoa không nhận; bộ môn đồng ý → lãnh đạo khoa
+        thấy kèm ý kiến bộ môn, phê duyệt → đề nghị kết thúc đã duyệt; gỡ; tệp của lõi không đổi. (make
+        demo-lich-giang)
     python3 scripts/demo.py canh-bao
         Cảnh báo vận hành (F3.13, #284): Prometheus nối Alertmanager; một cảnh báo giả đẩy vào Alertmanager thành thông
         báo ở chuông của quản trị mọi đơn vị (quantri thấy qua GraphQL), không ai khác nhận; hết cảnh báo thì mỗi quản
@@ -133,6 +139,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import functools
 import hashlib
 import json
 import pathlib
@@ -313,7 +320,7 @@ def han_che() -> None:
     say(2, "Văn thư tiếp nhận văn bản hạn chế; quy trình giao lãnh đạo khoa cho ý kiến chỉ đạo")
     symbol = f"88/ĐHCN-TCCB{tag}"
     doc_id = clerk.gql("mutation ($d: jsonb!) { receiveIncoming(data: $d) { document_id } }", {"d": {
-        "type_code": "CV", "symbol": symbol, "issuer_name": "Trường Đại học Công nghiệp",
+        "type_code": "CV", "symbol": symbol, "issuer_name": "Đại học Công nghiệp Hà Nội",
         "issued_on": datetime.now(timezone(timedelta(hours=7))).date().isoformat(), "urgency": "normal",  # giờ VN
         "restricted": True, "summary": f"Về việc nâng lương trước hạn năm 2026 (demo {tag})", "file_ids": [pdf["id"]],
     }})["receiveIncoming"]["document_id"]
@@ -1138,14 +1145,14 @@ def ot_sensor_map(tenant: str, threshold: float, server_room: float) -> None:
 
     other = Session("vanthukt").gql(OT_MAP)["otSensorMap"]
     if set(want) & {s["id"] for s in other["sensors"]} or server in {s["id"] for s in other["sensors"]}:
-        raise DemoFailed(f"văn thư Khoa Kinh tế thấy cảm biến của Khoa CNTT: {other['sensors']}")
+        raise DemoFailed(f"văn thư Trường Kinh tế thấy cảm biến của Trường CNTT & TT: {other['sensors']}")
     try:
         Session("quantri").gql(OT_MAP)
     except RuntimeError as exc:
         refused = str(exc)
     else:
         raise DemoFailed("quản trị đơn vị gọi được otSensorMap: Action phải chỉ cho các vai trò đọc được văn bản")
-    ok(f"văn thư Khoa Kinh tế chỉ thấy cảm biến của đơn vị mình ({len(other['sensors'])}); quản trị đơn vị không có"
+    ok(f"văn thư Trường Kinh tế chỉ thấy cảm biến của đơn vị mình ({len(other['sensors'])}); quản trị đơn vị không có"
        f" Action này ({refused[:80]}) — trình duyệt không gọi thẳng broker, đọc qua APISIX → Hasura → svc-workflow")
     print(f"\nXem trên giao diện (vanthu): {PUBLIC_URL}/cam-bien")
 
@@ -1169,24 +1176,25 @@ def hexed(bytea: str | None) -> str:
 
 
 def lien_thong() -> None:
-    print("Màn F3.12 · Liên thông văn bản trong hệ thống — Khoa CNTT phát hành công văn gửi Khoa Kinh tế; bên nhận tự có"
+    print("Màn F3.12 · Liên thông văn bản trong hệ thống — Trường CNTT & TT phát hành công văn gửi Trường Kinh tế; bên nhận tự có"
           " văn bản đến cùng tệp, cùng mã xác thực, rồi vào sổ, chỉ đạo như mọi văn bản đến")
     tag = uuid.uuid4().hex[:6].upper()
     staff, manager, director, clerk = (Session(u) for u in ("chuyenviendt", "totruongdt", "truongkhoa", "vanthu"))
     kt_clerk, kt_director = Session("vanthukt"), Session("truongkhoakt")
 
-    say(1, "Chuyên viên CNTT soạn công văn, chọn Khoa Kinh tế trong danh sách đơn vị trong hệ thống")
+    say(1, "Chuyên viên CNTT soạn công văn, chọn Trường Kinh tế trong danh sách đơn vị trong hệ thống")
     units = staff.gql(DISPATCH_UNITS)["office_dispatch_units"]
     own = staff.gql("{ core_tenants { id } }")["core_tenants"][0]["id"]
     kt = next((u for u in units if u["code"] == "KT"), None)
     if kt is None:
-        raise DemoFailed(f"danh sách đơn vị trong hệ thống không có Khoa Kinh tế (mã KT): {units} — chạy make seed")
+        raise DemoFailed(f"danh sách đơn vị trong hệ thống không có Trường Kinh tế (mã KT): {units} — chạy make seed")
     if any(u["id"] == own for u in units):
         raise DemoFailed("danh sách đơn vị nhận có cả đơn vị của người soạn")
     sent = staff.gql(DRAFT, {"o": {
         "type_code": "CV", "recipients": [kt["name"]], "recipient_tenant_ids": [kt["id"]],
         "summary": f"Về việc phối hợp tổ chức hội thảo khoa học liên khoa (demo {tag})",
-        "body": "Khoa Công nghệ thông tin đề nghị Khoa Kinh tế cử cán bộ tham gia ban tổ chức hội thảo.\n"
+        "body": "Trường Công nghệ thông tin và Truyền thông đề nghị Trường Kinh tế cử cán bộ tham gia ban tổ chức "
+                "hội thảo.\n"
                 "Danh sách gửi về Văn phòng khoa trước ngày 15 tháng sau.",
     }})["insert_office_documents_one"]["id"]
     ok(f"danh sách chọn được: {', '.join(u['name'] for u in units)} (không có đơn vị mình); dự thảo gửi {kt['name']}")
@@ -1204,12 +1212,12 @@ def lien_thong() -> None:
     sha, code = hexed(src["content_sha256"]), src["verify_code"]
     ok(f"{src['symbol']} phát hành: mã xác thực {code[:5]}-{code[5:]}, SHA-256 {sha[:16]}…")
 
-    say(3, "Khoa Kinh tế tự nhận văn bản đến — không ai gửi thư điện tử, không ai tải tệp lên lại")
+    say(3, "Trường Kinh tế tự nhận văn bản đến — không ai gửi thư điện tử, không ai tải tệp lên lại")
     # svc-workflow chuyển ngay sau lần phát hành; trượt thì vòng đối soát nền làm lại
     deadline = time.monotonic() + 90
     while not (arrived := kt_clerk.gql(ARRIVED, {"s": sent})["office_documents"]):
         if time.monotonic() > deadline:
-            raise DemoFailed("sau 90 giây Khoa Kinh tế chưa có văn bản đến từ công văn vừa phát hành")
+            raise DemoFailed("sau 90 giây Trường Kinh tế chưa có văn bản đến từ công văn vừa phát hành")
         time.sleep(1)
     took = time.monotonic() - issued_at
     doc = arrived[0]
@@ -1227,7 +1235,7 @@ def lien_thong() -> None:
     deadline = time.monotonic() + 15
     while not (notes := kt_clerk.gql(INCOMING_NOTE, {"d": doc["id"]})["core_notifications"]):
         if time.monotonic() > deadline:
-            raise DemoFailed("văn thư Khoa Kinh tế chưa nhận thông báo văn bản đến mới")
+            raise DemoFailed("văn thư Trường Kinh tế chưa nhận thông báo văn bản đến mới")
         time.sleep(1)
     out = clerk.gql(DISPATCH_OUT, {"d": sent})["office_dispatches"]
     if [r["status"] for r in out] != ["delivered"] or not out[0]["delivered_at"]:
@@ -1247,15 +1255,15 @@ def lien_thong() -> None:
     ok(f"mã {code[:5]}-{code[5:]} (giao diện hiện cạnh văn bản đến) → khớp: {by_code['document']['symbol']} do"
        f" {by_code['document']['issuer_name']} phát hành; tra theo SHA-256 của tệp nhận được cũng khớp")
 
-    say(5, "Văn thư KT vào sổ — văn bản vào luồng văn bản đến bình thường của Khoa Kinh tế")
+    say(5, "Văn thư KT vào sổ — văn bản vào luồng văn bản đến bình thường của Trường Kinh tế")
     number = kt_clerk.gql("mutation ($id: uuid!) { registerIncoming(documentId: $id) { register_number } }",
                           {"id": doc["id"]})["registerIncoming"]["register_number"]
     kt_director.wait_task(doc["id"], "vbden.chiDao")
-    ok(f"số đến {number} trong sổ đến của Khoa Kinh tế; truongkhoakt có việc cho ý kiến chỉ đạo (vbden.chiDao)")
+    ok(f"số đến {number} trong sổ đến của Trường Kinh tế; truongkhoakt có việc cho ý kiến chỉ đạo (vbden.chiDao)")
     if clerk.gql("query ($id: uuid!) { office_documents_by_pk(id: $id) { id } }",
                  {"id": doc["id"]})["office_documents_by_pk"] is not None:
-        raise DemoFailed("Khoa CNTT đọc được văn bản đến của Khoa Kinh tế")
-    ok("Khoa CNTT không đọc được văn bản đến của Khoa Kinh tế — mỗi đơn vị chỉ thấy phần của mình")
+        raise DemoFailed("Trường CNTT & TT đọc được văn bản đến của Trường Kinh tế")
+    ok("Trường CNTT & TT không đọc được văn bản đến của Trường Kinh tế — mỗi đơn vị chỉ thấy phần của mình")
 
     say(6, "Sổ kiểm toán của cả hai đơn vị ghi lại — mỗi lãnh đạo đọc sổ của đơn vị mình")
     ours = director.gql(AUDIT_OF, {"ids": [link[0]["id"]]})["core_audit_log"]
@@ -1263,16 +1271,16 @@ def lien_thong() -> None:
     peek = kt_director.gql(AUDIT_OF, {"ids": [link[0]["id"], sent]})["core_audit_log"]
     if not {("office.dispatches", "insert"), ("office.dispatches", "update")} <= {(r["entity"], r["action"])
                                                                                   for r in ours}:
-        raise DemoFailed(f"sổ Khoa CNTT thiếu dòng liên thông: {ours}")
+        raise DemoFailed(f"sổ Trường CNTT & TT thiếu dòng liên thông: {ours}")
     copied = [r for r in theirs if (r["entity"], r["action"]) == ("core.files", "insert")]
     if not copied or not any((r["entity"], r["action"]) == ("office.documents", "insert") for r in theirs):
-        raise DemoFailed(f"sổ Khoa Kinh tế thiếu văn bản đến hoặc bản sao tệp: {theirs}")
+        raise DemoFailed(f"sổ Trường Kinh tế thiếu văn bản đến hoặc bản sao tệp: {theirs}")
     if peek:
-        raise DemoFailed(f"lãnh đạo Khoa Kinh tế đọc được sổ của Khoa CNTT: {peek}")
-    ok(f"sổ Khoa CNTT: {len(ours)} dòng office.dispatches (tạo trong giao dịch phát hành → delivered),"
+        raise DemoFailed(f"lãnh đạo Trường Kinh tế đọc được sổ của Trường CNTT & TT: {peek}")
+    ok(f"sổ Trường CNTT & TT: {len(ours)} dòng office.dispatches (tạo trong giao dịch phát hành → delivered),"
        f" từ dòng #{ours[0]['id']}")
-    ok(f"sổ Khoa Kinh tế: {len(theirs)} dòng — văn bản đến, vào sổ, bản sao tệp (người thực hiện:"
-       f" {copied[0]['actor_kind']}); lãnh đạo Khoa Kinh tế không đọc được dòng nào của Khoa CNTT")
+    ok(f"sổ Trường Kinh tế: {len(theirs)} dòng — văn bản đến, vào sổ, bản sao tệp (người thực hiện:"
+       f" {copied[0]['actor_kind']}); lãnh đạo Trường Kinh tế không đọc được dòng nào của Trường CNTT & TT")
 
     say(7, "Văn bản hạn chế không gửi được trong hệ thống")
     try:
@@ -1284,7 +1292,7 @@ def lien_thong() -> None:
     except RuntimeError as exc:
         if "documents_restricted_local" not in str(exc):
             raise DemoFailed(f"bị từ chối nhưng không vì ràng buộc documents_restricted_local: {exc}") from exc
-    ok("dự thảo hạn chế chọn Khoa Kinh tế → CSDL từ chối (documents_restricted_local); svc-workflow, svc-files cũng"
+    ok("dự thảo hạn chế chọn Trường Kinh tế → CSDL từ chối (documents_restricted_local); svc-workflow, svc-files cũng"
        " chặn — tệp hạn chế mã hóa theo khóa của đơn vị gửi, không rời đơn vị")
 
     print(f"\nXem trên giao diện (vanthukt): {PUBLIC_URL}/van-ban/{doc['id']} — chip \"Liên thông\", \"Nhận từ"
@@ -2869,7 +2877,8 @@ def ky_so() -> None:
     doc_id, took = issue_outgoing(staff, manager, director, clerk, {
         "type_code": "CV", "recipients": ["Phòng Đào tạo"],
         "summary": f"Về việc báo cáo kết quả tự đánh giá chương trình đào tạo ngành Kỹ thuật phần mềm (demo {tag})",
-        "body": "Khoa Công nghệ thông tin báo cáo kết quả tự đánh giá chương trình đào tạo ngành Kỹ thuật phần mềm.\n"
+        "body": "Trường Công nghệ thông tin và Truyền thông báo cáo kết quả tự đánh giá chương trình đào tạo ngành "
+                "Kỹ thuật phần mềm.\n"
                 "Đề nghị Phòng Đào tạo tổng hợp, báo cáo Ban Giám hiệu.",
     }, public=True)
     doc = clerk.gql(SIGNED_DOC, {"id": doc_id})["office_documents_by_pk"]
@@ -2945,7 +2954,8 @@ def ky_so() -> None:
     secret_id, _ = issue_outgoing(staff, manager, director, clerk, {
         "type_code": "CV", "recipients": ["Phòng Tổ chức cán bộ"], "restricted": True,
         "summary": f"Về việc danh sách đề nghị nâng lương trước hạn năm 2026 (demo {tag})",
-        "body": "Khoa Công nghệ thông tin gửi danh sách đề nghị nâng lương trước hạn năm 2026 (kèm theo).",
+        "body": "Trường Công nghệ thông tin và Truyền thông gửi danh sách đề nghị nâng lương trước hạn năm 2026 "
+                "(kèm theo).",
     }, public=False)
     secret = clerk.gql(SIGNED_DOC, {"id": secret_id})["office_documents_by_pk"]
     if secret["status"] != "issued" or not secret["files"]:
@@ -3332,7 +3342,7 @@ def che_pii() -> None:
 # số đếm, số giờ, văn bản hạn chế không tính; (c) bấm giờ 5 lần tìm lại văn bản đến cũ nhất qua /api/search, lần lượt,
 # không lượt khởi động: độ trễ hệ thống, không gồm thời gian người gõ, đọc; (d) chỉ so sánh định tính. Cột "trước"
 # luôn là "chưa đo" — chưa có đơn vị chạy thử. Cách đo, cách đọc: docs/so-lieu-sau.md.
-SL_ACCOUNT = "truongkhoa"              # lãnh đạo Khoa CNTT của seed (seed/users.csv)
+SL_ACCOUNT = "truongkhoa"              # lãnh đạo Trường CNTT & TT của seed (seed/users.csv)
 SL_RUNS = 5
 SL_POOL = 25                           # số văn bản đến cũ nhất để chọn ra 5 số ký hiệu khác nhau
 SL_LIMIT = 20                          # văn bản cần tìm phải nằm trong 20 kết quả đầu
@@ -3604,7 +3614,7 @@ def nap_lo() -> None:
     want, key, name = nap_lo_mau.expected(), f"demo-nap-lo-{tag}", f"van-ban-den-{tag}.ndjson"
     attached = sum(1 for r in rows if r.get("files"))
 
-    say(1, f"Văn thư Khoa Kinh tế gửi {len(rows)} văn bản đến (NDJSON) kèm zip {attached} tệp đính kèm, có"
+    say(1, f"Văn thư Trường Kinh tế gửi {len(rows)} văn bản đến (NDJSON) kèm zip {attached} tệp đính kèm, có"
            " Idempotency-Key")
     status, headers, job = send_batch(clerk, data, name, archive=archive, key=key)
     if status != 202 or headers.get("location") != f"/api/imports/{job['id']}" or job["total"] != len(rows):
@@ -3622,11 +3632,12 @@ def nap_lo() -> None:
             raise DemoFailed(f"lãnh đạo khoa gửi lô: {exc.status} {error_detail(exc)}") from exc
     try:
         call_json("GET", f"{IMPORTS_URL}/{job['id']}", headers=other.auth)
-        raise DemoFailed("văn thư Khoa CNTT đọc được lô của Khoa Kinh tế")
+        raise DemoFailed("văn thư Trường CNTT & TT đọc được lô của Trường Kinh tế")
     except HTTPError as exc:
         if exc.status != 404:
-            raise DemoFailed(f"văn thư Khoa CNTT đọc lô: {exc.status} {error_detail(exc)}") from exc
-    ok("truongkhoakt gửi lô → 403 forbidden (chỉ văn thư nạp lô); vanthu (Khoa CNTT) đọc lô → 404, như lô không có")
+            raise DemoFailed(f"văn thư Trường CNTT & TT đọc lô: {exc.status} {error_detail(exc)}") from exc
+    ok("truongkhoakt gửi lô → 403 forbidden (chỉ văn thư nạp lô); vanthu (Trường CNTT & TT) đọc lô → 404, như lô"
+       " không có")
 
     say(3, "svc-files xử lý nền theo mẻ — văn thư hỏi trạng thái tới khi xong")
     started = time.monotonic()
@@ -3842,7 +3853,7 @@ def log_tap_trung() -> None:
     doc_id, took = issue_outgoing(staff, manager, director, clerk, {
         "type_code": "CV", "recipients": ["Phòng Đào tạo"],
         "summary": f"Về việc tổng hợp nhật ký hệ thống theo mã yêu cầu (demo {tag})",
-        "body": "Khoa Công nghệ thông tin gửi Phòng Đào tạo kết quả thử log tập trung.",
+        "body": "Trường Công nghệ thông tin và Truyền thông gửi Phòng Đào tạo kết quả thử log tập trung.",
     }, public=False, request_id=rid)
     sent = time.monotonic()
     ok(f"X-Request-Id {rid}: APISIX giữ mã client gửi và trả lại ở header; phát hành xong trong {took:.1f} giây")
@@ -4420,8 +4431,8 @@ QT_CLIENT = f"app-{QT_NAME}"
 QT_CALLBACK = f"{PUBLIC_URL}/nghi-phep/dang-nhap"
 QT_API = f"{PUBLIC_URL}/api/workflow/nghi-phep"
 QT_PROCESS, QT_FORM_DON, QT_FORM_DUYET = "nghi-phep.don", "nghi-phep.don", "nghi-phep.duyet"
-# seed/users.csv, Khoa CNTT: giảng viên và trưởng Bộ môn KTPM cùng phòng; tổ trưởng Đào tạo là trưởng phòng khác của
-# cùng đơn vị (scripts/tests/test_nghi_phep.py kiểm theo tệp seed)
+# seed/users.csv, Trường CNTT & TT: giảng viên và trưởng Bộ môn KTPM cùng phòng; tổ trưởng Đào tạo là trưởng phòng
+# khác của cùng đơn vị (scripts/tests/test_nghi_phep.py kiểm theo tệp seed)
 QT_STAFF, QT_MANAGER, QT_OTHER = "giangvienktpm", "truongbmktpm", "totruongdt"
 # Dữ liệu sai và mã lỗi lõi phải trả, trùng ca thử dùng chung apps/nghi-phep/forms/*.cases.json (test kiểm)
 QT_BAD_RANGE = {"denNgay": "x-moc-range"}
@@ -4429,14 +4440,15 @@ QT_WRONG_TYPE, QT_BAD_TYPE = "nghi-mat", {"loai": "enum"}
 QT_WRONG_DECISION, QT_BAD_DECISION = "Đồng ý", {"quyetDinh": "enum"}
 
 
-def leave_request(today: Any, tag: str) -> dict[str, str]:
-    """Đơn hợp lệ theo forms/don.json: phép năm từ một tuần sau, ba ngày; lý do ở dạng NFC như form dọn."""
+def leave_request(today: Any, tag: str) -> dict[str, Any]:
+    """Đơn hợp lệ theo forms/don.json: phép năm từ một tuần sau, ba ngày, ba ngày làm việc — không quá 3 nên trưởng
+    phòng duyệt là xong, không thêm bước Hiệu trưởng; lý do ở dạng NFC như form dọn."""
     start = today + timedelta(days=7)
     return {"loai": "phep-nam", "tuNgay": start.isoformat(), "denNgay": (start + timedelta(days=2)).isoformat(),
-            "lyDo": unicodedata.normalize("NFC", f"Về quê dự đám cưới em gái ({tag})")}
+            "soNgayLam": 3, "lyDo": unicodedata.normalize("NFC", f"Về quê dự đám cưới em gái ({tag})")}
 
 
-def bad_range(req: dict[str, str]) -> dict[str, str]:
+def bad_range(req: dict[str, Any]) -> dict[str, Any]:
     """Cùng đơn, đến ngày trước từ ngày: lõi phải trả 422 {"denNgay": "x-moc-range"}."""
     return {**req, "tuNgay": req["denNgay"], "denNgay": req["tuNgay"]}
 
@@ -4464,15 +4476,17 @@ def poison_copy(target: pathlib.Path) -> pathlib.Path:
     return target / "app.yaml"
 
 
-def qt_call(token: str, method: str, path: str, data: Any = None) -> tuple[int, Any]:
-    """API quy trình chung của lõi, gọi như trang (apps/nghi-phep/public/don.js) → (mã HTTP, thân JSON hoặc None)."""
+def qt_call(token: str, method: str, path: str, data: Any = None, *, app: str = QT_NAME) -> tuple[int, Any]:
+    """API quy trình chung của lõi cho ứng dụng app (mặc định nghi-phep), gọi như trang (apps/nghi-phep/public/don.js)
+    → (mã HTTP, thân JSON hoặc None)."""
     headers = {"Authorization": f"Bearer {token}", "Accept": "application/json"}
     body = None
     if data is not None:
         body = json.dumps({"data": data}, ensure_ascii=False).encode()
         headers["Content-Type"] = "application/json"
     try:
-        status, _, raw = request(method, f"{QT_API}{path}", data=body, headers=headers)
+        api = QT_API if app == QT_NAME else f"{PUBLIC_URL}/api/workflow/{app}"
+        status, _, raw = request(method, f"{api}{path}", data=body, headers=headers)
     except HTTPError as exc:
         status, raw = exc.status, exc.body.encode()
     try:
@@ -4481,36 +4495,38 @@ def qt_call(token: str, method: str, path: str, data: Any = None) -> tuple[int, 
         return status, None
 
 
-def qt_ok(token: str, method: str, path: str, data: Any = None, *, want: int = 200) -> Any:
-    status, body = qt_call(token, method, path, data)
+def qt_ok(token: str, method: str, path: str, data: Any = None, *, want: int = 200, app: str = QT_NAME) -> Any:
+    status, body = qt_call(token, method, path, data, app=app)
     if status != want:
-        raise DemoFailed(f"{method} /api/workflow/{QT_NAME}{path} trả {status} (cần {want}): {json.dumps(body)[:300]}")
+        raise DemoFailed(f"{method} /api/workflow/{app}{path} trả {status} (cần {want}): {json.dumps(body)[:300]}")
     return body
 
 
-def qt_list(token: str, path: str) -> list[dict[str, Any]]:
+def qt_list(token: str, path: str, *, app: str = QT_NAME) -> list[dict[str, Any]]:
     """GET một danh sách của API chung (/processes, /tasks): phải là mảng các đối tượng."""
-    body = qt_ok(token, "GET", path)
+    body = qt_ok(token, "GET", path, app=app)
     if not isinstance(body, list) or not all(isinstance(x, dict) for x in body):
-        raise DemoFailed(f"GET /api/workflow/{QT_NAME}{path} phải trả một mảng: {json.dumps(body)[:300]}")
+        raise DemoFailed(f"GET /api/workflow/{app}{path} phải trả một mảng: {json.dumps(body)[:300]}")
     return body
 
 
-def qt_login(username: str, browser: Any = None) -> str:
+def qt_login(username: str, browser: Any = None, *, app: str = QT_NAME) -> str:
     """Đăng nhập như trang (apps/nghi-phep/public/auth.js): code + PKCE S256, response_mode=fragment, client
-    app-nghi-phep. Phiên SSO có sẵn thì Keycloak chuyển thẳng về; chưa có thì gõ mật khẩu, rồi mã TOTP nếu Keycloak hỏi
-    (trưởng phòng — mã tính từ MOC_DEMO_TOTP_SECRET như make seed cài) → access token."""
+    app-<app> (mặc định app-nghi-phep). Phiên SSO có sẵn thì Keycloak chuyển thẳng về; chưa có thì gõ mật khẩu, rồi mã
+    TOTP nếu Keycloak hỏi (trưởng phòng — mã tính từ MOC_DEMO_TOTP_SECRET như make seed cài) → access token."""
     import html
     import urllib.parse
 
     from demo_ca_nhan import Browser, exchange
     from moc_env import _otp_counter, totp_at
 
+    client = QT_CLIENT if app == QT_NAME else f"app-{app}"
+    callback = QT_CALLBACK if app == QT_NAME else f"{PUBLIC_URL}/{app}/dang-nhap"
     browser = browser or Browser()
     verifier = base64.urlsafe_b64encode(uuid.uuid4().bytes + uuid.uuid4().bytes).rstrip(b"=").decode()
     challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
     state = uuid.uuid4().hex
-    query = urllib.parse.urlencode({"client_id": QT_CLIENT, "redirect_uri": QT_CALLBACK, "response_type": "code",
+    query = urllib.parse.urlencode({"client_id": client, "redirect_uri": callback, "response_type": "code",
                                     "response_mode": "fragment", "scope": "openid profile", "state": state,
                                     "code_challenge": challenge, "code_challenge_method": "S256"})
     resp = browser.opener.open(f"{PUBLIC_URL}/realms/{ENV.get('MOC_REALM', 'moc')}/protocol/openid-connect/auth?"
@@ -4518,12 +4534,12 @@ def qt_login(username: str, browser: Any = None) -> str:
     otp_sent = 0
     for _ in range(6):
         url = urllib.parse.urlsplit(resp.geturl())
-        if url.path == urllib.parse.urlsplit(QT_CALLBACK).path:
+        if url.path == urllib.parse.urlsplit(callback).path:
             break
         page = resp.read().decode(errors="replace")
         form = re.search(r'<form[^>]*\saction="([^"]+)"', page)
         if form is None:
-            raise DemoFailed(f"{username}: Keycloak không chuyển về {QT_CALLBACK}, cũng không hỏi đăng nhập "
+            raise DemoFailed(f"{username}: Keycloak không chuyển về {callback}, cũng không hỏi đăng nhập "
                              f"({url.path})")
         if 'name="otp"' in page:
             if not ENV.get("MOC_DEMO_TOTP_SECRET") or otp_sent >= 3:
@@ -4541,8 +4557,8 @@ def qt_login(username: str, browser: Any = None) -> str:
                                    data=urllib.parse.urlencode(fields).encode())
     params = urllib.parse.parse_qs(urllib.parse.urlsplit(resp.geturl()).fragment)
     if "code" not in params or params.get("state") != [state]:
-        raise DemoFailed(f"{username}: {QT_CLIENT} không nhận được mã cấp quyền đúng state sau khi đăng nhập")
-    return exchange(QT_CLIENT, QT_CALLBACK, params["code"][0], verifier)["access_token"]
+        raise DemoFailed(f"{username}: {client} không nhận được mã cấp quyền đúng state sau khi đăng nhập")
+    return exchange(client, callback, params["code"][0], verifier)["access_token"]
 
 
 def task_of(tasks: Any, process_id: str) -> dict[str, Any] | None:
@@ -4688,6 +4704,19 @@ def quy_trinh() -> None:
         raise DemoFailed(f"việc duyệt đơn {pid} vẫn còn trong danh sách của {QT_MANAGER}")
     ok(f"422 {json.dumps(QT_BAD_DECISION)}; rồi 204 — \"Đơn của tôi\": kết thúc lúc {done['endedAt']}, quyết định "
        "dong-y; việc không còn")
+    # #325: đơn thứ hai người gửi tự hủy qua cổng (WAF chỉ cho DELETE ở đường này, luật 10099); người khác hủy → 404
+    pid2 = (qt_ok(staff, "POST", f"/processes/{QT_PROCESS}", leave_request(today, f"{tag}-huy"), want=201)
+            or {}).get("id")
+    for who_, token, target, want in ((QT_MANAGER, manager, pid2, 404), (QT_STAFF, staff, pid2, 204),
+                                      (QT_STAFF, staff, pid2, 409), (QT_STAFF, staff, pid, 409)):
+        status, body = qt_call(token, "DELETE", f"/processes/{target}")
+        if status != want:
+            raise DemoFailed(f"{who_} hủy đơn {target}: cần {want}, nhận {status} {json.dumps(body)[:300]}")
+    page = qt_list(staff, "/processes?limit=1")
+    if [(p.get("id"), p.get("cancelled")) for p in page] != [(pid2, True)] or task_of(qt_list(manager, "/tasks"), pid2):
+        raise DemoFailed(f"đơn {pid2} vừa hủy phải đứng đầu trang limit=1 với cancelled, việc duyệt mất theo: {page}")
+    ok(f"đơn thứ hai {pid2}: {QT_MANAGER} hủy → 404; người gửi hủy → 204, lần hai → 409, đơn đã duyệt → 409; "
+       "trang limit=1 chỉ có đơn đó, cancelled; việc duyệt mất theo")
 
     say(8, f"Chạy lại moc app install {QT_MANIFEST}: không đổi gì")
     container, digest, versions = app_container(QT_NAME), state_digest(), qt_versions()
@@ -4722,12 +4751,147 @@ def quy_trinh() -> None:
     ok("không tệp nào được theo dõi trong git đổi; không tệp mới ngoài .gitignore")
 
 
+LG_MANIFEST = "apps/lich-giang/app.yaml"
+LG_NAME, LG_PATH = "lich-giang", "/lich-giang/"
+LG_PROCESS = "lich-giang.don"
+LG_FORMS = {"lich-giang.don": "don", "lich-giang.bo-mon": "bo-mon", "lich-giang.khoa": "khoa"}
+# seed/users.csv, Trường CNTT & TT: giảng viên, trưởng Bộ môn KTPM; lãnh đạo khoa; tổ trưởng Đào tạo (trưởng phòng khác)
+LG_STAFF, LG_HEAD, LG_DEAN, LG_OTHER = "giangvienktpm", "truongbmktpm", "truongkhoa", "totruongdt"
+
+
+def teaching_change(today: Any, tag: str, kind: str = "doi-lich") -> dict[str, str]:
+    """Đề nghị hợp lệ theo apps/lich-giang/forms/don.json: buổi hai ngày nữa dời sang năm ngày nữa (dạy bù: buổi tuần
+    trước bù vào ngày mai)."""
+    old, new = (today + timedelta(days=2), today + timedelta(days=5)) if kind == "doi-lich" \
+        else (today - timedelta(days=7), today + timedelta(days=1))
+    return {"loai": kind, "hocPhan": "Phát triển phần mềm nguồn mở", "lopHocPhan": "20261IT6060001",
+            "ngayCu": old.isoformat(), "tietCu": "1-3", "ngayMoi": new.isoformat(), "tietMoi": "7-9",
+            "phongMoi": "A1-301", "lyDo": unicodedata.normalize("NFC", f"Dự hội thảo khoa học ({tag})")}
+
+
+def lich_giang() -> None:
+    from demo_ca_nhan import claims_of
+
+    print("Ứng dụng ngành Đổi, bù lịch giảng (apps/lich-giang, Tầng 3): cắm một lệnh, hai cấp duyệt trên động cơ quy "
+          "trình của lõi; không sửa tệp nào của lõi")
+    need_sources("lich-giang", LG_MANIFEST, f"apps/{LG_NAME}/forms")
+    listed = json.loads(moc_app("list", "--json"))["apps"]
+    if any(a["name"] == LG_NAME and (a["installed"] or a["removing"]) for a in listed):
+        moc_app("remove", LG_NAME)
+        print("   (gỡ bản cài từ lần chạy trước)")
+    git_before = git_state()
+    tag = uuid.uuid4().hex[:6].upper()
+    call = functools.partial(qt_call, app=LG_NAME)
+    listing = functools.partial(qt_list, app=LG_NAME)
+
+    def wait_task(token: str, pid: str) -> dict[str, Any] | None:
+        deadline = time.monotonic() + 20
+        while True:
+            task = task_of(listing(token, "/tasks"), pid)
+            if task or time.monotonic() > deadline:
+                return task
+            time.sleep(1)
+
+    def wait_ended(token: str, pid: str) -> dict[str, Any] | None:
+        deadline = time.monotonic() + 10
+        while True:
+            done = next((p for p in listing(token, "/processes") if p.get("id") == pid and p.get("endedAt")), None)
+            if done or time.monotonic() > deadline:
+                return done
+            time.sleep(1)
+
+    say(1, f"moc app install {LG_MANIFEST} — một lệnh: trang, client, BPMN hai cấp duyệt và ba form lên lõi")
+    started = time.monotonic()
+    print("\n".join(f"   {ln}" for ln in moc_app("install", LG_MANIFEST).strip().splitlines()))
+    status, _, body = request("GET", f"{PUBLIC_URL}{LG_PATH}")
+    config = json.loads(request("GET", f"{PUBLIC_URL}{LG_PATH}config.json")[2])
+    if not app_container(LG_NAME) or app_clients(LG_NAME) != [f"app-{LG_NAME}"] or status != 200 \
+            or "Đổi, bù lịch giảng" not in body.decode() or config.get("clientId") != f"app-{LG_NAME}":
+        raise DemoFailed(f"sau khi cài: container {app_container(LG_NAME)}, client {app_clients(LG_NAME)}, "
+                         f"{LG_PATH} {status}, config {config}")
+    ok(f"xong sau {time.monotonic() - started:.0f} giây: container app-{LG_NAME}, client app-{LG_NAME}; {LG_PATH} 200")
+
+    say(2, f"{LG_STAFF} đăng nhập (PKCE, client app-{LG_NAME}): ba form lấy từ lõi đúng tệp của ứng dụng")
+    staff = qt_login(LG_STAFF, app=LG_NAME)
+    if claims_of(staff).get("azp") != f"app-{LG_NAME}":
+        raise DemoFailed(f"token của trang có azp {claims_of(staff).get('azp')}")
+    for key, name in LG_FORMS.items():
+        status, served = call(staff, "GET", f"/forms/{key}")
+        mine = json.loads((ROOT / "apps" / LG_NAME / "forms" / f"{name}.json").read_text(encoding="utf-8"))
+        if status != 200 or not isinstance(served, dict) or served.get("properties") != mine["properties"]:
+            raise DemoFailed(f"GET /forms/{key} trả {status}, không đúng forms/{name}.json của ứng dụng")
+    ok(f"azp app-{LG_NAME}; {', '.join(LG_FORMS)} đúng JSON Schema trong forms/")
+
+    say(3, "Giảng viên gửi hai đề nghị: ngày dạy mới đã qua → 422; đổi lịch, dạy bù → quy trình chạy")
+    today = datetime.now(timezone(timedelta(hours=7))).date()
+    doi, bu = teaching_change(today, tag), teaching_change(today, tag, "day-bu")
+    status, body = call(staff, "POST", f"/processes/{LG_PROCESS}", {**doi, "ngayMoi": (today - timedelta(days=1))
+                                                                     .isoformat()})
+    if status != 422 or (body or {}).get("errors") != {"ngayMoi": "x-moc-date"}:
+        raise DemoFailed(f"ngày dạy mới đã qua: cần 422 {{\"ngayMoi\": \"x-moc-date\"}}, nhận {status} {body}")
+    pid_doi = (qt_ok(staff, "POST", f"/processes/{LG_PROCESS}", doi, want=201, app=LG_NAME) or {}).get("id")
+    pid_bu = (qt_ok(staff, "POST", f"/processes/{LG_PROCESS}", bu, want=201, app=LG_NAME) or {}).get("id")
+    if not pid_doi or not pid_bu:
+        raise DemoFailed(f"gửi đề nghị không trả id: {pid_doi}, {pid_bu}")
+    ok(f"422 {{\"ngayMoi\": \"x-moc-date\"}}; 201 hai đề nghị {pid_doi}, {pid_bu}")
+
+    say(4, f"Cấp 1: trưởng bộ môn ({LG_HEAD}) thấy cả hai; phòng khác ({LG_OTHER}), lãnh đạo khoa ({LG_DEAN}) chưa")
+    head = qt_login(LG_HEAD, app=LG_NAME)
+    tasks = {pid: wait_task(head, pid) for pid in (pid_doi, pid_bu)}
+    if any(not t or t.get("formKey") != "lich-giang.bo-mon" for t in tasks.values()):
+        raise DemoFailed(f"{LG_HEAD} phải thấy hai việc lich-giang.bo-mon: {tasks}")
+    other, dean = qt_login(LG_OTHER, app=LG_NAME), qt_login(LG_DEAN, app=LG_NAME)
+    for who_, token in ((LG_OTHER, other), (LG_DEAN, dean)):
+        seen = listing(token, "/tasks")
+        if task_of(seen, pid_doi) or task_of(seen, pid_bu):
+            raise DemoFailed(f"{who_} thấy việc của bước bộ môn")
+    ok(f"{LG_HEAD}: hai việc \"{tasks[pid_doi].get('name')}\"; {LG_OTHER}, {LG_DEAN} không thấy")
+
+    say(5, "Bộ môn không đồng ý đề nghị dạy bù → dừng, khoa không nhận; đồng ý đề nghị đổi lịch → chuyển lên khoa")
+    qt_ok(head, "POST", f"/tasks/{tasks[pid_bu]['id']}", {"quyetDinhBoMon": "tu-choi", "ghiChuBoMon": "Trùng lịch thi"},
+          want=204, app=LG_NAME)
+    note = unicodedata.normalize("NFC", f"Phòng A1-301 trống buổi chiều ({tag})")
+    qt_ok(head, "POST", f"/tasks/{tasks[pid_doi]['id']}", {"quyetDinhBoMon": "dong-y", "ghiChuBoMon": note},
+          want=204, app=LG_NAME)
+    stopped = wait_ended(staff, pid_bu)
+    if not stopped or (stopped.get("data") or {}).get("quyetDinhBoMon") != "tu-choi":
+        raise DemoFailed(f"đề nghị {pid_bu} phải kết thúc ở bộ môn: {stopped}")
+    faculty = wait_task(dean, pid_doi)
+    if not faculty or faculty.get("formKey") != "lich-giang.khoa" \
+            or (faculty.get("data") or {}).get("ghiChuBoMon") != note or task_of(listing(dean, "/tasks"), pid_bu):
+        raise DemoFailed(f"{LG_DEAN} phải thấy việc lich-giang.khoa của {pid_doi} kèm ý kiến bộ môn, không thấy "
+                         f"{pid_bu}: {faculty}")
+    ok(f"{pid_bu} kết thúc: bộ môn không đồng ý; {LG_DEAN}: việc \"{faculty.get('name')}\" kèm ghi chú bộ môn")
+
+    say(6, f"Cấp 2: {LG_DEAN} phê duyệt → đề nghị đổi lịch kết thúc, đã duyệt; việc không còn ở ai")
+    qt_ok(dean, "POST", f"/tasks/{faculty['id']}", {"quyetDinhKhoa": "dong-y"}, want=204, app=LG_NAME)
+    done = wait_ended(staff, pid_doi)
+    data = (done or {}).get("data") or {}
+    if data.get("quyetDinhBoMon") != "dong-y" or data.get("quyetDinhKhoa") != "dong-y":
+        raise DemoFailed(f"đề nghị {pid_doi} phải kết thúc với cả hai cấp đồng ý: {done}")
+    if task_of(listing(dean, "/tasks"), pid_doi) or task_of(listing(head, "/tasks"), pid_doi):
+        raise DemoFailed(f"việc của đề nghị {pid_doi} vẫn còn")
+    ok(f"\"Đề nghị của tôi\": {pid_doi} kết thúc lúc {done['endedAt']}, bộ môn và khoa đồng ý")
+
+    say(7, f"moc app remove {LG_NAME}: trang, client, container mất; tệp của lõi không đổi")
+    print("\n".join(f"   {ln}" for ln in moc_app("remove", LG_NAME).strip().splitlines()))
+    status, _ = call(staff, "GET", "/processes")
+    if app_container(LG_NAME) or app_clients(LG_NAME) or status == 200:
+        raise DemoFailed(f"sau khi gỡ còn container {app_container(LG_NAME)}, client {app_clients(LG_NAME)}, API "
+                         f"{status}")
+    git_after = git_state()
+    if git_before is not None and git_after != git_before:
+        raise DemoFailed("cây mã nguồn đổi trong lúc cài/gỡ:\n" + git_after)
+    ok(f"không container, client; API trả {status}; "
+       + ("không tệp nào được theo dõi trong git đổi" if git_before is not None else "bản cài: bỏ qua so git"))
+
+
 DEMOS = {"nong-lanh": nong_lanh, "kiem-dich": kiem_dich, "han-che": han_che, "ket-bi-mat": ket_bi_mat,
          "tu-phuc-hoi": tu_phuc_hoi, "pha-he": pha_he, "it-ot": it_ot, "lien-thong": lien_thong,
          "doc-van-ban": doc_van_ban, "do-doc-van-ban": do_doc_van_ban, "hoi-dap": hoi_dap, "do-hoi-dap": do_hoi_dap,
          "giao-viec": giao_viec, "do-giao-viec": do_giao_viec, "ky-so": ky_so, "che-pii": che_pii,
          "do-so-lieu-sau": do_so_lieu_sau, "nap-lo": nap_lo, "log-tap-trung": log_tap_trung,
-         "cai-ung-dung": cai_ung_dung, "quy-trinh": quy_trinh, "canh-bao": canh_bao}
+         "cai-ung-dung": cai_ung_dung, "quy-trinh": quy_trinh, "lich-giang": lich_giang, "canh-bao": canh_bao}
 
 
 def main(argv: list[str] | None = None) -> int:

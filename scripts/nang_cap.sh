@@ -34,6 +34,7 @@ SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 # RAM trống tối thiểu: dựng image bản mới khi bản cũ còn chạy, rồi chạy cả hệ thống (lần nâng 1.1.0 ngày 25/10)
 MIN_RAM_MB=${MOC_NANG_CAP_RAM_MB:-2000}
 DEST=""
+SMOKE=co         # co | khong: kiểm có chạy smoke không (smoke_mode)
 PHASE=truoc      # truoc: chưa đổi gì | giua: đã dừng trang hoặc đang cài | kiem: đã chạy, đang kiểm
 NEXT=""          # lệnh nên chạy nếu dừng ở giữa
 FAILS=()
@@ -70,6 +71,21 @@ use_install() {
   [ -n "${1:-}" ] || usage
   [ -f "$1/.moc-install" ] || die "$1 không phải bản cài Signet (không có .moc-install) — cài lần đầu: make install"
   DEST="$(cd "$1" && pwd -P)"
+  SMOKE=$(smoke_mode) || die "MOC_NANG_CAP_SMOKE=$SMOKE: chỉ nhận co, khong hoặc để trống"
+}
+
+# Smoke đăng nhập bằng tài khoản mẫu qua client moc-cli và ghi văn bản thử (#491). MOC_NANG_CAP_SMOKE (môi trường, không
+# thì .env của bản cài như reconciler đọc): co là chạy, khong là bỏ; để trống thì chạy khi bản cài bật client moc-cli
+# (MOC_CLI_CLIENT_ENABLED=true như máy demo), bỏ khi tắt như máy có dữ liệu thật (docs/trien-khai.md mục 3)
+smoke_mode() {
+  local v="${MOC_NANG_CAP_SMOKE:-}"
+  [ -n "$v" ] || v=$(sed -n 's/^MOC_NANG_CAP_SMOKE=//p' "$DEST/.env" 2>/dev/null | tail -n 1)
+  case "$v" in
+    co | khong) echo "$v" ;;
+    "") [ "$(sed -n 's/^MOC_CLI_CLIENT_ENABLED=//p' "$DEST/.env" 2>/dev/null | tail -n 1)" = true ] \
+          && echo co || echo khong ;;
+    *) echo "$v"; return 1 ;;
+  esac
 }
 
 # Phiên bản make install sẽ gắn cho một thư mục mã nguồn — như src_version của scripts/install.sh (bản cũ không có
@@ -86,6 +102,15 @@ installed_version() { awk '/^Signet / { print $2; exit }' "$DEST/VERSION"; }
 in_dest() { (cd "$DEST" && "$@"); }
 
 running() { docker ps -q --filter "label=com.docker.compose.project.working_dir=$DEST"; }
+
+# Dừng svc-files trước, chờ quá một lượt thu (scrape_interval 15 giây) rồi mới dừng cả trang: lượt thu trượt làm
+# Prometheus đánh dấu hết hạn mọi chuỗi của nó. Dừng thẳng thì không có dấu đó, Prometheus chạy lại còn trả
+# moc_component_up của bản trước 5 phút, smoke của bản kế (lùi thì là smoke của bản cũ) trượt (#576)
+stop_site() {
+  in_dest docker compose stop svc-files
+  sleep 20
+  in_dest docker compose down
+}
 
 # Đủ RAM, không có reconciler chạy xen — kiểm trước khi đổi gì
 preflight() {
@@ -131,12 +156,14 @@ services() { in_dest docker compose ps --services --status running | sort; }
 
 # Image dựng sẵn bản mới cần (postgres, hasura, … và image của profile thêm đang bật như tunnel, iot) mà máy chưa có:
 # kéo trước khi dừng trang để lúc dừng không phải chờ tải, lỗi mạng thì dừng ở đây khi chưa đổi gì. Danh sách theo
-# profile và .env của bản cài như lúc docker compose up ở đó; bỏ moc/* (vừa dựng, hoặc ot-sensor dùng lại image đó)
+# profile và .env của bản cài như lúc docker compose up ở đó; bỏ moc/* (vừa dựng, hoặc ot-sensor dùng lại image đó).
+# .env của mã nguồn đứng trước (tệp sau đè): khóa bản mới thêm mà .env cũ chưa có (make install mới nối vào) không làm
+# ${X:?} dừng compose ở bước chỉ đọc tên image này (#566)
 pull_missing() {
   local profiles images img
   profiles=$(sed -n 's/^COMPOSE_PROFILES=//p' "$DEST/.env" | tail -n 1)
   images=$(cd "$SRC" && MOC_VERSION="$1" COMPOSE_PROFILES="${profiles:-core,app}" COMPOSE_FILE=docker-compose.yml \
-    docker compose --env-file "$DEST/.env" config --images)
+    docker compose --env-file "$SRC/.env" --env-file "$DEST/.env" config --images)
   while read -r img; do
     case "$img" in "" | moc/*) continue ;; esac
     docker image inspect "$img" >/dev/null 2>&1 || docker pull -q "$img"
@@ -221,7 +248,12 @@ kiem_all() {
   check "dịch vụ khỏe" check_health
   check "client, theme, user profile của realm" check_realm
   check "sổ kiểm toán, mốc neo" in_dest python3 scripts/moc.py audit verify
-  check "smoke" check_smoke
+  if [ "$SMOKE" = co ]; then
+    check "smoke" check_smoke
+  else
+    step "Kiểm: smoke"
+    echo "-> bỏ qua: smoke cần tài khoản mẫu và ghi dữ liệu thử (MOC_NANG_CAP_SMOKE=co để chạy)"
+  fi
 }
 
 report() {
@@ -270,7 +302,7 @@ print(max(r["run"] for r in json.load(sys.stdin)["runs"] if r["complete"]))')
   PHASE=giua
   NEXT="$0 lui $DEST <mã nguồn Signet $old> $run"
   step "Dừng trang"
-  in_dest docker compose down
+  stop_site
   step "Cài $new"
   (cd "$SRC" && MOC_VERSION="$new" make install PREFIX="$DEST")
   step "Chạy (Hasura áp migration mới)"
@@ -311,7 +343,7 @@ sys.exit(0 if any(r["run"] == sys.argv[1] and r["complete"] for r in json.load(s
   NEXT="$0 lui $DEST $old_src $run   # chạy lại được"
   [ -f "$old_src/.env" ] || (cd "$old_src" && make env)
   step "Dừng trang"
-  in_dest docker compose down
+  stop_site
   step "Cài lại $ver"
   (cd "$old_src" && MOC_VERSION="$ver" make install PREFIX="$DEST")
   step "Khôi phục lượt $run: dừng, thay CSDL, tệp, két rồi chạy lại"

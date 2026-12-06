@@ -4,7 +4,7 @@ Signet chia hai tầng. Tầng 1 là lõi không giao diện: định danh (Keyc
 (PostgreSQL + Hasura), tệp và kiểm dịch (`svc-files`), quy trình (`svc-workflow`, Flowable), sổ kiểm toán chuỗi băm.
 Tầng 2 là ứng dụng, gọi lõi qua cổng như mọi client khác. Văn phòng điện tử (`apps/office`) là ứng dụng đầu tiên.
 
-Có hai cách cắm thêm một ứng dụng:
+Có ba cách cắm thêm một ứng dụng:
 
 - **Một lệnh, không sửa tệp nào của lõi** (mục 1): viết `apps/<thư mục>/app.yaml` rồi
   `python3 scripts/moc.py app install apps/<thư mục>/app.yaml`. Ví dụ: **Bảng tin đơn vị** (`apps/bang-tin`), ứng
@@ -12,6 +12,9 @@ Có hai cách cắm thêm một ứng dụng:
 - **Làm tay** (mục 3, giữ làm tham chiếu): sửa realm, route, compose, thêm migration và metadata vào lõi — cách đã
   dùng cho **Không gian cá nhân P.A.R.A** (`apps/ca-nhan`), ứng dụng thứ hai. Cách này vẫn cần cho ứng dụng muốn
   thành một phần của lõi (cùng phiên bản, cùng bản cài, có trong mọi bản chạy).
+- **Sinh từ bảng, không viết máy chủ** (mục 8): người vận hành nền tảng tạo bảng trong Supabase Studio; PostgREST sinh
+  ngay REST API `/rest/v1/<bảng>` và OpenAPI; trang chung `/sinh` dựng danh sách và biểu mẫu từ OpenAPI đó. Ví dụ:
+  **Quản lý yêu cầu** (bảng `sinh.yeu_cau`). Chưa có quy trình duyệt cho cách này.
 
 ## 1. Một lệnh: `moc app install`
 
@@ -30,8 +33,9 @@ Keycloak, Docker, `svc-workflow`.
 
 Người dùng thấy ứng dụng đã cài ở trang **Danh mục ứng dụng** của Văn phòng điện tử (`/ung-dung`, mục "Ứng dụng" ở
 thanh bên, mọi vai trò): tên, mô tả (`description` của manifest), nút Mở tới `/<đường>/`, phiên bản, lúc cài, cùng hai
-ứng dụng có sẵn trong lõi (Văn phòng điện tử, Không gian cá nhân — phiên bản lõi lấy từ `/api/status`). Lãnh đạo, quản
-trị đơn vị thấy thêm **băm manifest** (SHA-256 các byte của `app.yaml` lúc cài — so với `sha256sum
+ứng dụng có sẵn trong lõi (Văn phòng điện tử, Không gian cá nhân — phiên bản lõi lấy từ `/api/status`) và Wiki nội bộ
+khi profile `wiki` đang chạy (trang gọi được `/wiki/health.php`; phiên bản là của DokuWiki). Lãnh đạo, quản trị đơn vị
+thấy thêm **băm manifest** (SHA-256 các byte của `app.yaml` lúc cài — so với `sha256sum
 apps/<thư mục>/app.yaml` để biết bản đang cài đúng bản đã duyệt; nút chép đủ 64 ký tự) và ứng dụng **đã gỡ**. Trang
 đọc khung nhìn `core.app_catalog` (migration `1792281603400`): 9 cột của `core.apps`, không có manifest (image, cổng,
 healthcheck, biến môi trường, cổng webhook), không schema; `core.apps` vẫn không vào GraphQL; không vai trò nào ghi.
@@ -231,12 +235,12 @@ chạy (bước CI ở phần `luong-chinh` của job `chay-thu`).
 `make demo-cai-ung-dung` (cần `make seed`): `--dry-run` không đổi gì; cài; mở `/bang-tin/` qua APISIX; đăng nhập Văn
 phòng điện tử rồi vào Bảng tin không hỏi lại mật khẩu; câu GraphQL của trang chạy trên bảng của ứng dụng; Danh mục ứng
 dụng của chuyên viên có Bảng tin, chuyên viên không đọc được băm manifest; văn thư vào sổ một văn bản đến thường và một
-văn bản hạn chế → lãnh đạo khoa thấy tin của văn bản thường, văn bản hạn chế không có trong luồng sự kiện; từ trong
+văn bản hạn chế → lãnh đạo đơn vị thấy tin của văn bản thường, văn bản hạn chế không có trong luồng sự kiện; từ trong
 container `app-bang-tin` chỉ mở được kết nối tới `apisix:9080` (Keycloak, Hasura, PostgreSQL, svc-files: không),
 `POST /su-kien/bang-tin` ở cổng công khai trả 404; cài lại không tạo gì mới (cùng container, `.moc-apps/` không đổi
-một byte; băm manifest lãnh đạo khoa thấy = `sha256sum apps/bang-tin/app.yaml`, lúc cài, lúc cập nhật không đổi); gỡ →
+một byte; băm manifest lãnh đạo đơn vị thấy = `sha256sum apps/bang-tin/app.yaml`, lúc cài, lúc cập nhật không đổi); gỡ →
 route, client, trigger, container mất, dữ liệu còn, tệp chạy APISIX giống hệt tệp lõi, Danh mục ứng dụng: chuyên viên
-không còn thấy Bảng tin, lãnh đạo khoa thấy "Đã gỡ"; cuối cùng `git status` trước và sau giống hệt và
+không còn thấy Bảng tin, lãnh đạo đơn vị thấy "Đã gỡ"; cuối cùng `git status` trước và sau giống hệt và
 `git diff --stat` trống.
 
 ### 1.9. Giới hạn và rủi ro
@@ -336,9 +340,10 @@ chỉ nhận đúng những gì một quy trình duyệt cần; mọi thứ khá
 
 | Phần | Nhận | Không nhận |
 |---|---|---|
-| Phần tử | `definitions`, `process` (đúng một mỗi tệp), `startEvent` (đúng một), `endEvent`, `userTask`, `exclusiveGateway`, `parallelGateway`, `sequenceFlow`, `conditionExpression`, `documentation`; sơ đồ BPMN DI (`bpmndi`, `dc`, `di` theo namespace, tiền tố gì cũng được) | `scriptTask`, `serviceTask`, `sendTask`, `receiveTask`, `businessRuleTask`, `callActivity`, `subProcess`, `boundaryEvent`, timer, message, signal, `extensionElements`, listener, mọi phần tử của namespace khác |
+| Phần tử | `definitions`, `process` (đúng một mỗi tệp), `startEvent` (đúng một), `endEvent`, `userTask`, `exclusiveGateway`, `parallelGateway`, `sequenceFlow`, `conditionExpression`, `documentation`, `boundaryEvent` chứa `timerEventDefinition` chứa `timeDuration` (#325); sơ đồ BPMN DI (`bpmndi`, `dc`, `di` theo namespace, tiền tố gì cũng được) | `scriptTask`, `serviceTask`, `sendTask`, `receiveTask`, `businessRuleTask`, `callActivity`, `subProcess`, `boundaryEvent` không phải timer, `timeDate`, `timeCycle`, message, signal, `extensionElements`, listener, mọi phần tử của namespace khác |
 | Thuộc tính | Chỉ các thuộc tính liệt kê cho từng phần tử, giá trị theo mẫu hẹp (id, số, chữ không có `${`/`#{`) | `flowable:class`, `expression`, `delegateExpression`, `resultVariable`, `skipExpression`… và mọi thuộc tính `activiti:` |
-| Điều kiện | `${bien == 'chuoi'}`, `!=`, nối bằng `&&` hoặc `||`; biến là trường **bắt buộc** của một form trong manifest | Gọi hàm, thuộc tính, ngoặc, số, `#{…}` |
+| Điều kiện | `${bien == 'chuoi'}`, `!=`, nối bằng `&&` hoặc `||`; biến là trường **bắt buộc** của một form trong manifest. So theo kiểu trường của form (#325): trường số so với số viết liền (`${soNgayLam > 3}`, cả `<`, `<=`, `>=`, `==`, `!=`), trường `format: date` so với ngày `'YYYY-MM-DD'`, trường chữ chỉ `==`, `!=` với chuỗi | Gọi hàm, thuộc tính, ngoặc, `#{…}`; số với trường chữ, chuỗi với trường số, so lớn nhỏ trên trường chữ; trường khai hai kiểu khác nhau ở hai form |
+| Timer | `boundaryEvent` gắn vào `userTask` (`attachedToRef`), `cancelActivity` `true` (rời bước, vd chuyển cấp trên) hay `false` (bước vẫn chờ), đúng một `timeDuration` hằng ISO 8601 từ `PT1M` tới `P365D` (`P2D`, `PT4H`, `P1DT12H`); không luồng vào, luồng ra không điều kiện và chỉ tới `userTask` hay `endEvent`; timer không ngắt chỉ tới `endEvent` hay `userTask` không gắn timer; các timer không nối thành vòng (việc A quá hạn sang B, B quá hạn về A) | Biểu thức trong `timeDuration`, timer ở sự kiện bắt đầu, gắn vào cổng, `flowable:businessCalendarName`; luồng từ timer quay về chính việc nó gắn, timer không ngắt tới việc có timer (mỗi lần bắn thêm một nhánh, số việc nhân đôi) |
 | Ai làm việc | `flowable:candidateGroups` chỉ `t:${tenantId}:<vai trò>` hoặc `t:${tenantId}:d:${departmentId}:<vai trò>` (vai trò của realm: `clerk`, `staff`, `manager`, `director`, `tenant_admin`), cách nhau bằng dấu phẩy; `flowable:assignee` chỉ `${initiator}` | Nhóm, người cố định hay tính bằng biểu thức khác |
 | Form, hạn | `flowable:formKey` bắt buộc ở sự kiện bắt đầu và mọi `userTask`, dạng `<tên>.<khóa>`, có trong `workflow.forms`; `flowable:dueDate` chỉ khoảng ISO 8601 viết sẵn (`P3D`, `PT24H`); `flowable:initiator` chỉ `initiator` | — |
 | Tệp | UTF-8, tối đa 512 KB | `<!DOCTYPE`, `<!ENTITY` (thực thể ngoài đọc được tệp của máy chủ, thực thể lồng làm nổ bộ nhớ), chỉ thị xử lý `<?…?>` |
@@ -380,15 +385,31 @@ biến); còn lại lõi kiểm bằng đúng `schemas.FormSchema` của form ti
 trường sau; kiểm sau cùng, bỏ qua khi một trong hai trường đã có lỗi). Chỉ trường đã khai, có mặt và khác `null` được
 ghi thành biến, giữ kiểu (chuỗi, long, double, boolean).
 
-**API** (route APISIX `svc-workflow`: `/api/workflow/*`, `GET`/`POST`, cùng kiểm token, giới hạn tốc độ như
-`/api/files`; bảng đủ ở [`docs/api/README.md`](api/README.md)):
+**Trường tệp đính kèm** (#325): `{"type": "string", "format": "uuid", "x-moc-file": {"maxMB": 10, "mime":
+["application/pdf"]}}`. `mime` khác rỗng, chỉ `application/pdf`, `image/jpeg`, `image/png` (không HTML, SVG, tệp
+Office có macro); `maxMB` số nguyên 1–20, mặc định 10; tối đa 5 trường tệp một form, mỗi trường một tệp. Một tên trường
+là tệp ở form này thì phải là tệp ở mọi form của gói, và không dùng được trong điều kiện rẽ nhánh. Trang của ứng dụng
+tải tệp lên `POST /api/files` của svc-files (quét ClamAV, như Không gian cá nhân) rồi gửi id tệp trong `data`;
+`schema-form.js` của các ứng dụng mẫu làm sẵn việc này: trường có `x-moc-file` thành ô chọn tệp, kiểm loại và cỡ
+trước khi tải, gửi form thì chờ tệp đang tải xong. Danh sách đơn, việc trả thêm `files` (tên, loại, cỡ của từng tệp)
+để trang hiện tên tệp thay cho id. Lúc gửi form, lõi kiểm tệp có trong đơn vị, do chính người gửi tải lên (dùng lại
+cho đơn khác cũng được), không mã hóa, đúng loại và cỡ; sai điều nào cũng chỉ
+`{"<trường>": "x-moc-file"}`, không nói vì sao. Flowable chỉ giữ id tệp. Người gửi đơn và người có, hoặc đã có, việc
+trong đơn tải được tệp; tệp ở lại khi đơn bị từ chối hay bị hủy. svc-workflow lấy tệp qua đường nội bộ
+`GET /internal/app-files/<id>` của svc-files bằng token dịch vụ; tệp mã hóa hay đang gắn văn bản hạn chế không đi đường
+này.
+
+**API** (route APISIX `svc-workflow`: `/api/workflow/*`, `GET`/`POST`/`DELETE` — WAF chỉ cho `DELETE` ở đường hủy
+đơn, luật 10099 —, cùng kiểm token, giới hạn tốc độ như `/api/files`; bảng đủ ở [`docs/api/README.md`](api/README.md)):
 
 | Yêu cầu | Trả |
 |---|---|
 | `GET /api/workflow/<tên>/forms/<formKey>` | `200`: JSON Schema của form, đúng tệp manifest khai (bản mới nhất) |
 | `POST /api/workflow/<tên>/processes/<processKey>` `{"data": {…}}` | `201 {"id"}`; kiểm theo form của sự kiện bắt đầu; lõi tự đặt `tenantId`, `departmentId` (rỗng nếu người gửi không thuộc phòng nào), `initiator` từ token |
-| `GET /api/workflow/<tên>/processes` | Đơn người này đã gửi, mới nhất trước: `[{id, processKey, startedAt, endedAt, data}]` — `data` gồm dữ liệu đơn và dữ liệu các bước đã xong (vd `quyetDinh`, `ghiChu`) |
-| `GET /api/workflow/<tên>/tasks` | Việc của ứng dụng giao cho người này (`assignee`) hoặc cho một nhóm của người này, cùng đơn vị, cũ nhất trước: `[{id, name, formKey, processKey, processId, createdAt, dueAt, data}]` |
+| `GET /api/workflow/<tên>/processes?limit=50&offset=0` | Đơn người này đã gửi, mới nhất trước, từng trang (`limit` 1–100, mặc định 50; `offset` 0–10000; ngoài khoảng → `422`): `[{id, processKey, startedAt, endedAt, cancelled, data, files}]` — `data` gồm dữ liệu đơn và dữ liệu các bước đã xong (vd `quyetDinh`, `ghiChu`); `cancelled` là `true` khi đơn bị hủy; `files`: trường tệp → `{id, filename, mimeType, sizeBytes}` (#325) |
+| `DELETE /api/workflow/<tên>/processes/<id>` | `204`: người gửi hủy đơn còn chờ duyệt, việc đang chờ của đơn mất theo, nhật ký ghi `app.workflow.cancelled`; `404 process_not_found` khi đơn không có, của người khác, ứng dụng hay đơn vị khác (không lộ đơn có tồn tại hay không); `409 already_finished` khi đơn đã xong hay đã hủy (#325) |
+| `GET /api/workflow/<tên>/processes/<id>/files/<fileId>` | `200`: tệp đính kèm của đơn, luôn ở dạng tải về (`Content-Disposition: attachment`), nhật ký ghi `app.workflow.file_read`; người gửi đơn và người có hoặc đã có việc trong đơn; còn lại `404 file_not_found` như nhau (#325) |
+| `GET /api/workflow/<tên>/tasks` | Việc của ứng dụng giao cho người này (`assignee`) hoặc cho một nhóm của người này, cùng đơn vị, cũ nhất trước: `[{id, name, formKey, processKey, processId, createdAt, dueAt, initiatorName, data, files}]` — `initiatorName`: họ tên người gửi đơn theo danh bạ `core.users`, `null` khi không tìm được (tài khoản lạ, đã khóa, không có người gửi, danh bạ tạm lỗi); không trả id người gửi (#506) |
 | `POST /api/workflow/<tên>/tasks/<taskId>` `{"data": {…}}` | `204`: kiểm theo form của việc, nhận việc rồi hoàn thành |
 
 Thân yêu cầu tối đa 64 KB, lớn hơn → `413 too_large` (#323). Lỗi kiểm dữ liệu: `422 {"errors": {trường: mã}}` (gửi tên
@@ -416,16 +437,41 @@ Trình dựng form của Văn phòng điện tử (#303) có bản chép các lu
 quay lui bùng nổ và JSON Schema hợp lệ theo meta-schema. Sửa luật lúc cài thì sửa cả bản trên trình duyệt và tệp ca
 thử, nếu không test hai bên đỏ.
 
+**Form dựng trên trang vào gói ứng dụng thế nào.** Trang Dựng form (`/ung-dung/dung-form`, chỉ `tenant_admin`; cách
+dùng: [`huong-dan/quan-tri.md`](huong-dan/quan-tri.md#dựng-form-cho-ứng-dụng)) không gọi API nào: không có API, quyền
+hay dòng sổ kiểm toán để lưu form thẳng vào lõi (bước 2–3 của #303). Người dùng tải tệp `<khóa>.json` về; người vận
+hành đặt nó vào `apps/<ứng dụng>/forms/`, khai trong `app.yaml` đúng đoạn trang đưa ra, rồi chạy `moc app install`:
+
+```yaml
+workflow:
+  forms:
+    dat-phong.dang-ky-phong-hop: forms/dang-ky-phong-hop.json
+```
+
+Tệp sinh ra là JSON Schema draft 2020-12, `$id` `urn:moc:app:<ứng dụng>:form:<khóa>`, `additionalProperties: false`,
+kèm `x-moc-title`, `x-moc-order`, `x-moc-nfc`, `x-moc-ui` từng trường, `x-moc-date` cho ô ngày và `x-moc-range` khi
+khai "không được trước ngày ở trường…"; ô đánh dấu luôn nằm trong `required` vì luôn gửi có hoặc không. Ô chữ trỏ
+`$defs/line` (một dòng) hoặc `$defs/text` (nhiều dòng): chặn ký tự điều khiển, ký tự vô hình, khoảng trắng đầu và
+cuối, như form nghỉ phép. Trình dựng không cho nhập `pattern` tự do, vì phần ước lượng quay lui chỉ có ở máy chủ. Trần
+của trình dựng: ô một dòng mặc định 200 ký tự, nhiều dòng 2000, đặt tối đa 10000; tối đa 20 dòng hiện. Tên biến tự
+suy từ nhãn tiếng Việt (camelCase không dấu), khóa form và giá trị lựa chọn từ chữ không dấu nối gạch, cắt ở 40 ký
+tự, trùng thì thêm số; từ lần tải tệp đầu ba thứ này giữ nguyên, để quy trình viết theo tệp đó không đổi nghĩa khi
+sửa nhãn hay đổi chỗ trường. Mã: `apps/office/app/pages/ung-dung/dung-form.vue`, `app/utils/formBuilder.ts`; xem
+trước dùng `app/lib/schema-form.js`, bản chép từng byte của `apps/nghi-phep/public/schema-form.js`. e2e
+`tests/e2e/dung-form.spec.ts` dựng một form, kiểm tệp tải về và quét axe trang này.
+
 Giới hạn:
 
-- Chỉ quy trình duyệt: không timer, không nhắc hạn (hạn chỉ hiện ở `dueAt`), không bước tự động, không gửi thư hay gọi
-  API ra ngoài, không quy trình con. Điều kiện chỉ so chuỗi bằng, khác.
-- Form không có tệp đính kèm, không trường nhiều giá trị.
+- Chỉ quy trình duyệt: timer chỉ là `timeDuration` hằng gắn vào việc người làm (quá hạn thì chuyển bước hay thêm việc,
+  không gửi thông báo); không bước tự động, không gửi thư hay gọi API ra ngoài, không quy trình con (#325, để sau khi
+  nộp). Điều kiện chỉ so một trường bắt buộc của form với hằng: chuỗi bằng, khác; số, ngày so lớn nhỏ.
+- Không trường nhiều giá trị; trường tệp mỗi trường một tệp, tối đa 5 trường tệp một form.
 - Đơn vị tách bằng biến `tenantId` và nhóm ứng viên `t:<đơn vị>:…` như quy trình Văn phòng điện tử, không dùng tenant
   của Flowable.
-- "Đơn của tôi" đọc lịch sử theo các `processKey` trong bản cài mới nhất; mỗi truy vấn tối đa 500 dòng, chưa phân trang.
+- "Đơn của tôi" đọc lịch sử theo các `processKey` trong bản cài mới nhất, từng trang (`limit` tới 100, `offset` tới
+  10 000); chưa lọc theo trạng thái hay ngày.
 - Gỡ không xóa gì khỏi Flowable; chưa có lệnh dọn lịch sử quy trình của ứng dụng đã gỡ.
-- API không trả tên người gửi đơn (chỉ dữ liệu form); không hủy được đơn đã gửi.
+- Chỉ người gửi hủy được đơn, và chỉ khi đơn còn chờ duyệt; không rút lại đơn đã xong, không ủy quyền.
 
 ## 2. Ứng dụng nhận gì từ lõi
 
@@ -549,10 +595,10 @@ manifest, kiểm BPMN và mở API chung là phần lõi của #301 trong tài l
 | Phần | Ở nghi-phep |
 |---|---|
 | Manifest | [`apps/nghi-phep/app.yaml`](../apps/nghi-phep/app.yaml): `/nghi-phep`, cổng 8080, 64 MiB; `database` chỉ vì manifest bắt buộc (schema trống `nghi_phep`, không migration); `workflow`: một quy trình, hai form |
-| Quy trình | [`workflow/don-nghi-phep.bpmn20.xml`](../apps/nghi-phep/workflow/don-nghi-phep.bpmn20.xml), id `nghi-phep.don`: gửi đơn → "Trưởng phòng duyệt" (nhóm `t:${tenantId}:d:${departmentId}:manager`, như bước duyệt cấp phòng của văn bản đi) → cổng rẽ theo `quyetDinh` → "Đã duyệt" / "Bị từ chối". Chỉ sự kiện, việc người làm, cổng rẽ; có sơ đồ BPMN DI |
-| Form | `forms/don.json` (loại nghỉ, từ ngày, đến ngày, lý do) và `forms/duyet.json` (quyết định, ghi chú): JSON Schema, kiểm ở trình duyệt bằng `public/schema-form.js` và ở lõi khi nhận |
+| Quy trình | [`workflow/don-nghi-phep.bpmn20.xml`](../apps/nghi-phep/workflow/don-nghi-phep.bpmn20.xml), id `nghi-phep.don`: gửi đơn → "Trưởng phòng duyệt" (nhóm `t:${tenantId}:d:${departmentId}:manager`, như bước duyệt cấp phòng của văn bản đi) → cổng rẽ theo `quyetDinh` và `soNgayLam` (đồng ý, quá 3 ngày làm việc → "Hiệu trưởng duyệt", nhóm `t:${tenantId}:director`) → "Đã duyệt" / "Bị từ chối"; timer `P2D` trên bước trưởng phòng chuyển đơn lên Hiệu trưởng (#325). Chỉ sự kiện, việc người làm, cổng rẽ, timer; có sơ đồ BPMN DI |
+| Form | `forms/don.json` (loại nghỉ, từ ngày, đến ngày, số ngày làm việc nghỉ, lý do, giấy tờ kèm theo: PDF, JPEG, PNG tới 10 MB, không bắt buộc) và `forms/duyet.json` (quyết định, ghi chú): JSON Schema, kiểm ở trình duyệt bằng `public/schema-form.js` và ở lõi khi nhận |
 | Image | Python thư viện chuẩn trên `python:3.13.16-slim` ghim digest (như Bảng tin), không root (10001), chỉ trang tĩnh; bản dựng cho trình duyệt của `oidc-client-ts` lấy từ npm lúc dựng |
-| Trang | Đăng nhập Authorization Code + PKCE (client `app-nghi-phep`, `response_mode=fragment`). Ba phần: Gửi đơn; Đơn của tôi (trạng thái, nội dung, quyết định); Việc cần duyệt (chỉ hiện khi có việc, tự làm mới mỗi 30 giây). Lỗi `422` của lõi hiện dưới đúng ô |
+| Trang | Đăng nhập Authorization Code + PKCE (client `app-nghi-phep`, `response_mode=fragment`). Ba phần: Gửi đơn (có ô chọn giấy tờ kèm theo); Đơn của tôi (trạng thái, nội dung, quyết định, nút tải giấy tờ; 50 đơn mỗi lần, nút "Xem thêm đơn cũ hơn"; đơn đang chờ có nút "Hủy đơn", hỏi lại trước khi hủy, #325); Việc cần duyệt (chỉ hiện khi có việc, tự làm mới mỗi 30 giây). Lỗi `422` của lõi hiện dưới đúng ô |
 
 Trang gọi `/api/workflow/nghi-phep/…` bằng token của người dùng: lấy form, gửi đơn, xem đơn của mình, xem và làm việc
 duyệt của mình. Ai thấy việc nào, dữ liệu có hợp form không, đơn lưu ở đâu là việc của lõi; trang không quyết định
@@ -565,7 +611,7 @@ API, đọc câu trả lời, trạng thái đơn; khóa trong app.yaml, BPMN, f
 
 Kiểm trên hệ thống đang chạy: `make demo-quy-trinh` (cần `make seed`), bước CI "Quy trình của ứng dụng qua lõi (make
 demo-quy-trinh)" ở phần `luong-chinh` của job `chay-thu`, ngay sau bước của Bảng tin. Kịch bản dùng ba tài khoản mẫu
-cùng đơn vị Khoa CNTT: chuyên viên `giangvienktpm` và trưởng bộ môn `truongbmktpm` cùng Bộ môn KTPM, tổ trưởng
+cùng đơn vị Trường CNTT & TT: chuyên viên `giangvienktpm` và trưởng bộ môn `truongbmktpm` cùng Bộ môn KTPM, tổ trưởng
 `totruongdt` ở phòng Đào tạo — để cùng một quy trình cho thấy việc duyệt tới đúng phòng và không tới phòng khác:
 
 1. Bản sao của ứng dụng với BPMN có thêm một `scriptTask` bị từ chối lúc cài, không đổi gì trên hệ thống.
@@ -581,5 +627,195 @@ cùng đơn vị Khoa CNTT: chuyên viên `giangvienktpm` và trưởng bộ mô
 9. Gỡ: trang, container, client mất; API của ứng dụng thôi trả `200`; lịch sử đơn còn trong động cơ quy trình.
 10. `git status` trước và sau giống hệt.
 
-Giới hạn của ứng dụng mẫu: việc duyệt chỉ có nội dung đơn, không có tên người gửi (API chung không trả); một bước
-duyệt, không ủy quyền, không hủy đơn đã gửi.
+Thẻ việc cần duyệt ghi "Người gửi: …" (Đổi, bù lịch giảng: "Người đề nghị: …") lấy từ `initiatorName` của API chung
+(#506); tên trống (tài khoản đã khóa, chưa đồng bộ danh bạ) thì thẻ bỏ dòng đó. Giới hạn của ứng dụng mẫu: tối đa hai
+bước duyệt (trưởng phòng, rồi Hiệu trưởng khi quá 3 ngày làm việc), không ủy quyền; chỉ hủy được đơn còn chờ
+duyệt.
+
+## 8. Sinh từ bảng: Studio, PostgREST và trang `/sinh`
+
+Dùng khi ứng dụng chủ yếu là một bảng dữ liệu của đơn vị: xem danh sách, thêm, sửa, xem báo cáo theo nhóm (8.6), in
+phiếu (8.7). Không viết manifest, image, client Keycloak, migration hay metadata Hasura. Thành phần: Studio và
+postgres-meta của Supabase (profile `studio`, tắt mặc định), PostgREST (dịch vụ `rest`), một khung bằng SQL của đội và
+trang `/sinh` ([`architecture.md`](architecture.md) QĐ-014); in phiếu dùng `svc-files` của lõi.
+
+### 8.1. Các bước
+
+1. Người vận hành nền tảng bật profile `studio` và mở Studio qua đường hầm SSH ([`van-hanh.md`](van-hanh.md) mục
+   "Ứng dụng sinh từ bảng").
+2. Tạo bảng trong schema `sinh`. Mô tả của bảng (`COMMENT ON TABLE`) là tên ứng dụng trên menu của `/sinh`; mô tả của
+   cột (`COMMENT ON COLUMN`) là nhãn ô nhập. Bảng không có mô tả là bảng phụ, không lên menu. Muốn có ô chọn thì cột
+   dùng kiểu enum của PostgreSQL (trong Studio: Database → Enumerated Types): OpenAPI của PostgREST chỉ ghi danh sách
+   giá trị cho kiểu enum; cột có `CHECK` hiện thành ô chữ.
+3. Khung tự thêm cột chuẩn, bật RLS theo đơn vị, gắn sổ kiểm toán (8.2). PostgREST nạp lại lược đồ ngay.
+4. Người dùng mở `/sinh/`: dòng đầu của mô tả bảng là tên trên menu, phần còn lại là lời giới thiệu. Danh sách (50 dòng
+   mới nhất) và biểu mẫu thêm, sửa dựng từ OpenAPI của `GET /rest/v1/` qua `schema-form.js` (chép từ `apps/nghi-phep`).
+   Cột chuẩn và khóa chính một cột không có ô nhập; cột json, mảng chưa có ô. Dòng đầu mô tả cột là nhãn, các dòng sau
+   là gợi ý dưới ô. Bảng kiểu cột → ô nhập: [`apps/sinh/README.md`](../apps/sinh/README.md). Cột `NOT NULL` không có giá
+   trị mặc định là bắt buộc. Thêm một cột trong Studio rồi quay lại tab `/sinh` thì ô nhập mới hiện ngay, chữ đã gõ giữ
+   nguyên; không sửa mã, không khởi động lại dịch vụ nào.
+
+Trang `/sinh` là một ứng dụng cài bằng manifest như mọi ứng dụng khác (`apps/sinh`, client `app-sinh`, schema riêng
+rỗng `trang_sinh`, #564): cài một lần bằng `python3 scripts/moc.py app install apps/sinh/app.yaml`; gỡ thì bảng trong
+`sinh` vẫn còn. Trang chỉ gửi token của người dùng tới `/rest/v1` qua cổng. Gọi API trực tiếp:
+[`api/README.md`](api/README.md) mục 9.
+
+### 8.2. Khung gắn gì vào mỗi bảng
+
+| Mỗi bảng trong `sinh` tự có | Nên người gọi `/rest/v1` không thể |
+|---|---|
+| Cột `tenant_id`, `created_by`, `created_at`, do trigger `moc_cot_chuan` đặt từ token | Ghi các cột đó: gửi giá trị nào cũng bị thay bằng giá trị từ token, sửa dòng thì giữ giá trị cũ |
+| RLS, policy đơn vị `moc_don_vi` dạng RESTRICTIVE theo claim `x-hasura-tenant-id` | Đọc, sửa, xóa dòng của đơn vị khác, kể cả khi gửi `tenant_id` của đơn vị đó. Policy thêm sau không mở được dòng của đơn vị khác |
+| Trigger sổ kiểm toán `core.audit()`, như bảng của lõi | Thêm, sửa, xóa mà không để lại dòng sổ trong chuỗi băm |
+| Trigger chặn `TRUNCATE` | Xóa dữ liệu của mọi đơn vị trong một lệnh |
+| Luật WAF 10091, 10092 ở cổng (khi `MOC_WAF=On`, #588) | `PATCH`, `DELETE` không kèm bộ lọc, tức sửa, xóa mọi dòng của đơn vị: cổng trả `403` |
+
+Token thiếu claim đơn vị thì không thấy dòng nào. Gọi không có token thì nhận `401`: không có vai trò ẩn danh.
+
+Trong Studio, khung hủy các lệnh sau: tắt RLS; xóa hay sửa policy `moc_don_vi`, `moc_mo`; tắt hay xóa trigger của khung;
+xóa hay đổi tên cột `tenant_id`, `created_by`, `created_at`; `drop schema sinh`; tạo view, hàm, thủ tục, rule, aggregate
+trong `sinh` (view chạy bằng quyền chủ bảng nên vượt RLS, hàm thì lộ ra `/rest/v1/rpc`). `moc_studio` không có quyền
+`CREATE` trên database nên không đổi tên được schema `sinh`. Mỗi lệnh DDL thành công, kể cả lệnh xóa bảng,
+cột, ghi một dòng sổ (`action = 'ddl'`: lệnh gì, trên đối tượng nào, vai trò CSDL nào; qua Studio luôn là `moc_studio`).
+Kiểm: `db/tests/test_sinh.py` (#565); `scripts/kiem_sinh.py` trên hệ thống dựng thật, WAF bật, trong job e2e của CI
+(#568).
+
+### 8.3. Mô hình tin cậy: khác `moc app install`
+
+| | Cài bằng manifest (mục 1.4) | Sinh từ bảng |
+|---|---|---|
+| Lúc chạy SQL | Chỉ lúc cài: migration trong git, một giao dịch, kiểm trước `COMMIT` | Bất cứ lúc nào trong Studio; mỗi câu tự commit; khung kiểm từng lệnh DDL |
+| Vai trò CSDL | `moc_appdb_<schema>`, `NOLOGIN`, không mật khẩu | `moc_studio`, đăng nhập bằng mật khẩu trong cấu hình của postgres-meta |
+| Ai lọc theo đơn vị | Hasura, theo quyền khai trong manifest | RLS của PostgreSQL, cơ chế mới với lõi, chỉ bảo đảm trên đường `/rest/v1` |
+| Hàm, view | Ép `SECURITY DEFINER`, cấm view `security_invoker` | Không tạo được trong `sinh` |
+| Ai dùng | Quản trị viên chạy lệnh trên máy chủ | Chỉ người vận hành nền tảng |
+
+**Người dùng Studio được tin trên mọi đơn vị.** Studio nối bằng `moc_studio`, chủ các bảng trong `sinh`. RLS bật nhưng
+không `FORCE`, nên chủ bảng vượt RLS: Studio thấy dòng của mọi đơn vị và chạy được SQL trong `sinh`. Vì vậy quản trị
+viên của một đơn vị không được dùng Studio, và Studio không mở qua cổng. Schema `sinh` dùng chung: bảng một người tạo
+thì mọi đơn vị đều có, mỗi đơn vị chỉ thấy dòng của mình. `moc_studio` không thấy schema `core`, `office`, `personal`.
+Hai hàm gắn khung và ghi sổ chạy bằng `moc_harness` (không superuser, không đăng nhập); PostgREST nối bằng
+`authenticator`, chỉ chuyển được sang năm vai trò người dùng, không bao giờ sang `moc_studio`.
+
+### 8.4. Chọn đường nào
+
+| Cần | Đường |
+|---|---|
+| Một bảng dữ liệu của đơn vị: danh sách, thêm, sửa, báo cáo theo nhóm, in phiếu | Mục 8 |
+| Quy trình duyệt (BPMN, form) | Manifest có `workflow` (mục 1.10) |
+| Máy chủ riêng, nghe sự kiện của lõi, giao diện riêng | Manifest (mục 1) |
+| Thành phần đi cùng mọi bản cài của lõi | Làm tay (mục 3) |
+
+### 8.5. Giới hạn
+
+- Bảng, cột tạo trong Studio không nằm trong git; sổ kiểm toán chỉ ghi lại các lệnh DDL. Chưa có lệnh xuất riêng
+  schema `sinh`: dựng lại trên máy khác bằng `moc backup restore` cả CSDL ([`van-hanh.md`](van-hanh.md)).
+- Chưa nối quy trình duyệt, tệp đính kèm (`svc-files`), thông báo hay sự kiện của lõi (`core.app_events`) cho bảng
+  sinh.
+- Mọi vai trò người dùng có cùng quyền đọc, ghi trong đơn vị (khung cấp `select`, `insert`, `update`, `delete` cho
+  cả năm vai trò). Muốn hẹp hơn (vd chỉ lãnh đạo sửa) thì người vận hành thêm trong Studio một policy dạng
+  `RESTRICTIVE`: policy permissive thêm sau không thu hẹp được, vì `moc_mo` đã mở cả đơn vị.
+- Trang `/sinh/` chưa xóa dòng, chưa phân trang (chỉ 50 dòng mới nhất), lọc hay tìm; cột mảng chỉ đọc, trừ mảng
+  enum có cột thường cùng kiểu enum trong schema `sinh`; gợi ý dưới ô một thứ tiếng; ô chọn để trống thì không gửi,
+  nên lúc sửa không xóa về trống được
+  ([`apps/sinh/README.md`](../apps/sinh/README.md) mục "Chưa làm").
+- Báo cáo (8.6): một cột nhóm, một phép tính; chưa lọc theo khoảng ngày hay giá trị trong khai báo, chưa xuất tệp; chỉ
+  trên bảng `sinh`, không trên dữ liệu Văn phòng điện tử.
+- Mẫu in (8.7): văn bản thuần với chỗ trống, tiêu đề, đoạn; chưa có bảng, ảnh, chữ ký số; khung A4 cố định; chỉ in
+  bảng có khóa chính `id` kiểu số nguyên. Mọi vai trò trong đơn vị sửa được khai báo báo cáo và mẫu in.
+- Hai kiểu API: Văn phòng điện tử và lõi dùng GraphQL, ứng dụng sinh dùng REST.
+- Chặn `PATCH`, `DELETE` không kèm bộ lọc là luật WAF, chỉ có khi `MOC_WAF=On`; ở `DetectionOnly` hay `Off`, một lệnh
+  `DELETE` không lọc xóa mọi dòng của đơn vị người gọi trong bảng đó.
+
+### 8.6. Báo cáo khai báo bằng dữ liệu
+
+Báo cáo của bảng sinh là một dòng dữ liệu, không phải mã. Bảng `sinh.bao_cao` có sẵn trên menu `/sinh` với tên
+**Báo cáo** (migration `1792281604500_sinh_bao_cao`, #589). Bảng tạo bằng vai trò `moc_studio` như bảng tạo trong
+Studio, nên khung gắn đơn vị, RLS, sổ kiểm toán như mọi bảng sinh. Người dùng thêm một báo cáo bằng chính biểu mẫu
+chung:
+
+| Ô | Điền gì |
+|---|---|
+| Tên báo cáo | Tên hiện trên danh sách báo cáo |
+| Bảng nguồn | Tên bảng trong `sinh`, vd `yeu_cau` |
+| Nhóm theo cột | Cột kiểu enum, kiểu ngày (`date`) hoặc thời điểm có múi giờ (`timestamptz`, vd `created_at`) |
+| Phép tính | `đếm` (mặc định), `tổng` hoặc `trung bình` |
+| Cột số (khi tính tổng, trung bình) | Cột kiểu số; tính tổng, trung bình mà để trống thì CSDL từ chối |
+| Kiểu hiện | `bảng`, `cột` (mặc định) hoặc `tròn` |
+
+Mỗi dòng của bảng **Báo cáo** có nút **Xem báo cáo**, mở báo cáo ngay trong thẻ của dòng (#587). Trước khi gọi, trang
+kiểm khai báo theo mô tả API: bảng có thật, cột nhóm là enum hay ngày, cột số có kiểu số, tên hai cột chỉ gồm chữ
+thường, số, gạch dưới (luật WAF 10093 chỉ cho qua `select` dạng đó). Sai thì báo một câu, không gửi truy vấn. Đúng thì
+gọi hàm gộp của PostgREST bằng token của người xem ([`api/README.md`](api/README.md) mục 9):
+
+```text
+GET /rest/v1/<bảng>?select=<cột nhóm>,count()
+GET /rest/v1/<bảng>?select=<cột nhóm>,<cột số>.sum()
+GET /rest/v1/<bảng>?select=<cột nhóm>,<cột số>.avg()
+```
+
+RLS lọc trước khi gộp, nên số chỉ gồm dòng của đơn vị người xem. Cột nhóm là enum thì mọi giá trị đều có mặt, theo
+thứ tự của enum; giá trị không có dòng nào ghi 0. Cột nhóm là ngày hay thời điểm thì trang cộng theo tháng (thời điểm
+tính theo giờ Việt Nam); trung bình theo tháng tính từ tổng và số dòng có giá trị của cột số. Dòng có cột nhóm trống
+đứng cuối, ghi "(trống)".
+
+Trang luôn có bảng số (có tiêu đề bảng, tiêu đề cột), đọc được bằng máy đọc màn hình. Kiểu `bảng` chỉ có bảng số;
+`cột` thêm thanh CSS; `tròn` thêm biểu đồ tròn (`conic-gradient`) có chú giải, tám màu, từ nhóm thứ chín gộp vào
+"Khác". Hai biểu đồ ẩn với máy đọc màn hình vì bảng số đã đủ. Không thêm thư viện biểu đồ. `make seed` có sẵn báo
+cáo **Yêu cầu theo trạng thái** (`yeu_cau`, nhóm `trang_thai`, đếm, cột) cho hai đơn vị mẫu.
+
+Mỗi câu lệnh của người dùng qua `/rest/v1` dừng sau 5 giây (`statement_timeout` của năm vai trò người dùng). Báo cáo
+quá giờ thì trang báo "Báo cáo chạy quá lâu nên cơ sở dữ liệu đã dừng" (PostgREST trả `500`, mã `57014`).
+
+Kiểm: `apps/sinh/tests/bao-cao.test.js` (kiểm khai báo trên mô tả thật của PostgREST 14.18, dựng truy vấn, cộng theo
+tháng, biểu đồ tròn); `db/tests/test_sinh.py` (`bao_cao` do `moc_studio` làm chủ, có RLS và trigger của khung,
+khai báo cách ly theo đơn vị, `statement_timeout` của năm vai trò); `scripts/kiem_sinh.py` hàm `reports()`, qua WAF
+với token thật: đếm, tổng, trung bình theo nhóm, mỗi đơn vị chỉ thấy số của mình, khai báo cách ly, báo cáo mẫu chạy
+và tổng bằng số dòng.
+
+### 8.7. Mẫu in
+
+Bảng `sinh.mau_in` (menu **Mẫu in**, migration `1792281604600_sinh_mau_in`, #594) giữ mẫu phiếu của từng bảng: Tên
+mẫu, Bảng, Nội dung mẫu (tối đa 20 000 ký tự). Mẫu là văn bản thuần, không phải HTML. Cú pháp:
+
+- `{{ten_cot}}` là chỗ trống, thay bằng giá trị cột đó của dòng đang in; trong ngoặc có thể có dấu cách
+  (`{{ ten_cot }}`). Cột không có hay giá trị rỗng thì để trống, không báo lỗi.
+- Giá trị in theo kiểu Việt Nam: ngày `dd/mm/yyyy`, thời điểm `HH:MM dd/mm/yyyy` theo giờ Việt Nam, đúng, sai thành
+  Có, Không.
+- Dòng trống sang đoạn mới; các dòng liền nhau trong một đoạn giữ ngắt dòng.
+- Dòng bắt đầu bằng `# ` là tiêu đề, căn giữa, in đậm.
+- Mọi ký tự khác in ra nguyên văn, kể cả `<`, `>`: mẫu không chèn được thẻ, ảnh hay đường dẫn tải về.
+
+Mẫu **Phiếu yêu cầu** cho bảng `yeu_cau` có sẵn từ `make seed` ở hai đơn vị mẫu:
+
+```text
+# Phiếu yêu cầu
+
+Tiêu đề: {{tieu_de}}
+Hạn xử lý: {{han}}
+Trạng thái: {{trang_thai}}
+
+Nội dung: {{noi_dung}}
+```
+
+`svc-files` đặt nội dung dưới khung A4 cố định như đầu văn bản của Văn phòng: cơ quan chủ quản, tên đơn vị, quốc hiệu,
+tiêu ngữ, địa danh và ngày in; số trang ở góc dưới. Trên `/sinh`, mỗi dòng của bảng có mẫu có nút **In** cạnh nút Sửa;
+bảng có nhiều mẫu thì chọn mẫu ở ô **Mẫu in** (#586). Bấm In thì trình duyệt tải về tệp `<bảng>-<id>.pdf`. Gọi thẳng:
+`GET /api/sinh/<bảng>/<id>/pdf?mau=<id mẫu>` ([`api/README.md`](api/README.md) mục 9).
+
+Bảng muốn in được phải có khóa chính là cột `id` kiểu số nguyên, vì `svc-files` tìm dòng bằng `id=eq.<id>`. Studio đặt
+sẵn cột này khi tạo bảng. Bảng dùng khóa khác (vd `uuid`) thì trang không hiện nút In, còn gọi API thẳng thì nhận
+`404`.
+
+An toàn:
+
+- `svc-files` lấy mẫu và dòng qua PostgREST bằng chính token của người in, nên RLS lọc: dòng hay mẫu của đơn vị khác
+  ra `404`, như khi không có. Chỉ tên đơn vị ở khung đọc bằng khóa quản trị Hasura, theo đơn vị trong token.
+- Chữ của mẫu và mọi giá trị đều qua `html.escape`; thay một lượt, nên giá trị chứa `{{…}}` không bị thay tiếp.
+- WeasyPrint chỉ được tải URL `data:`, không theo chuyển hướng: `file:`, `http:` đều bị từ chối, kể cả khi mẫu chứa
+  đường dẫn.
+- Tối đa 2 bản PDF dựng cùng lúc, ngoài vòng sự kiện; chờ hay dựng quá 20 giây thì `503` kèm `Retry-After`.
+
+Kiểm: `services/svc-files/tests/test_sinh_print.py` (thoát HTML, bộ tải từ chối `file:`, `http:`, dòng của đơn vị khác
+`404`, tên bảng sai `400`); `apps/sinh/tests/in.test.js` (đường in, khi nào có nút); `scripts/kiem_sinh.py` qua WAF với
+token thật: mẫu có `{{tieu_de}}` lưu được, in ra `application/pdf` bắt đầu bằng `%PDF`, đơn vị khác nhận `404`.

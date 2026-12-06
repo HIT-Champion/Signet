@@ -400,35 +400,6 @@ jobs:
       - name: Dựng image và khởi động lõi + ứng dụng (make up)
         run: make up
 
-      # Volume chữ ký của CI luôn mới tạo: freshclam tải bản daily mới đúng lúc clamd đang nạp bản có sẵn trong image,
-      # nên 600 giây sau (SelfCheck) clamd tự nạp lại, và suốt lúc nạp không quét gì (ConcurrentDatabaseReload no). Tải
-      # lên của smoke, e2e rơi vào lúc đó thì treo (#287). Bắt clamd nạp ngay bây giờ, trước mọi bước tải lên; cấu hình
-      # chạy thật giữ nguyên
-      - name: ClamAV dùng bản chữ ký freshclam vừa tải
-        run: |
-          daily() {   # "ClamAV 1.5.4/28165/…": clamdscan hỏi clamd đang dùng bản nào, clamscan đọc tệp trên đĩa
-            $COMPOSE exec -T clamav timeout 90 "$1" --version 2>/dev/null | sed -n 's#^ClamAV [^/]*/\([0-9]*\)/.*#\1#p'
-          }
-          # $SECONDS đếm từ đầu bước: không bắt đầu vòng mới sau 4 phút. Vòng đang dở có thể kéo thêm, vì mỗi lần hỏi
-          # chờ tối đa 90 giây (clamd đang nạp thì trả lời khi nạp xong); câu cảnh báo in số giây thật
-          while [ "$SECONDS" -lt 240 ]; do
-            # chỉ so khi freshclam đã xong lượt đầu (tải bản mới, báo đã mới nhất, hay lỗi): sớm hơn thì có thể so trước
-            # khi nó ghi tệp
-            if $COMPOSE logs clamav | grep -qE 'daily\.c[lv]d (updated|database is up-to-date)|update process failed'
-            then
-              disk=$(daily clamscan) loaded=$(daily clamdscan)
-              echo "daily trên đĩa: ${disk:-?}, clamd đang dùng: ${loaded:-?}"
-              if [ -n "$disk" ] && [ "$disk" = "$loaded" ]; then exit 0; fi
-              # clamd chưa trả lời thì chưa gửi RELOAD; đang nạp thì clamdscan --version chờ tới khi nạp xong
-              if [ -n "$loaded" ] && [ -z "${sent:-}" ]; then
-                $COMPOSE exec -T clamav timeout 60 clamdscan --reload || true
-                sent=1
-              fi
-            fi
-            sleep 5
-          done
-          echo "::warning::clamd chưa dùng bản daily trên đĩa sau $SECONDS giây: tải lên có thể treo lúc clamd nạp lại"
-
       # Phần e2e quét trợ năng cả Bảng tin (#250, tests/e2e/tro-nang.spec.ts), là ứng dụng cắm bằng manifest. Cài trước
       # make seed: tin của Bảng tin chỉ sinh từ sự kiện mới (Event Trigger không đọc lại dòng cũ), nên văn bản mẫu vào
       # sổ, phát hành sau khi cài mới thành tin. Lần cài đầu tạo lại apisix, hasura; lệnh chờ chúng healthy mới trả về
@@ -436,8 +407,23 @@ jobs:
         if: matrix.phan == 'e2e'
         run: make app-install APP=apps/bang-tin/app.yaml
 
+      # #303: quét trợ năng cả /sinh (form dựng từ mô tả PostgREST, bảng mẫu của make seed) và /nghi-phep (form từ lõi)
+      - name: Cài ứng dụng sinh từ bảng và Đơn nghỉ phép cho phần quét trợ năng (make app-install)
+        if: matrix.phan == 'e2e'
+        run: |
+          make app-install APP=apps/sinh/app.yaml
+          make app-install APP=apps/nghi-phep/app.yaml
+
       - name: Nạp dữ liệu mẫu (make seed)
         run: make seed
+
+      # #579: mỗi collection của SeaweedFS mở 1 volume (WEED_MASTER_VOLUME_GROWTH_COPY_1). Mặc định 7 thì máy ít đĩa
+      # hết ô, tải lên 503; runner nhiều đĩa vẫn xanh nên đếm thẳng volume trong log, không chờ tới lúc hết ô
+      - name: SeaweedFS mở mỗi collection một volume
+        if: matrix.phan == 'luong-chinh'
+        run: |
+          $COMPOSE logs --no-color seaweedfs | grep -oE 'adds volume:[0-9]+ collection:[^ ]*' | awk '{print $3}' \
+            | sort | uniq -c | tee /dev/stderr | awk '$1 != 1 {bad = 1} END {exit bad || NR == 0}'
 
       # Xuất lại schema GraphQL theo vai trò và OpenAPI từ hệ thống vừa dựng, so với docs/api/ trong commit
       - name: Tài liệu API trong docs/api/ khớp mã (make api-docs)
@@ -475,6 +461,33 @@ jobs:
         with:
           name: e2e-anh-${{ github.run_attempt }}
           path: tests/e2e/test-results/screens/
+          retention-days: 7
+          if-no-files-found: ignore
+
+      # Ứng dụng sinh từ bảng (#567): bật Studio, postgres-meta như người vận hành; tạo bảng qua Studio, đọc ghi qua
+      # /rest/v1 với WAF bật và token Keycloak thật của hai đơn vị. OpenAPI thật (cho apps/sinh) và RAM lên artifact
+      - name: Bật Studio và postgres-meta (profile studio)
+        if: matrix.phan == 'e2e'
+        run: $COMPOSE --profile studio up -d --wait studio meta
+
+      - name: /rest/v1 và khung schema sinh trên hệ thống thật (scripts/kiem_sinh.py)
+        if: matrix.phan == 'e2e'
+        run: python3 scripts/kiem_sinh.py
+
+      - name: RAM từng dịch vụ khi bật cả Studio
+        if: matrix.phan == 'e2e' && !cancelled()
+        run: |
+          mkdir -p out/sinh
+          docker stats --no-stream --format '{{.Name}} {{.MemUsage}}' | sort | tee out/sinh/ram.txt
+          awk '{u = $2; sub(/^[0-9.]+/, "", u); f = u == "GiB" ? 1024 : u == "MiB" ? 1 : u == "KiB" ? 1 / 1024 : 0
+               s += $2 * f} END {printf "Tổng: %.0f MiB\n", s}' out/sinh/ram.txt | tee -a out/sinh/ram.txt
+
+      - name: Tải lên OpenAPI thật của /rest/v1 và số đo RAM
+        if: matrix.phan == 'e2e' && !cancelled()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: rest-v1-${{ github.run_attempt }}
+          path: out/sinh/
           retention-days: 7
           if-no-files-found: ignore
 
@@ -521,14 +534,14 @@ jobs:
         if: matrix.phan == 'luong-chinh'
         run: make demo-it-ot
 
-      # F3.12: CNTT phát hành văn bản đi có Khoa Kinh tế trong đơn vị nhận → KT tự có văn bản đến cùng hash, cổng xác
+      # F3.12: CNTT phát hành văn bản đi có Trường Kinh tế trong đơn vị nhận → KT tự có văn bản đến cùng hash, cổng xác
       # thực "khớp", vào sổ được; mỗi đơn vị chỉ thấy sổ kiểm toán của mình; văn bản hạn chế không gửi liên thông được
       - name: Liên thông văn bản trong hệ thống (make demo-lien-thong)
         if: matrix.phan == 'luong-chinh'
         run: make demo-lien-thong
 
-      # Cụm ⑤: văn thư Khoa Kinh tế nạp 200 văn bản đến một lần (NDJSON + zip) → đúng số đạt / trùng / lỗi theo các dòng
-      # sai cố ý, tệp EICAR trong zip bị chặn và không vào kho, mỗi văn bản một dòng sổ; gửi lại không nhân đôi
+      # Cụm ⑤: văn thư Trường Kinh tế nạp 200 văn bản đến một lần (NDJSON + zip) → đúng số đạt / trùng / lỗi theo các
+      # dòng sai cố ý, tệp EICAR trong zip bị chặn và không vào kho, mỗi văn bản một dòng sổ; gửi lại không nhân đôi
       - name: Nạp lô văn bản đến (make demo-nap-lo)
         if: matrix.phan == 'luong-chinh'
         run: make demo-nap-lo
@@ -572,6 +585,13 @@ jobs:
       - name: Quy trình của ứng dụng qua lõi (make demo-quy-trinh)
         if: matrix.phan == 'luong-chinh'
         run: make demo-quy-trinh
+
+      # Ứng dụng ngành (Tầng 3) apps/lich-giang cùng cơ chế, hai cấp duyệt: lõi nhận BPMN, ba form; giảng viên gửi
+      # (ngày dạy mới đã qua → 422); bộ môn không đồng ý thì dừng, đồng ý thì lãnh đạo khoa thấy kèm ý kiến bộ môn,
+      # phê duyệt → kết thúc; gỡ; tệp của lõi không đổi. Cài cũng tạo lại apisix, hasura
+      - name: Ứng dụng ngành Đổi, bù lịch giảng qua lõi (make demo-lich-giang)
+        if: matrix.phan == 'luong-chinh'
+        run: make demo-lich-giang
 
       # F3.14: bật profile logs (Vector, Parseable; 9 dịch vụ chuyển sang driver fluentd, tạo lại cả CSDL, Hasura,
       # Keycloak, Meilisearch) → một mã X-Request-Id tự đặt đi qua APISIX → svc-workflow → Hasura, svc-files, tra
@@ -654,8 +674,9 @@ jobs:
         run: make demo-che-pii
 
       # #367: bật profile wiki (dựng image DokuWiki + hai plugin đăng nhập, ghim băm) → client Keycloak `wiki`, quyền
-      # theo đơn vị; giảng viên Khoa CNTT viết trang trong không gian đơn vị mình qua đúng đường trình duyệt (APISIX,
-      # Keycloak, WAF bật); văn thư Khoa Kinh tế (mật khẩu + TOTP) không đọc, không sửa được, chiều ngược lại cũng vậy;
+      # theo đơn vị; giảng viên Trường CNTT & TT viết trang trong không gian đơn vị mình qua đúng đường trình duyệt
+      # (APISIX, Keycloak, WAF bật); văn thư Trường Kinh tế (mật khẩu + TOTP) không đọc, không sửa được, chiều ngược lại
+      # cũng vậy;
       # khách chưa đăng nhập bị đưa sang Keycloak. Trước bước sao lưu: trang này phải còn sau khi khôi phục
       - name: Wiki nội bộ theo đơn vị (make wiki-up, make demo-wiki)
         if: matrix.phan == 'sao-luu'
@@ -676,7 +697,7 @@ jobs:
       # Diễn tập khôi phục (F3.4): hai lượt sao lưu (lượt sau chỉ thêm phần đổi, giữ lượt mới nhất), XÓA volume CSDL,
       # tệp, két, wiki và Node-RED, khôi phục rồi kiểm lại: luồng chính chạy, tệp mã hóa từ trước khi xóa vẫn mở được
       # (két về cùng), sổ kiểm toán khớp mốc neo trong bucket lạnh vừa khôi phục, trang wiki viết và flow triển khai
-      # trước lúc sao lưu còn nguyên
+      # trước lúc sao lưu còn nguyên. Thời gian khôi phục (RTO trên dữ liệu mẫu, docs/van-hanh.md) in vào tóm tắt job
       - name: Sao lưu, xóa dữ liệu, khôi phục rồi kiểm lại (make backup, make restore)
         if: matrix.phan == 'sao-luu'
         run: |
@@ -687,7 +708,10 @@ jobs:
           assert len(runs) == 1 and runs[0]["complete"], runs'
           make down
           docker volume rm moc_postgres_data moc_seaweedfs_data moc_openbao_data moc_wiki_data moc_tu_dong_data
+          bat_dau=$(date +%s)
           python3 scripts/moc.py backup restore --yes
+          echo "Khôi phục tới khi mọi dịch vụ chạy lại khỏe: $(( $(date +%s) - bat_dau )) giây (dữ liệu mẫu của CI)" \
+            | tee -a "$GITHUB_STEP_SUMMARY"
           MOC_SLA_DURATION=PT24H make smoke
           make audit
           make wiki-up
@@ -726,6 +750,8 @@ jobs:
         run: |
           G="git -c user.name=ci -c user.email=ci@localhost"
           git init -q --bare "$RUNNER_TEMP/moc.git"
+          # git ≥ 2.47 chạy bảo trì sau push ở nền: ghi commit-graph đúng lúc clone hardlink objects/ thì clone chết (#551)
+          git -C "$RUNNER_TEMP/moc.git" config maintenance.auto false
           git push -q "$RUNNER_TEMP/moc.git" HEAD:refs/heads/deploy
           git clone -q -b deploy "$RUNNER_TEMP/moc.git" "$RUNNER_TEMP/moc-src"
           cd "$RUNNER_TEMP/moc"

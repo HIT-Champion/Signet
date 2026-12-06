@@ -1,8 +1,8 @@
 # Hướng dẫn cho lãnh đạo đơn vị
 
-Vai trò `director`: thủ trưởng, cấp phó của đơn vị. Tài khoản mẫu: `truongkhoa` (Khoa CNTT), `truongkhoakt` (Khoa Kinh
-tế). Đăng nhập cần mã xác thực hai bước. Lãnh đạo đơn vị thấy mọi văn bản của đơn vị mình, trừ văn bản hạn chế mà
-mình không tạo và không được cấp quyền xem.
+Vai trò `director`: thủ trưởng, cấp phó của đơn vị. Tài khoản mẫu: `truongkhoa` (Trường CNTT & TT), `truongkhoakt`
+(Trường Kinh tế). Đăng nhập cần mã xác thực hai bước. Lãnh đạo đơn vị thấy mọi văn bản của đơn vị mình, trừ văn bản
+hạn chế mà mình không tạo và không được cấp quyền xem.
 
 Menu gồm: Hộp việc, Văn bản đến, Văn bản đi, Sổ đăng ký, Hồ sơ công việc (chỉ xem), Sơ đồ cảm biến, Tìm kiếm, Hỏi đáp,
 Điều hành, Số đo, Phả hệ số liệu, Tự chẩn đoán, Sổ kiểm toán, Ứng dụng, Góp ý. Phần dùng chung:
@@ -48,13 +48,30 @@ người rồi bấm **Cấp quyền xem**, hoặc bấm **Gỡ** để thu lạ
   thời gian xử lý trung bình, văn bản đến theo trạng thái và theo phòng chủ trì, văn bản đi phát hành theo tháng, văn
   bản đã nộp lưu trong kho lạnh. Văn bản hạn chế chỉ được tính vào con số tổng. Các thẻ số đầu trang và bốn biểu đồ
   có liên kết **Nguồn số liệu** dẫn sang trang Phả hệ số liệu; phần văn bản đã nộp lưu thì không có.
+  - **Chọn kỳ**: ô chọn ở đầu trang (3, 6, 12 hoặc 24 tháng gần nhất, mặc định 12) áp cho thẻ **Thời gian xử lý trung
+    bình** và hai biểu đồ theo tháng. Các số còn lại là số lúc mở trang, không đổi theo kỳ.
+  - **Xem danh sách** dưới ô **Quá hạn** mở mục Văn bản đến ở tab **Quá hạn**: văn bản chưa xong (kể cả chờ vào sổ,
+    chờ chỉ đạo) đã qua hạn giải quyết, quá hạn lâu nhất ở trên.
+  - Bảng theo phòng chủ trì chỉ tính văn bản đang xử lý, nên tổng cột **Quá hạn** của bảng có thể nhỏ hơn ô **Quá
+    hạn** đầu trang. Ô **Quá hạn** không tính văn bản hạn chế.
+  - **Chốt kỳ số liệu** (phần dưới các biểu đồ): chọn một tháng đã qua (ô chọn đưa 12 tháng gần nhất chưa chốt), bấm
+    **Chốt kỳ** rồi xác nhận. Số của tháng đó được ghi một lần: không sửa, không xóa, không chốt lại được. Bảng bên
+    dưới liệt kê các kỳ đã chốt kèm mã băm SHA-256; sổ kiểm toán có dòng "Chốt kỳ số liệu điều hành" ở tab **Tất cả**.
+  - Trong bản chốt, **Xong trong kỳ**, **Đúng hạn** và **Văn bản đi** là số của đúng tháng đó. **Chưa xong lúc chốt**
+    và **Quá hạn lúc chốt** là số tại lúc bấm, không phải số cuối tháng. Muốn sát số cuối kỳ
+    thì chốt ngay đầu tháng sau.
 
-  ![Trang Điều hành: thẻ số đầu trang và biểu đồ văn bản đến](../anh/huong-dan/dieu-hanh.png)
+  ![Trang Điều hành: ô chọn kỳ, thẻ số đầu trang và biểu đồ văn bản đến](../anh/huong-dan/dieu-hanh.png)
 - **Phả hệ số liệu**: cho biết mỗi biểu đồ của trang Điều hành lấy số từ khung nhìn nào, khung nhìn đó đọc bảng nào,
   kèm kết quả kiểm chất lượng của lượt nộp lưu gần nhất. Bấm **Tải OpenLineage (.jsonl)** để tải về. Chi tiết:
   [`demo-script.md`](../demo-script.md), mục "Phả hệ và kiểm chất lượng".
+  - Văn bản nạp từ nguồn công khai có nhánh riêng trên đồ thị: nút tên miền của nguồn (vd `congbao.chinhphu.vn`) →
+    **Nạp dữ liệu công khai** → bảng `office.documents`.
+  - **Lượt nạp dữ liệu công khai gần nhất**: mỗi nguồn một dòng, gồm các tệp của bản chụp mà lượt nạp dùng (đã đối
+    chiếu SHA-256 với manifest của nguồn), số văn bản mới (không tính dòng trùng, dòng lỗi) và lúc nạp xong. Tệp
+    OpenLineage tải về có cả các lượt nạp này.
 
-  ![Trang Phả hệ số liệu: đồ thị từ bảng tới khung nhìn tới biểu đồ](../anh/huong-dan/pha-he.png)
+  ![Trang Phả hệ số liệu: đồ thị từ nguồn công khai và bảng tới khung nhìn tới biểu đồ](../anh/huong-dan/pha-he.png)
 - **Số đo**: bốn chỉ số trước và sau khi dùng hệ thống, theo [`dac-ta-san-pham.md`](../dac-ta-san-pham.md) mục 8,
   kèm điểm góp ý trung bình của người dùng. Cách đo từng chỉ số: [`so-lieu-sau.md`](../so-lieu-sau.md).
 - **Tự chẩn đoán**: trả lời bộ câu về mức trưởng thành số theo bốn không gian Con người, Quy trình, Dữ liệu, Trí tuệ,

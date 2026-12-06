@@ -17,14 +17,12 @@
 import AxeBuilder from '@axe-core/playwright'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { PASSWORD, TOTP_SECRET, signIn } from './helpers'
+import { AXE_TAGS, PASSWORD, TOTP_SECRET, signIn } from './helpers'
 
 // Trợ năng tự động (#246): axe-core quét cả trang theo WCAG 2.0, 2.1 mức A, AA và tiêu chí mới của 2.2 mức AA (#250,
 // như cỡ vùng bấm 2.5.8). Mỗi vai trò đăng nhập một lần rồi quét nhiều trang (tài khoản có TOTP phải chờ khoảng mã
 // mới). Lỗi chưa sửa nằm trong ALLOW, mỗi dòng có rule, trang, lý do và issue; danh sách chỉ ngắn đi: dòng nào không
 // còn khớp lỗi nào ở trang đã quét thì test đỏ. Kết quả từng trang ở test-results/axe/ (CI giữ lại khi test hỏng).
-
-const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
 
 interface Allowed { rule: string, page: string, reason: string, issue: number }
 const ALLOW: Allowed[] = []
@@ -41,7 +39,7 @@ async function scan(page: Page, name: string, ready?: Locator): Promise<string[]
   await expect(ready ?? page.getByRole('heading', { level: 1 }).first()).toBeVisible()
   await expect(page.getByText('Đang tải…')).toHaveCount(0)
   await page.waitForLoadState('networkidle', { timeout: 10_000 }).catch(() => {})
-  const { violations } = await new AxeBuilder({ page }).withTags(TAGS).analyze()
+  const { violations } = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze()
   scanned.add(name)
   mkdirSync('test-results/axe', { recursive: true })
   writeFileSync(`test-results/axe/${name.replace(/[^a-z0-9]+/gi, '_')}.json`, JSON.stringify(violations, null, 2))
@@ -86,6 +84,21 @@ async function scanBoard(page: Page): Promise<string[]> {
   return scan(page, '/bang-tin/', page.locator('#tin li').first())
 }
 
+// /sinh (#303) và /nghi-phep cũng cắm bằng manifest, CI cài trước make seed như Bảng tin. Mở qua SSO rồi chờ phần dựng
+// từ dữ liệu: dòng của bảng mẫu sinh.yeu_cau (make seed) cùng form thêm dòng dựng từ mô tả PostgREST; form đơn lấy từ
+// lõi
+async function scanApp(page: Page, path: string, marker: string, ready: string): Promise<string[]> {
+  const installed = (await (await page.request.get(path)).text()).includes(marker)
+  if (!installed) {
+    expect(process.env.CI, `CI phải cài ${path} trước make e2e (ci.yml, bước make app-install)`).toBeFalsy()
+    test.info().annotations.push({ type: `bỏ qua ${path}`,
+      description: `chưa cài: make app-install APP=apps${path.slice(0, -1)}/app.yaml` })
+    return []
+  }
+  await page.goto(path)
+  return scan(page, path, page.locator(ready).first())
+}
+
 test.afterAll(() => {
   const stale = ALLOW.filter((a) => scanned.has(a.page) && !used.has(a))
     .map((a) => `${a.page}: ${a.rule} (#${a.issue}) không còn lỗi, bỏ khỏi ALLOW`)
@@ -110,10 +123,15 @@ test('trợ năng: các trang của giám khảo (chuyên viên)', async ({ brow
   // văn bản có việc đang chờ: khung báo kết quả, luồng xử lý, tệp
   await judge.getByTestId('inbox').getByRole('listitem').filter({ hasText: '152/ĐT-ĐH' }).getByRole('link').click()
   await expect(judge).toHaveURL(/\/van-ban\/[0-9a-f-]{36}/)
+  // mở mục Sơ đồ quy trình (#603) để quét cả SVG, chú giải và danh sách bước
+  await judge.getByTestId('process').getByText('Sơ đồ quy trình', { exact: true }).click()
+  await expect(judge.getByTestId('process')).toHaveAttribute('data-state', 'ready')
   left.push(...await scan(judge, '/van-ban/[id]'))
   left.push(...await scanAll(judge, ['/van-ban-den', '/van-ban-di', '/van-ban-di/soan', '/ho-so', '/cam-bien',
     '/tim-kiem', '/hoi-dap', '/ung-dung', '/gop-y', '/ca-nhan/']))
   left.push(...await scanBoard(judge))
+  left.push(...await scanApp(judge, '/sinh/', 'id="form-moi"', '#danh-sach li'))
+  left.push(...await scanApp(judge, '/nghi-phep/', 'id="form-don"', '#form-don form'))
   expect(left).toEqual([])
 })
 

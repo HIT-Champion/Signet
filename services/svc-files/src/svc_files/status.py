@@ -286,6 +286,11 @@ def judge_jwks(r: httpx2.Response) -> str:
     return "ok" if isinstance(keys, list) and keys else "down"
 
 
+def judge_rest(r: httpx2.Response) -> str:
+    # /ready của PostgREST: 200 khi đã nối CSDL và nạp xong lược đồ; 503 thì chưa phục vụ được yêu cầu nào
+    return "ok" if r.status_code == 200 else "down"
+
+
 def judge_workflow(r: httpx2.Response) -> str:
     # /readyz của svc-workflow: Flowable và Hasura; Flowable còn mà Hasura mất thì quy trình chỉ chạy được một phần
     if r.status_code == 200:
@@ -297,13 +302,19 @@ def judge_workflow(r: httpx2.Response) -> str:
 
 
 def default_board(settings: Settings, *, scanner: Any, store: Any, hasura: Any, meili: Any, vault: Any, ai: Any,
-                  transport: httpx2.AsyncBaseTransport | None = None) -> StatusBoard:
-    """Bảng trạng thái nối với các client sẵn có của svc-files; ``transport`` thay mạng thật trong test."""
+                  open_data: OpenData | None = None, transport: httpx2.AsyncBaseTransport | None = None) -> StatusBoard:
+    """Bảng trạng thái nối với các client sẵn có của svc-files; ``transport`` thay mạng thật trong test. ``open_data``:
+    bộ đọc nguồn công khai dùng chung với API nạp lô; thiếu thì dựng từ MOC_OPEN_DATA_DIR."""
     http = httpx2.AsyncClient(timeout=settings.status_timeout_s, transport=transport, follow_redirects=False)
-    # API ngoài (#430) viết câu trả lời được cả khi không có Ollama (khi đó không nhúng, chỉ tìm từ khóa)
-    ai_on = (bool(settings.ai_url) or settings.ask_api == "openai") and settings.ask_enabled
-    ai_software = ("Ollama" if settings.ask_api == "ollama"
-                   else "Ollama, API ngoài" if settings.ai_url else "API ngoài")
+    # API ngoài (#430) viết câu trả lời được cả khi không có Ollama (khi đó không nhúng, chỉ tìm từ khóa); nhúng qua
+    # API ngoài (MOC_EMBED_API=openai) cũng vậy. Không bao giờ có URL hay khóa của API ở đây
+    external = settings.ask_api == "openai" or settings.embed_api == "openai"
+    ai_on = (bool(settings.ai_url) or external) and settings.ask_enabled
+    if settings.embed_api == "openai":
+        ai_software = "Ollama, API ngoài" if settings.ask_api == "ollama" and settings.ai_url else "API ngoài"
+    else:
+        ai_software = ("Ollama" if settings.ask_api == "ollama"
+                       else "Ollama, API ngoài" if settings.ai_url else "API ngoài")
 
     async def storage() -> str:
         return "ok" if await asyncio.to_thread(store.ping) else "down"
@@ -335,8 +346,13 @@ def default_board(settings: Settings, *, scanner: Any, store: Any, hasura: Any, 
         Component("quy-trinh", "quy-trinh", "Quy trình", "Flowable", http_check(http, workflow, judge_workflow)),
         Component("luu-tru", "du-lieu", "Lưu trữ tệp", "SeaweedFS", storage),
         Component("tim-kiem", "du-lieu", "Tìm kiếm", "Meilisearch", from_bool(meili.ping), critical=False),
+        # ứng dụng sinh (#561): mất PostgREST thì chỉ /rest/v1 ngừng, Văn phòng vẫn chạy
+        Component("api-du-lieu", "du-lieu", "API dữ liệu", "PostgREST",
+                  http_check(http, settings.rest_ready_url, judge_rest), critical=False),
         Component("tro-ly-ai", "tri-tue", "Trợ lý AI", ai_software, ai_check, critical=False),
     ]
+    if open_data is None and settings.open_data_dir:
+        open_data = OpenData(settings.open_data_dir)
     return StatusBoard(components, version=settings.version, ai_info=ai_info, last_backup=hasura.last_backup,
-                       open_data=OpenData(settings.open_data_dir) if settings.open_data_dir else None,
+                       open_data=open_data,
                        ttl_s=settings.status_cache_s, timeout_s=settings.status_timeout_s, closers=[http.aclose])

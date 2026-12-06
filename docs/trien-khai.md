@@ -27,7 +27,7 @@ bước 6.
 
 | Thứ cần | Tối thiểu | Ghi chú |
 |---|---|---|
-| Máy chủ | Ubuntu 24.04 LTS, 4 vCPU, 8 GB RAM, 40 GB đĩa | Profile mặc định dùng khoảng 4,6 GiB RAM khi chạy (đo bản 1.3.0 bằng `docker stats` ngày 31/10/2026, chưa bật mô hình); các image khoảng 2,3 GB, lúc dựng cần thêm chỗ cho image nền và bộ đệm. Bật mô hình ngôn ngữ (profile `ai`, F4.1–F4.2) thì Ollama thêm khoảng 3,2 GiB, cần 16 GB |
+| Máy chủ | Ubuntu 24.04 LTS, 4 vCPU, 8 GB RAM, 40 GB đĩa | Profile mặc định dùng khoảng 4,6 GiB RAM khi chạy (đo bản 1.3.0 bằng `docker stats` ngày 31/10/2026, chưa bật mô hình), mỗi lần nạp lại chữ ký ClamAV lên thêm khoảng 0,93 GiB trong khoảng 10 giây (#288); các image khoảng 2,3 GB, lúc dựng cần thêm chỗ cho image nền và bộ đệm. Bật mô hình ngôn ngữ (profile `ai`, F4.1–F4.2) thì Ollama thêm khoảng 3,2 GiB, cần 16 GB |
 | Tên miền | một bản ghi A trỏ về IP máy chủ | vd `moc.example.vn`; có IPv6 thì thêm bản ghi AAAA. Let's Encrypt cần cổng 80 và 443 mở. Cloudflare Tunnel (mục 5b): không cần IP công khai, tên miền dùng nameserver của Cloudflare |
 | Tài khoản | SSH vào được, có `sudo` | Các bước cài phần nền cần `sudo`; Signet chạy bằng người dùng `moc` |
 
@@ -66,11 +66,11 @@ Máy 8 GB nên thêm 4 GB swap cho lần dựng image đầu tiên:
 
 ## 2b. Máy không kéo được image từ Docker Hub
 
-Phần lớn image của Signet lấy từ Docker Hub (`docker.io`): 17 image trong `docker-compose.yml` và 4 image nền mà các
-Dockerfile của đội dựng lên (`node`, `python`, `nginxinc/nginx-unprivileged`, `apache/apisix`). Mạng chặn Docker Hub,
-hay đã hết lượt tải ẩn danh của Docker Hub (lỗi `toomanyrequests`), thì `make up`, `make install` và
-`scripts/nang_cap.sh` dừng ở bước kéo hoặc dựng image. Cách xử lý: cho Docker kéo các image này qua `mirror.gcr.io`, bản
-sao Docker Hub của Google.
+Phần lớn image của Signet lấy từ Docker Hub (`docker.io`): 19 image trong `docker-compose.yml` và 6 image nền mà các
+Dockerfile của đội dựng lên (`node`, `python`, `nginxinc/nginx-unprivileged`, `apache/apisix`, `dokuwiki/dokuwiki`,
+`nodered/node-red`). Mạng chặn Docker Hub, hay đã hết lượt tải ẩn danh của Docker Hub (lỗi `toomanyrequests`), thì
+`make up`, `make install` và `scripts/nang_cap.sh` dừng ở bước kéo hoặc dựng image. Cách xử lý: cho Docker kéo các
+image này qua `mirror.gcr.io`, bản sao Docker Hub của Google.
 
 Tạo hoặc sửa `/etc/docker/daemon.json` (cần `sudo`; người cài tự làm, Signet không sửa cấu hình Docker của máy) cho có
 khóa `registry-mirrors`. Tệp đã có nội dung thì chỉ thêm khóa này, giữ JSON hợp lệ:
@@ -93,10 +93,10 @@ kéo image nền qua mirror. Đã đổi sang builder `docker-container` (`docke
 ([Configure BuildKit](https://docs.docker.com/build/buildkit/configure/#registry-mirror)). Mọi image đều ghim theo
 digest (`@sha256:…`), Docker kiểm nội dung tải về theo digest, nên mirror không tráo được image.
 
-Ngày 26/10/2026 đã kiểm: cả 21 image ghim đều có trên `mirror.gcr.io`, đủ mọi lớp của bản `linux/amd64`. `mirror.gcr.io`
-chỉ giữ các image được kéo nhiều, nên khi cài một phiên bản khác hãy kiểm lại bằng lệnh dưới. Lệnh chỉ đọc manifest,
-không kéo image; chạy trong thư mục mã nguồn (bản clone hay gói phát hành đã giải nén), nơi `make up`, `make install`
-dựng image:
+Ngày 26/10/2026 đã kiểm 21 image ghim lúc đó (chưa có `jaegertracing/jaeger`, `prom/alertmanager`, `dokuwiki/dokuwiki`,
+`nodered/node-red`): đều có trên `mirror.gcr.io`, đủ mọi lớp của bản `linux/amd64`. `mirror.gcr.io` chỉ giữ các image
+được kéo nhiều, nên khi cài một phiên bản khác hãy kiểm lại bằng lệnh dưới. Lệnh chỉ đọc manifest, không kéo image;
+chạy trong thư mục mã nguồn (bản clone hay gói phát hành đã giải nén), nơi `make up`, `make install` dựng image:
 
 ```bash
 grep -hoE '(image:|FROM) +[a-z][^ ]*@sha256:[0-9a-f]{64}' docker-compose.yml */*/Dockerfile \
@@ -120,10 +120,13 @@ Ngoài Docker Hub, lần cài đầu còn tải từ các nguồn sau, mirror tr
 
 ## 3. Lấy mã nguồn và cấu hình
 
-Từ đây chạy bằng người dùng `moc` (`sudo -iu moc`).
+Từ đây chạy bằng người dùng `moc` (`sudo -iu moc`). Lấy đúng một bản phát hành: thẻ mới nhất ở trang Release (dưới
+đây `v1.4.0`) hoặc gói `signet-X.Y.Z.tar.gz` của Release, không lấy nhánh mặc định `develop`. Bản cài từ `develop` mang
+phiên bản `1.4.0-N-g…` (`git describe`), nên reconciler theo bản phát hành (`MOC_GITOPS_FOLLOW=release`, mục 7) lượt
+đầu không nhận bản đang chạy mà dừng trang cài lại; bản cài từ thẻ thì được nhận nguyên.
 
 ```bash
-git clone https://github.com/HIT-Champion/Signet.git ~/Signet
+git clone -b v1.4.0 https://github.com/HIT-Champion/Signet.git ~/Signet
 cd ~/Signet
 make env          # sinh .env, mọi mật khẩu ngẫu nhiên
 ```
@@ -154,7 +157,8 @@ make check
   - Đặt một dải cụ thể (vd `172.16.0.0/12`) vẫn được, nhưng dải đó phải khớp mạng sau mỗi lần tạo lại (mục 8).
 - Máy demo công khai: giữ `MOC_CLI_CLIENT_ENABLED=true` để `seed.py`, `smoke.py` chạy được; muốn xem nhắc hạn ngay khi
   demo thì `MOC_SLA_DURATION=PT1M` (mặc định `PT24H`). Máy có dữ liệu thật: `MOC_CLI_CLIENT_ENABLED=false`, không chạy
-  `seed.py`, `smoke.py` (cả hai ghi dữ liệu thử vào hệ thống).
+  `seed.py`, `smoke.py` (cả hai ghi dữ liệu thử vào hệ thống). Phần kiểm của `scripts/nang_cap.sh` (mục 7) tự bỏ smoke
+  trên máy này, nâng tay và GitOps `MOC_GITOPS_MODE=nang-cap` đều dùng được (#491).
 - **Chép `.env` ra ngoài máy chủ ngay** (trình quản lý mật khẩu của đội): `MOC_BACKUP_PASSWORD` mở kho sao lưu,
   `MOC_OPENBAO_SEAL_KEY` mở két — mất là mất bản sao lưu và tệp văn bản hạn chế. Cất bản chép này ở chỗ khác với kho
   sao lưu.
@@ -323,12 +327,16 @@ phút thêm một dòng: xoay vòng bằng logrotate, hoặc dùng `>` thay `>>`
 * * * * * cd /opt/moc && python3 scripts/reconcile.py >> $HOME/reconcile.log 2>&1
 ```
 
-WSL không tự chạy cron khi khởi động: thêm `service cron start` vào `command` của mục `[boot]` trong `/etc/wsl.conf`
-(đã có lệnh thì nối bằng `;`). Bảo trì hay nâng tay thì tắt dòng cron trước (`crontab -e`, thêm `#`), như tắt timer:
-`nang_cap.sh` chỉ tự kiểm được timer systemd.
+WSL không tự chạy cron, Docker khi khởi động. WSL bản Microsoft Store đọc mục `[boot]` của `/etc/wsl.conf`: thêm
+`service cron start; service docker start` vào `command` (đã có lệnh thì nối bằng `;`). WSL đi kèm Windows 10 (nhân
+5.10.16) bỏ qua mục này: `ps -p 1` vẫn ra `init` dù đặt `systemd=true`. Khi đó cho một tác vụ Task Scheduler lúc
+đăng nhập Windows chạy `wsl.exe -d <bản phân phối> -u root -- service cron start` (và `service docker start`), hoặc
+chạy tay sau mỗi lần Windows khởi động lại. Bảo trì hay nâng tay thì tắt dòng cron trước (`crontab -e`, thêm `#`),
+như tắt timer: `nang_cap.sh` chỉ tự kiểm được timer systemd.
 
 **Nâng cấp tay** (không dùng GitOps): dừng timer reconciler nếu có (`sudo systemctl stop moc-reconcile.timer`), lấy mã
-nguồn bản mới (gói `.tar.gz` của trang Release, hoặc `git pull` trong `~/Signet`), rồi từ thư mục đó:
+nguồn bản mới (gói `.tar.gz` của trang Release, hoặc `git fetch --tags && git checkout vX.Y.Z` trong `~/Signet`), rồi
+từ thư mục đó:
 
 ```bash
 scripts/nang_cap.sh nang /opt/moc
@@ -352,7 +360,9 @@ Kịch bản:
    - realm đủ client, theme và thuộc tính user profile;
    - `moc.py audit verify`;
    - `smoke.py`. Smoke trượt đúng ở bước hỏi đáp (chữ chưa kịp vào chỉ mục khi máy quá tải) thì chạy lại một lần, có in
-     rõ là lần thử lại.
+     rõ là lần thử lại. Smoke đăng nhập bằng tài khoản mẫu và ghi dữ liệu thử, nên chỉ chạy khi bản cài bật client
+     `moc-cli` (`MOC_CLI_CLIENT_ENABLED=true`); máy có dữ liệu thật thì bỏ (#491). `MOC_NANG_CAP_SMOKE=co` hay `khong`
+     (môi trường hoặc `.env` của bản cài) để chọn tay.
 
 Nếu dừng giữa chừng sau khi trang đã dừng, hoặc kiểm có mục trượt, kịch bản in lệnh lùi:
 

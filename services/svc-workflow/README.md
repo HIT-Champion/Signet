@@ -14,6 +14,8 @@ Chủ: issue #15.
 | `myTasks` | người dùng nghiệp vụ | Việc của người gọi và của nhóm vai trò của họ, khẩn trước |
 | `completeTask(taskId, outcome, data)` | người được giao | Kiểm quyền và dữ liệu → nhận việc → ghi CSDL (một giao dịch) → hoàn thành trong Flowable. Phát hành văn bản đi (`vbdi.phatHanh`): cấp số đi (hàm `office.number_outgoing`) → `svc-files` dựng PDF có mã QR → ghi băm, `issued` → liên thông tới đơn vị nhận trong hệ thống |
 | `otSensorMap` | `clerk`, `staff`, `manager`, `director` | Chỉ đọc: số đo mới nhất và cờ chất lượng của các cảm biến NGSI-LD trong đơn vị người gọi (mục IT/OT bên dưới) |
+| `documentProcess(documentId)` | `clerk`, `staff`, `manager`, `director` | Chỉ đọc: sơ đồ BPMN quy trình của văn bản cho mục "Sơ đồ quy trình" trên trang văn bản (#603): hình, đường theo tọa độ DI, `state` từng bước `done`, `active` hoặc rỗng. Không đọc được văn bản → 404 `document_not_found`; chưa vào quy trình → 404 `no_process`; Flowable không trả lời → 503 `workflow_unavailable` (mục Sơ đồ quy trình bên dưới) |
+| `processInstances(state, offset, limit)`, `processInstance(id)` | `director` | Chỉ đọc: trang Giám sát quy trình (#603). Mọi phiên Flowable của đơn vị (lọc theo biến `tenantId`), văn bản lẫn đơn của ứng dụng, mới nhất trước, kèm bản deploy, người gửi, bước đang chờ; một phiên thêm sơ đồ vẽ từ BPMN của đúng bản đã deploy và các bước theo thời gian. Không trả biến thô, dữ liệu form hay trích yếu văn bản |
 | `notifyFromFlow(roles, title, text, document_id, key)` | `tu_dong` (robot của flow Node-RED) | Báo người đang hoạt động của đơn vị robot theo vai trò, thông báo `flow.message` (mục Tự động hóa bên dưới) |
 
 Chi tiết từng loại việc, dữ liệu và nhóm ứng viên: [`docs/mo-hinh-du-lieu.md`](../../docs/mo-hinh-du-lieu.md) §4.
@@ -99,11 +101,11 @@ yếu: `Signet: <như chuông>` kèm liên kết.
   vào hàng gửi của điện thoại. Số lấy từ `core.users.phone`, đồng bộ từ thuộc tính `phone_number` của Keycloak
   (quản trị nhập; người dùng chỉ xem, không tự sửa), chuẩn hóa về `+84…` (`directory.py`). Giao diện chỉ thấy số đã
   che (`+84••••••678`).
-- Zalo: bot của đơn vị trên Zalo Bot Platform (`MOC_ZALO_BOT_TOKEN`). Bật Zalo sinh mã 8 ký tự hạn 15 phút; người
-  dùng nhắn mã cho bot, vòng nền đọc tin bằng `getUpdates` (long polling 30 giây, lùi dần tới 5 phút khi lỗi — bot
-  không được đặt webhook), ghi `zalo_chat_id` rồi trả lời trong Zalo. Chỉ nhận chat ghi rõ là riêng
-  (`chat_type: PRIVATE`); mã sai, hết hạn thì bot báo lại; tin không phải mã nhận lời nhắc cách dùng, mỗi chat tối đa
-  một lần trong 10 phút. Tắt Zalo xóa chat_id, bật lại phải liên kết lại.
+- Zalo: một bot cho cả bản cài, trên Zalo Bot Platform (`MOC_ZALO_BOT_TOKEN`). Bật Zalo sinh mã 8 ký tự hạn 15 phút;
+  người dùng nhắn mã cho bot, vòng nền đọc tin bằng `getUpdates` (long polling 30 giây, lùi dần tới 5 phút khi lỗi — bot
+  không được đặt webhook), ghi `zalo_chat_id` rồi trả lời trong Zalo. Chỉ nhận chat ghi rõ là riêng (`chat_type:
+  PRIVATE`); mã sai, hết hạn thì bot báo lại; tin không phải mã nhận lời nhắc cách dùng, mỗi chat tối đa một lần trong
+  10 phút. Tắt Zalo xóa chat_id, bật lại phải liên kết lại.
 
 Thử lại, `failed`, `skipped` như email; lỗi Zalo ghi mã lỗi của API (`Zalo <mã>`), 429 và lỗi tạm thử lại. Nhật ký
 không có số điện thoại, chat_id, mã liên kết hay nội dung tin.
@@ -111,6 +113,27 @@ không có số điện thoại, chat_id, mã liên kết hay nội dung tin.
 **Nhắc hạn** (`sla.py`): mỗi việc trong BPMN có timer `R2/${slaDuration}`; timer bắn thì Flowable tạo việc giao
 ra ngoài (external worker, topic `moc-sla`), dịch vụ lấy về mỗi `MOC_SLA_POLL_INTERVAL_S` giây: quá một thời
 hạn thì nhắc người phải làm, quá hai thì báo thêm lãnh đạo của họ.
+
+**Sơ đồ quy trình** (#603, `so_do.py`, Action `documentProcess`): hai tệp `processes/van-ban-{den,di}.bpmn20.xml` có
+phần DI (tọa độ hình, đường) cạnh phần quy trình. `layout()` đọc DI của tệp trong image (`MOC_PROCESSES_DIR`), không
+đọc từ Flowable, và nhớ kết quả; `with_states()` gắn `state` theo lịch sử của phiên (`FlowableClient.activities`:
+`/history/historic-activity-instances`, `size=1000` vì Flowable mặc định trả 10 dòng): bước có lượt chưa xong là
+`active`, đã chạy qua là `done`, bước bị trả lại rồi trình lại thì `active` thắng; đường là `done` khi lịch sử có dòng
+`sequenceFlow` cùng id. Riêng timer trên mép bước (`boundaryEvent`): Flowable mở dòng của nó khi bước chủ bắt đầu và
+đóng khi bước chủ xong, kể cả khi timer chưa bắn, nên nó chỉ là `done` khi một đường ra của nó đã đi, còn lại là rỗng
+(#608). Quyền: svc-workflow hỏi Hasura `office_documents_by_pk { process_id }` bằng phiên người gọi, nên văn bản của
+đơn vị khác, hay văn bản hạn chế mà người gọi không được đọc, ra cùng 404 `document_not_found` như văn bản không có.
+Bố cục lấy theo tệp hiện hành: phiên khởi chạy trước khi có DI vẫn vẽ được vì id phần tử không đổi; bản sau đổi id thì
+phải đọc DI theo `processDefinitionId` của phiên. `so_do.py` thuộc lõi (`scripts/ranh_gioi_loi.py`), không biết gì về
+Văn phòng; phần đọc văn bản nằm ở `workflow.py`.
+
+**Giám sát quy trình** (#603, `giam_sat.py`, Action `processInstances`, `processInstance`): danh sách lấy từ
+`/query/historic-process-instances` lọc theo biến `tenantId`, kèm việc đang mở của từng phiên đang chạy. Bố cục của
+một phiên đọc từ BPMN của đúng bản đã deploy (`/repository/deployments/{id}/resourcedata/{tệp}`), nên ứng dụng vừa
+`moc app install` vẽ được ngay và phiên cũ vẫn vẽ theo bản cũ; tệp đó qua cùng bộ chặn DOCTYPE, ENTITY như lúc cài
+(`apps/bpmn.parse`). Bản deploy không có DI thì không có sơ đồ, trừ quy trình Văn phòng: vẽ theo tệp cùng khóa trong
+image như `documentProcess`. Bố cục nhớ theo id định nghĩa (không đổi sau khi deploy). Dòng thời gian bỏ đường đi,
+gateway và timer trên mép bước chưa bắn.
 
 **IT/OT** (F3.10, `ot.py`, chỉ khi đặt `MOC_NGSI_URL`): mỗi `MOC_OT_SUBSCRIPTION_INTERVAL_S` giây đảm bảo mỗi
 đơn vị có một subscription NGSI-LD (id cố định `urn:ngsi-ld:Subscription:moc-ot-alarm`, `temperature>MOC_OT_THRESHOLD`)
@@ -303,7 +326,7 @@ khoảng 7,5 phút đó thì thư đang chờ vẫn đi; quá thời gian đó t
 ```bash
 cd services/svc-workflow
 uv venv && uv pip install -r requirements-dev.txt
-.venv/bin/python -m pytest          # 461 test đơn vị với Flowable, Hasura, svc-files, Centrifugo, SMTP, webhook giả lập
+.venv/bin/python -m pytest        # 1 215 test đơn vị với Flowable, Hasura, svc-files, Centrifugo, SMTP, webhook giả lập
 ```
 
 Luồng thật đi qua cả hệ thống: `make up && make seed && make smoke` ở thư mục gốc. Đổi phụ thuộc: sửa

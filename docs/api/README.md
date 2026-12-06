@@ -2,10 +2,11 @@
 
 Mọi ứng dụng gọi lõi qua **một cổng duy nhất**: APISIX ở `MOC_PUBLIC_URL` (máy phát triển:
 `http://localhost:8080`). Ứng dụng có thể là Văn phòng điện tử, một ứng dụng Tầng 2 khác, script hay tác tử AI.
-Có hai loại API:
+Có ba loại API:
 
 - **GraphQL** (Hasura) cho dữ liệu có cấu trúc và thao tác nghiệp vụ.
 - **REST** (`svc-files`) cho tệp, tìm kiếm, bản xem trước văn bản đi và cổng xác thực.
+- **REST tự sinh** (PostgREST) cho bảng của ứng dụng sinh từ Supabase Studio (schema `sinh`, §9).
 
 Dù gọi theo cách nào, người gọi cũng phải có token Keycloak, và đơn vị lẫn vai trò luôn lấy từ token. Ngoại lệ
 là cổng xác thực văn bản đã phát hành (`/api/verify`) và trạng thái hệ thống (`/api/status`), ai cũng gọi được.
@@ -54,8 +55,9 @@ tệp `.graphql` là SDL chuẩn, công cụ GraphQL nào cũng nạp được.
 |---|---|---|
 | `/realms/moc/…` | Keycloak: đăng nhập, cấp và làm mới token, JWKS | — |
 | `POST /v1/graphql` | Hasura | Bắt buộc |
-| `POST /api/files`, `GET /api/files/{id}`, `POST /api/files/{id}/read`, `GET /api/search`, `GET /api/documents/{id}/preview`, `POST /api/documents/ask`, `GET /api/registers/…`, `GET /api/case-files/…`, `POST /api/imports/incoming`, `GET /api/imports…` | `svc-files` | Bắt buộc |
-| `GET`, `POST /api/workflow/{app}/…` | `svc-workflow`: quy trình của ứng dụng cắm bằng manifest (§8) | Bắt buộc, của client `app-{app}` |
+| `POST /api/files`, `GET /api/files/{id}`, `POST /api/files/{id}/read`, `GET /api/search`, `GET /api/documents/{id}/preview`, `POST /api/documents/ask`, `GET /api/registers/…`, `GET /api/case-files/…`, `POST /api/imports/incoming`, `GET /api/imports…`, `GET /api/sinh/<bảng>/<id>/pdf` | `svc-files` | Bắt buộc |
+| `GET`, `POST`, `DELETE /api/workflow/{app}/…` | `svc-workflow`: quy trình của ứng dụng cắm bằng manifest (§8) | Bắt buộc, của client `app-{app}` |
+| `GET`, `POST`, `PATCH`, `DELETE /rest/v1/…` | PostgREST: bảng của ứng dụng sinh, schema `sinh` (§9) | Bắt buộc |
 | `GET /api/verify/{mã}`, `GET /api/verify?sha256=…`, `GET /api/verify/ca.pem`, `GET /api/verify/anchor-key.pem` | `svc-files`: cổng xác thực | Không; giới hạn theo IP |
 | `GET /api/status` | `svc-files`: trạng thái hệ thống | Không; giới hạn theo IP |
 | `GET /realtime` (WebSocket) | Centrifugo: thông báo đẩy (§4) | Gửi trong lệnh `connect` đầu tiên |
@@ -70,8 +72,8 @@ Cổng trả `404` cho các đường còn lại:
 - WebSocket tới Hasura, nên chưa dùng được `subscription` của GraphQL; thông báo đẩy đi qua `/realtime` (§4).
   Danh sách đầy đủ ở [`platform/apisix/apisix.yaml`](../../platform/apisix/apisix.yaml).
 
-Token thiếu, sai chữ ký hoặc hết hạn bị cổng trả `401` trước khi tới Hasura, `svc-files` hay `svc-workflow`. Ba
-dịch vụ này vẫn kiểm lại token (zero-trust).
+Token thiếu, sai chữ ký hoặc hết hạn bị cổng trả `401` trước khi tới Hasura, `svc-files`, `svc-workflow` hay
+PostgREST. Bốn dịch vụ này vẫn kiểm lại token (zero-trust).
 
 ## 1. Lấy token
 
@@ -134,6 +136,7 @@ Action đều gọi lại được sau lỗi mạng mà không cấp số hai l�
 | `myTasks` | `clerk`, `staff`, `manager`, `director` | Hộp việc: việc giao đích danh và việc của nhóm vai trò, khẩn xếp trước |
 | `completeTask(taskId, outcome, data)` | Người được giao việc | Hoàn thành việc; `data` kiểm theo loại việc |
 | `otSensorMap` | `clerk`, `staff`, `manager`, `director` | Sơ đồ cảm biến OT (F3.10, chỉ đọc): số đo mới nhất từng cảm biến của đơn vị người gọi, ngưỡng, cờ `stale`, `out_of_range`, `duplicate_time`, `future_time`; `status` là `off` hay `unavailable` khi chưa bật broker NGSI-LD |
+| `documentProcess(documentId)` | `clerk`, `staff`, `manager`, `director` | Sơ đồ BPMN quy trình của văn bản (#603, chỉ đọc): hình, đường theo tọa độ DI, `state` từng bước `done`, `active` hoặc rỗng; không đọc được văn bản thì `document_not_found` |
 
 Các loại việc, `outcome` và `data` của từng loại có ở [`docs/mo-hinh-du-lieu.md`](../mo-hinh-du-lieu.md) §4.2.
 Luồng văn bản đến của văn thư, giống `make smoke`:
@@ -144,7 +147,7 @@ FILE=$(curl -s "$MOC/api/files" -H "Authorization: Bearer $TOKEN" -F file=@cong-
 
 # 2. tiếp nhận văn bản đến kèm tệp: trạng thái received; data đúng schemas/van-ban-den.json
 gql '{"query": "mutation ($d: jsonb!) { receiveIncoming(data: $d) { document_id document { status } } }",
-      "variables": {"d": {"type_code": "CV", "symbol": "123/ĐHCN-ĐT", "issuer_name": "Trường Đại học Công nghiệp",
+      "variables": {"d": {"type_code": "CV", "symbol": "123/ĐHCN-ĐT", "issuer_name": "Đại học Công nghiệp Hà Nội",
         "issued_on": "2026-10-19", "urgency": "khan", "summary": "Về việc rà soát chương trình đào tạo",
         "file_ids": ["'"$FILE"'"]}}}'
 
@@ -333,7 +336,7 @@ Ví dụ `overview` của lần phát hành: `{"status": ["approved", "issued"],
 ## 8. Quy trình của ứng dụng: `/api/workflow/{app}/…`
 
 Ứng dụng cắm bằng `moc app install` khai quy trình BPMN và form JSON Schema ở mục `workflow` của manifest; lõi kiểm,
-triển khai lên Flowable của `svc-workflow` và mở năm đường dưới đây cho trang của ứng dụng
+triển khai lên Flowable của `svc-workflow` và mở sáu đường dưới đây cho trang của ứng dụng
 ([`docs/them-ung-dung.md`](../them-ung-dung.md) mục 1.10). Token phải do client công khai `app-{app}` của chính ứng
 dụng cấp (`azp`): token của Văn phòng điện tử, của `moc-cli` hay của ứng dụng khác bị trả `403`. Đơn vị, phòng, vai trò,
 người dùng lấy từ claim của token, không lấy từ dữ liệu gửi lên.
@@ -342,8 +345,10 @@ người dùng lấy từ claim của token, không lấy từ dữ liệu gửi
 |---|---|
 | `GET /api/workflow/{app}/forms/{formKey}` | `200`: JSON Schema của form, đúng tệp manifest khai |
 | `POST /api/workflow/{app}/processes/{processKey}` `{"data": {…}}` | `201 {"id"}`: kiểm theo form của sự kiện bắt đầu rồi bắt đầu quy trình; lõi tự đặt biến `tenantId`, `departmentId`, `initiator` |
-| `GET /api/workflow/{app}/processes` | `200 [{id, processKey, startedAt, endedAt, data}]`: đơn người gọi đã gửi, mới nhất trước; `endedAt` là `null` khi chưa xong; `data` gồm dữ liệu đơn và các bước đã xong |
-| `GET /api/workflow/{app}/tasks` | `200 [{id, name, formKey, processKey, processId, createdAt, dueAt, data}]`: việc giao cho người gọi hoặc nhóm của người gọi, cùng đơn vị, cũ nhất trước; `data` là dữ liệu đã ghi vào quy trình |
+| `GET /api/workflow/{app}/processes?limit=50&offset=0` | `200 [{id, processKey, startedAt, endedAt, cancelled, data, files}]`: đơn người gọi đã gửi, mới nhất trước, từng trang (`limit` 1–100, mặc định 50; `offset` 0–10000; ngoài khoảng `422`); `endedAt` là `null` khi chưa xong; `cancelled` là `true` khi đơn bị hủy; `data` gồm dữ liệu đơn và các bước đã xong; `files`: trường tệp (`x-moc-file`) → `{id, filename, mimeType, sizeBytes}` (#325) |
+| `DELETE /api/workflow/{app}/processes/{id}` | `204`: người gửi hủy đơn còn chờ duyệt; `404 process_not_found` (đơn không có hay không phải của người gọi), `409 already_finished` (đã xong, đã hủy) (#325) |
+| `GET /api/workflow/{app}/processes/{id}/files/{fileId}` | `200`: tệp đính kèm của đơn, dạng tải về; người gửi đơn và người có hoặc đã có việc trong đơn; còn lại `404 file_not_found` như nhau (#325) |
+| `GET /api/workflow/{app}/tasks` | `200 [{id, name, formKey, processKey, processId, createdAt, dueAt, initiatorName, data, files}]`: việc giao cho người gọi hoặc nhóm của người gọi, cùng đơn vị, cũ nhất trước; `data` là dữ liệu đã ghi vào quy trình; `initiatorName` là họ tên người gửi đơn theo danh bạ `core.users` của đơn vị, `null` khi không tìm được (tài khoản lạ, đã khóa, đơn không có người gửi, danh bạ tạm lỗi) — không trả id người gửi (#506) |
 | `POST /api/workflow/{app}/tasks/{taskId}` `{"data": {…}}` | `204`: kiểm theo form của việc, nhận việc rồi hoàn thành |
 
 ```bash
@@ -367,3 +372,68 @@ Dữ liệu sai form: `422 {"errors": {"<trường>": "<mã>"}}` — mã như [`
 | `404` | `app_not_found`, `app_not_installed`, `form_not_found`, `process_not_found`, `task_not_found` | Tên ứng dụng sai; chưa cài hoặc đã gỡ (`moc app remove` tạm dừng quy trình, lịch sử còn trong Flowable); form, quy trình không có; việc không còn hoặc không thuộc ứng dụng, đơn vị, người gọi |
 | `409` | `task_taken` | Việc vừa có người khác nhận |
 | `503` | `workflow_unavailable`, `jwks_unavailable`, `not_configured` | Chưa gọi được Flowable, Keycloak; dịch vụ chưa cấu hình kiểm token |
+
+## 9. Bảng của ứng dụng sinh: `/rest/v1/…`
+
+Bảng người vận hành tạo trong Supabase Studio (schema `sinh`, [`../them-ung-dung.md`](../them-ung-dung.md) mục 8) có
+ngay REST API theo cú pháp của [PostgREST](https://postgrest.org) (v14.18). Cổng bỏ tiền tố `/rest/v1` rồi chuyển tới
+dịch vụ `rest`. Đơn vị và vai trò lấy từ token Keycloak như GraphQL (claim `https://hasura.io/jwt/claims`); mỗi bảng
+chỉ trả và chỉ nhận dòng của đơn vị người gọi (RLS của khung, QĐ-014).
+
+```bash
+TOKEN=…   # token Keycloak của người dùng (§1)
+# OpenAPI (Swagger 2.0) của các bảng, cột người gọi được dùng; mô tả bảng, cột (COMMENT) nằm trong đó
+curl -s -H "Authorization: Bearer $TOKEN" "$MOC_PUBLIC_URL/rest/v1/"
+# 5 yêu cầu mới nhất của đơn vị
+curl -s -H "Authorization: Bearer $TOKEN" "$MOC_PUBLIC_URL/rest/v1/yeu_cau?select=*&order=created_at.desc&limit=5"
+# thêm một yêu cầu, nhận lại dòng vừa tạo
+curl -s -X POST -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+     -H 'Prefer: return=representation' -d '{"tieu_de": "Sửa máy chiếu phòng 302"}' "$MOC_PUBLIC_URL/rest/v1/yeu_cau"
+# số yêu cầu của đơn vị theo trạng thái (hàm gộp), vd [{"trang_thai": "mới", "count": 2}, …]
+curl -s -H "Authorization: Bearer $TOKEN" "$MOC_PUBLIC_URL/rest/v1/yeu_cau?select=trang_thai,count()"
+# in yêu cầu 5 theo mẫu in 1 ra PDF
+curl -s -o phieu.pdf -H "Authorization: Bearer $TOKEN" "$MOC_PUBLIC_URL/api/sinh/yeu_cau/5/pdf?mau=1"
+```
+
+Bảng mẫu `sinh.yeu_cau` ("Quản lý yêu cầu") có `tieu_de`, `noi_dung`, `han` (ngày), `trang_thai` (enum `mới`,
+`đang xử lý`, `xong`).
+
+- **Cột chuẩn:** `tenant_id`, `created_by`, `created_at` do khung đặt từ token; gửi giá trị khác cũng bị thay, sửa dòng
+  thì giữ giá trị cũ. Gửi `tenant_id` của đơn vị khác không đọc, không ghi được dòng của đơn vị đó.
+- **Mã trả về:** `401` khi thiếu hoặc sai token (không có vai trò ẩn danh). Sửa, xóa dòng của đơn vị khác không báo
+  lỗi: RLS ẩn dòng, nên kết quả như khi không dòng nào khớp (`200 []` khi gửi `Prefer: return=representation`, không
+  thì `204`).
+- **Lọc, sắp xếp, chọn cột:** cú pháp của PostgREST (`?cot=eq.x`, `lt`, `in.(…)`, `is.null`, `or=(…)`, `order`,
+  `select`). Đi qua WAF như mọi đường. Đường này có hai ngoại lệ CRS, đều chỉ trên `/rest/v1/<bảng>`: 10090 thêm
+  `PATCH`, `DELETE` vào phương thức được phép (#568); 10093 bỏ luật 942100 (libinjection) riêng cho tham số `select` của
+  `GET` khi giá trị chỉ gồm chữ thường, số, `_` `.` `,` `:` và cặp `()` liền nhau, tức tên cột, bí danh, hàm gộp
+  (#589). `select` dạng khác, mọi tham số khác và mọi luật khác vẫn soi đủ. e2e chạy với WAF bật các mẫu `select=*`,
+  `order`, `limit`/`offset`, `or=(…eq…, …ilike…)`, `not.is.null`, `in.(…)`, `like`, `gte` theo ngày, `eq` có chữ tiếng
+  Việt, `select=tieu_de,count()`.
+- **Đếm, tổng, trung bình theo nhóm:** hàm gộp của PostgREST đã bật (`PGRST_DB_AGGREGATES_ENABLED`, #589):
+  `?select=trang_thai,count()`, `?select=trang_thai,<cột số>.sum()`, `.avg()`; đặt tên cột kết quả được
+  (`so:count()`). Hàm gộp chạy bằng vai trò của người gọi, nên RLS lọc trước khi gộp: số chỉ gồm dòng của đơn vị đó.
+  Tên cột trong `select` như vậy phải chỉ gồm chữ thường, số, gạch dưới thì mới được luật 10093 miễn; tên khác (chữ
+  hoa, dấu cách) để WAF soi như thường và có thể bị chặn (`403`). Trang báo cáo của `/sinh` dùng đúng các truy vấn này
+  ([`../them-ung-dung.md`](../them-ung-dung.md) mục 8.6).
+- **Thời gian chạy:** mỗi câu lệnh của năm vai trò người dùng dừng sau 5 giây (`statement_timeout`); quá giờ thì
+  PostgREST trả `500` kèm mã `57014`.
+- **Không có `/rest/v1/rpc/…`:** khung không cho tạo hàm trong `sinh`.
+- **`PATCH`, `DELETE` phải có bộ lọc.** Cổng trả `403` (không kèm JSON, khác `403` của PostgREST có mã `42501`) cho
+  `PATCH`, `DELETE` trên `/rest/v1/<bảng>` khi không tham số truy vấn nào là bộ lọc (luật WAF 10091, 10092, #588). Bộ
+  lọc là tham số theo tên cột (`?id=eq.5`) hoặc `or`, `and`, `not.or`, `not.and`. Không tính: `select`, `order`,
+  `limit`, `offset`, `columns`, `on_conflict` và tên có dấu chấm (`items.id=…` lọc bảng nhúng, không giới hạn dòng của
+  bảng chính); nên `DELETE /rest/v1/yeu_cau?select=id` vẫn bị chặn. Luật chặn yêu cầu quên lọc, không chặn ý định:
+  `?id=not.is.null` vẫn là bộ lọc. Chỉ có khi `MOC_WAF=On` (mặc định); ở `DetectionOnly` hay `Off`, `DELETE` không lọc
+  xóa mọi dòng của đơn vị người gọi trong bảng đó, vì RLS chỉ giữ việc xóa trong đơn vị.
+- **Token của client nào:** token Keycloak của realm có claim Hasura (mọi client `app-*` tạo bằng `moc app install`
+  đều có, vd `app-sinh`). Cổng kiểm chữ ký, hạn, `iss`; PostgREST không kiểm `aud`.
+- Bảng, cột mới hiện trong API ngay sau khi tạo trong Studio, không khởi động lại dịch vụ.
+- **In ra PDF:** `GET /api/sinh/<bảng>/<id>/pdf?mau=<id mẫu>` (`svc-files`, #594) trả `application/pdf`, tải về với tên
+  `<bảng>-<id>.pdf`. `svc-files` lấy mẫu (`sinh.mau_in`) và dòng qua PostgREST bằng chính token của người gọi, nên dòng
+  hay mẫu của đơn vị khác ra `404` như khi không có. Bảng phải có khóa chính `id` kiểu số nguyên. Mã lỗi: `400`
+  `bad_request` (tên bảng không khớp `^[a-z_][a-z0-9_]*$`, `id` hay `mau` không phải số nguyên dương); `401`; `404`
+  `not_found` (không có dòng, mẫu, mẫu của bảng khác, hay của đơn vị khác); `503` `rest_unavailable`,
+  `database_unavailable`, hoặc `busy` kèm `Retry-After: 10` khi chờ hay dựng PDF quá 20 giây. Bảng có mẫu nào:
+  `GET /rest/v1/mau_in?bang=eq.<bảng>&select=id,ten`. Cú pháp mẫu: [`../them-ung-dung.md`](../them-ung-dung.md) mục
+  8.7.

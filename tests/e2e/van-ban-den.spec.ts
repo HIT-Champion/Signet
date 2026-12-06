@@ -60,7 +60,7 @@ test('luồng văn bản đến trên giao diện', async ({ browser }) => {
 
   await clerk.getByLabel('Số, ký hiệu').fill(`45/ĐHCN-ĐT${tag}`)
   await clerk.getByLabel('Ngày ban hành').fill(new Date().toISOString().slice(0, 10))
-  await clerk.getByLabel('Cơ quan ban hành').fill('Trường Đại học Công nghiệp')
+  await clerk.getByLabel('Cơ quan ban hành').fill('Đại học Công nghiệp Hà Nội')
   await clerk.getByLabel('Trích yếu nội dung').fill(summary)
   await clerk.getByLabel('Độ khẩn').selectOption('khan')
   await shot(clerk, '1-tiep-nhan')
@@ -79,6 +79,31 @@ test('luồng văn bản đến trên giao diện', async ({ browser }) => {
   await director.getByRole('button', { name: 'Giao xử lý' }).click()
   await expect(director.getByText('Đã chuyển bước tiếp theo.')).toBeVisible()
   await expect(director.getByText('Đang xử lý').first()).toBeVisible()
+
+  // Sơ đồ quy trình (#603): bố cục BPMN của văn bản, bước chỉ đạo đã qua, bước phân công (giao phòng chủ trì) đang
+  // chờ; đọc từ lịch sử Flowable qua Action documentProcess. Chỉ kiểm node: dòng sequenceFlow tùy bản Flowable
+  const diagram = director.getByTestId('process')
+  await diagram.getByText('Sơ đồ quy trình', { exact: true }).click()
+  await expect(diagram).toHaveAttribute('data-state', 'ready')
+  await expect(diagram.getByTestId('node-chiDao')).toHaveAttribute('data-state', 'done')
+  await expect(diagram.getByTestId('node-phanCong')).toHaveAttribute('data-state', 'active')
+  await expect(diagram.getByTestId('step-phanCong')).toContainText('Đang chờ')
+  // sơ đồ rộng hơn cột chính thì cuộn ngang trong mục, không tràn xuống dưới cột phải
+  const [box, side] = await Promise.all([diagram.boundingBox(), director.locator('.sg-doc-side').boundingBox()])
+  expect(box!.x + box!.width).toBeLessThanOrEqual(side!.x)
+  await shot(director, '4b-so-do-quy-trinh')
+
+  // Giám sát quy trình (#603): phiên của văn bản vừa vào sổ là phiên van-ban-den mới nhất đang chạy, chờ bước phân
+  // công; bấm vào thì có sơ đồ của đúng bản đã deploy và dòng thời gian, bước chỉ đạo đã qua
+  await director.goto('/quy-trinh')
+  const instance = director.locator('[data-testid^="instance-"][data-key="van-ban-den"]').first()
+  await expect(instance).toContainText('Phân công xử lý')
+  await instance.getByRole('button').click()
+  const monitor = director.getByTestId('monitor-detail')
+  await expect(monitor).toHaveAttribute('data-state', 'ready')
+  await expect(monitor.getByTestId('node-phanCong')).toHaveAttribute('data-state', 'active')
+  await expect(monitor.getByTestId('monitor-step-chiDao')).toHaveAttribute('data-state', 'done')
+  await shot(director, '4c-giam-sat-quy-trinh')
 
   // 3. Tổ trưởng Đào tạo phân công chuyên viên
   const manager = await signIn(browser, 'totruongdt', { otp: true })

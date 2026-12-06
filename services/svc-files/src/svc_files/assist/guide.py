@@ -45,14 +45,16 @@ GUIDE_TYPE = {"vi": "Hướng dẫn sử dụng", "en": "User guide"}
 INTRO_TYPE = {"vi": "Giới thiệu trợ lý", "en": "About the assistant"}
 # mã lý do của route.py → mục chính của tệp giới thiệu
 INTRO_SECTIONS = {
-    "lam-duoc-gi": "lam-duoc-gi", "what-can-you-do": "lam-duoc-gi",
+    "lam-duoc-gi": "lam-duoc-gi", "what-can-you-do": "lam-duoc-gi", "can-giup": "lam-duoc-gi",
     "dung-mo-hinh": "mo-hinh", "which-model": "mo-hinh",
     "hoi-the-nao": "cach-hoi",
     "cam-on": "cam-on", "thanks": "cam-on",
+    "luoi-an-toan": "chua-ro",              # lưới an toàn của route.fallback: không rõ hỏi gì, không có đoạn nào
 }
 INTRO_DEFAULT = "gioi-thieu"
 INTRO_ORDER = ("gioi-thieu", "lam-duoc-gi", "cach-hoi", "mo-hinh")    # mục kèm theo làm nguồn phụ
 OUT_OF_SCOPE = "ngoai-pham-vi"
+NOT_FOUND = "khong-tim-thay"         # câu hỏi văn bản không có đoạn nào, không có mục hướng dẫn nào
 LEAD_SENTENCES = 3
 MIN_COVERAGE = 0.35         # tỷ lệ trọng số term của câu hỏi có trong mục
 
@@ -173,14 +175,19 @@ class GuideStore:
 
     def intro(self, reason: str, lang: str) -> list[Passage]:
         """Mục giới thiệu trả lời mã lý do ``reason`` (đứng đầu), kèm các mục chung làm nguồn phụ."""
-        main = INTRO_SECTIONS.get(reason.removeprefix("kw:"), INTRO_DEFAULT)
+        main = INTRO_SECTIONS.get(reason.split(":", 1)[-1], INTRO_DEFAULT)     # kw:<mẫu> · llm:<mã>
         order = [main, *(a for a in INTRO_ORDER if a != main)]
         found = [self.intros.get((lang, a)) or self.intros.get(("vi", a)) for a in order]
         return [passage(s, 1.0) for s in found if s is not None]
 
     def fixed(self, lang: str) -> str:
         """Câu cố định cho câu ngoài phạm vi (mục ``ngoai-pham-vi`` của tệp giới thiệu)."""
-        s = self.intros.get((lang, OUT_OF_SCOPE)) or self.intros[("vi", OUT_OF_SCOPE)]
+        return self.note(OUT_OF_SCOPE, lang)
+
+    def note(self, anchor: str, lang: str) -> str:
+        """Chữ của một mục tệp giới thiệu (``ngoai-pham-vi``, ``khong-tim-thay``): mô hình diễn đạt lại ở lượt
+        generate, mô hình không viết được thì trả nguyên văn."""
+        s = self.intros.get((lang, anchor)) or self.intros[("vi", anchor)]
         return s.text
 
 

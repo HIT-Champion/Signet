@@ -114,15 +114,15 @@ CORE_SCHEMAS = ("core", "office")             # quan hệ từ bảng ứng dụ
 # (trường `visible` = office.document_visible, chạy theo phiên người gọi)
 CORE_READ_RULE = {"visible": {"_eq": True}}
 RESERVED_SCHEMAS = {"core", "office", "personal", "public", "hdb_catalog", "information_schema", "flowable",
-                    "keycloak", "topology", "cron", "graphql", "moc_app"}
+                    "keycloak", "topology", "cron", "graphql", "moc_app", "sinh", "sinh_khung"}
 RESERVED_NAMES = {"office", "ca-nhan", "core", "moc", "admin", "api", "svc"}
 # Đường của lõi (platform/apisix/apisix.yaml), của ứng dụng có sẵn và trang của apps/office (test so với
 # apps/office/app/pages): ứng dụng mới không được che
 RESERVED_PATHS = {
     "/realms", "/resources", "/v1", "/v2", "/v1alpha1", "/api", "/realtime", "/admin", "/console", "/healthz",
     "/metrics", "/flowable-rest", "/status", "/ca-nhan", "/config", "/favicon",
-    "/cam-bien", "/dang-nhap", "/dieu-hanh", "/gop-y", "/ho-so", "/hoi-dap", "/pha-he", "/so-dang-ky", "/so-do",
-    "/so-kiem-toan", "/tim-kiem", "/trang-thai", "/tu-chan-doan", "/van-ban", "/van-ban-den", "/van-ban-di",
+    "/cam-bien", "/dang-nhap", "/dieu-hanh", "/gop-y", "/ho-so", "/hoi-dap", "/pha-he", "/quy-trinh", "/so-dang-ky",
+    "/so-do", "/so-kiem-toan", "/tim-kiem", "/trang-thai", "/tu-chan-doan", "/van-ban", "/van-ban-den", "/van-ban-di",
     "/xac-thuc", "/ung-dung", "/su-kien", "/wiki", "/tu-dong",
 }
 # Biến môi trường do lõi đặt cho container ứng dụng; manifest không ghi đè được
@@ -1085,6 +1085,38 @@ def db_state(system: System, rec: dict[str, Any]) -> dict[str, Any]:
 def db_role(schema: str) -> str:
     """Vai trò CSDL của ứng dụng (≤ 63 ký tự: schema tối đa 50)."""
     return f"moc_appdb_{schema}"
+
+
+# Vai trò của ứng dụng sinh từ Studio, đúng đoạn trong migration 1792281604400_sinh_khung (test so khớp): thuộc cả
+# máy chủ, pg_dump không chép cả vai trò lẫn quan hệ thành viên. `moc backup restore` chạy trước pg_restore; chạy
+# lại được. Mật khẩu, LOGIN do dịch vụ khởi động đặt lại
+SINH_ROLES_SQL = """\
+do $moc$ begin
+  if not exists (select 1 from pg_roles where rolname = 'authenticator') then
+    create role authenticator nologin noinherit;
+  end if;
+  if not exists (select 1 from pg_roles where rolname = 'staff') then create role staff nologin; end if;
+  if not exists (select 1 from pg_roles where rolname = 'clerk') then create role clerk nologin; end if;
+  if not exists (select 1 from pg_roles where rolname = 'manager') then create role manager nologin; end if;
+  if not exists (select 1 from pg_roles where rolname = 'director') then create role director nologin; end if;
+  if not exists (select 1 from pg_roles where rolname = 'tenant_admin') then create role tenant_admin nologin; end if;
+  if not exists (select 1 from pg_roles where rolname = 'moc_studio') then create role moc_studio nologin; end if;
+  if not exists (select 1 from pg_roles where rolname = 'moc_harness') then create role moc_harness nologin; end if;
+end $moc$;
+grant staff, clerk, manager, director, tenant_admin to authenticator;
+grant moc_studio to moc_harness;
+"""
+
+# statement_timeout của năm vai trò người dùng (#589), đúng đoạn trong migration 1792281604500_sinh_bao_cao (test so
+# khớp): hàm gộp của PostgREST quét được cả bảng. Setting của vai trò thuộc cả máy chủ, pg_dump không chép; `moc
+# backup restore` đặt lại ngay sau SINH_ROLES_SQL
+SINH_ROLE_SETTINGS_SQL = """\
+alter role staff set statement_timeout = '5s';
+alter role clerk set statement_timeout = '5s';
+alter role manager set statement_timeout = '5s';
+alter role director set statement_timeout = '5s';
+alter role tenant_admin set statement_timeout = '5s';
+"""
 
 
 def recreate_roles_sql(roles: list[str]) -> str:

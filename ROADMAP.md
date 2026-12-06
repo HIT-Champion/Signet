@@ -4,13 +4,13 @@ Lộ trình bám theo nguyên lý **tiến hóa tuyến tính** của mô hình 
 danh tính, sự kiện, dữ liệu của không gian trước ([`docs/architecture.md`](docs/architecture.md) §1.2). Đây cũng là thứ
 tự mà một tổ chức áp dụng Signet nên đi theo, không chỉ là lịch phát triển nội bộ.
 
-Trạng thái ghi ngày 30/10/2026, trên nhánh `develop`, đúng nội dung bản `v1.3.0` (30/10). Các giai đoạn là thứ tự
+Trạng thái ghi ngày 31/10/2026, trên nhánh `develop`, đúng nội dung bản `v1.4.0` (31/10). Các giai đoạn là thứ tự
 phụ thuộc, không phải lịch: phần lớn việc của cả bốn không gian ra cùng bản `v1.0.0` (23/10) và `v1.1.0`. Việc làm từ
 25/10 tới 27/10 đã ra ở `v1.2.0` (27/10), giao diện Lịch hạn ở bản vá `v1.2.1` (28/10), việc làm 28/10 (cảnh báo qua
 Alertmanager, Node-RED, DokuWiki, tiếng Anh, truy vết phân tán) và đêm 29–30/10 (hai nguồn dữ liệu công khai, trợ lý
 hỏi đáp chọn đường trả lời và đếm việc, văn bản của người hỏi, tùy chọn API mô hình ngoài) ở `v1.3.0` (30/10,
-bản cho vòng trường, mục [1.3.0] của [`CHANGELOG.md`](CHANGELOG.md)); phần làm sau đó nằm ở mục "Chưa phát hành", sẽ
-ra ở `v1.5.0` (03/12, bản nộp chấm).
+bản cho vòng trường, mục [1.3.0] của [`CHANGELOG.md`](CHANGELOG.md)), bản online tự nâng theo bản phát hành ở `v1.4.0`
+(31/10); phần làm sau đó ra ở `v1.5.0` (01/12, bản nộp chấm, mục [1.5.0]).
 Mã tính năng F tra ở [`docs/muc-hoan-thien.md`](docs/muc-hoan-thien.md): mức, tệp test, bước CI, lệnh trình diễn và
 hạn chế đã biết của từng tính năng. Mục không có mã F ghi bằng chứng (tệp, lệnh `make`, bước CI) ngay trong dòng.
 
@@ -32,10 +32,11 @@ Mục tiêu: kho mã nguồn đạt chuẩn dự án nguồn mở bền vững t
 - [x] CI trên pull request (`.github/workflows/ci.yml`): giấy phép, dựng từ mã nguồn, tài liệu, bảo mật chuỗi cung
       ứng, test đơn vị, test trên CSDL thật, chạy thử toàn hệ thống. Ruleset `.github/rulesets/develop.json` đòi đủ kiểm
       tra mới gộp được; nhánh và tiêu đề PR theo [`docs/git_flow.md`](docs/git_flow.md)
-- [x] CI ngắn lại: job chạy thử toàn hệ thống chia năm phần chạy song song, mỗi phần tự dựng và nạp mẫu, vẫn đủ mọi
+- [x] CI ngắn lại: job chạy thử toàn hệ thống chia sáu phần chạy song song, mỗi phần tự dựng và nạp mẫu, vẫn đủ mọi
       bước (#111)
 - [x] Phát hành gói `.tar.gz` kèm `.sha256` theo thẻ phiên bản (`.github/workflows/release.yml`, `make release`): đã
-      phát hành `v0.1.0` (18/10) và `v1.0.0` (23/10). Bản sau `v1.0.0` đính kèm thêm SBOM CycloneDX (`make sbom`)
+      phát hành 7 bản, từ `v0.1.0` (18/10), `v1.0.0` (23/10) tới `v1.4.0` (31/10). Bản sau `v1.0.0` đính kèm thêm
+      SBOM CycloneDX (`make sbom`)
 - [x] Tài liệu nền: README (cả bản tiếng Anh), CONTRIBUTING, CODE_OF_CONDUCT, CHANGELOG, DEPENDENCIES, SECURITY
 
 ## Giai đoạn 1 — [H] Không gian Nhân sự
@@ -47,7 +48,8 @@ trường số khép kín.
       token (F1.1, F2.1)
 - [x] Một điểm vào: cổng API APISIX, danh sách trắng đường dẫn, kiểm JWT ở biên, giới hạn tốc độ (F1.2)
 - [x] Tường lửa ứng dụng web ở cổng: Coraza + OWASP CRS trong APISIX, chặn mặc định, loại trừ có lý do (F3.15,
-      nguyên lý iv; mức Dùng được: chữ lạ ở ô chữ ngắn có thể bị chặn nhầm, người quản trị phải thêm loại trừ)
+      nguyên lý iv; Cơ quan ban hành, Nơi nhận nhận đường dẫn, câu "File …?" từ #260; chữ lạ ở ô chữ ngắn khác vẫn có
+      thể bị chặn nhầm, giao diện báo kèm mã để người quản trị thêm loại trừ)
 - [x] Lưu trữ tệp nội bộ: SeaweedFS, tệp chỉ vào và ra qua `svc-files`, ClamAV quét trước khi ghi (F1.5, F1.6)
 - [x] Cấu trúc thư mục **P.A.R.A**: Không gian cá nhân `apps/ca-nhan` (Dự án, Lĩnh vực, Tài nguyên, Lưu trữ), ứng
       dụng thứ hai cắm vào lõi, không sửa dòng nào trong `services/`
@@ -55,12 +57,14 @@ trường số khép kín.
 - [x] Cắm ứng dụng bằng một lệnh: `moc app install apps/<thư mục>/app.yaml`, không sửa tệp nào của lõi; ứng dụng thứ ba
       Bảng tin đơn vị `apps/bang-tin` ([`docs/them-ung-dung.md`](docs/them-ung-dung.md) mục 1, mức Dùng được, bước CI
       `make demo-cai-ung-dung`); ứng dụng chạy quy trình riêng trên Flowable của lõi qua `/api/workflow/*`, ứng dụng mẫu
-      Đơn nghỉ phép `apps/nghi-phep` (#301, bước CI `make demo-quy-trinh`)
+      Đơn nghỉ phép `apps/nghi-phep` (#301, bước CI `make demo-quy-trinh`); timer chuyển bước, điều kiện so số và ngày
+      (#612), người gửi hủy đơn, danh sách đơn có phân trang (#613, #616), tệp đính kèm trong form (#618, #622)
 - [ ] **Một phần** — cổng nội bộ: các ứng dụng chung một phiên SSO, cùng một tên miền sau APISIX; trang Ứng dụng
       (`/ung-dung`) của Văn phòng mở các ứng dụng khác, các ứng dụng kia có liên kết về Văn phòng; chưa có trang cổng
       riêng
 - [ ] **Một phần** — truyền thông nội bộ: thông báo tức thời trong ứng dụng (Centrifugo, F2.5), thêm email, webhook
-      Mattermost, Slack, ntfy, SMS, Zalo, tắt mặc định (`docs/muc-hoan-thien.md` mục 3, cụm ⑦); không có chat riêng
+      Mattermost, Slack, ntfy, SMS, Zalo, tắt mặc định (`docs/muc-hoan-thien.md` mục 3, cụm ⑦); chưa có chat
+      riêng, chat Matrix đăng nhập Keycloak để sau khi nộp (#368)
 - [x] Hệ quản trị tri thức (wiki): DokuWiki ở `/wiki/`, profile `wiki` tắt mặc định; đăng nhập Keycloak, mỗi đơn vị
       một không gian chỉ người của đơn vị đọc, sửa ([`docs/van-hanh.md`](docs/van-hanh.md) mục Wiki nội bộ, bước CI
       `make demo-wiki`, #367). Chưa có không gian chung cả trường, trang wiki chưa vào tìm kiếm và trợ lý hỏi đáp
@@ -74,6 +78,9 @@ bộ phận.
 
 - [x] Động cơ quy trình: Flowable 8 chạy BPMN `van-ban-den`, `van-ban-di`; ứng dụng gọi Hasura Actions, chỉ
       `svc-workflow` ghi trạng thái văn bản, có callback và job đối soát (F1.4)
+- [x] Xem quy trình đang chạy: mục Sơ đồ quy trình trên trang văn bản vẽ bước đã qua, bước đang chờ (#603); trang
+      Giám sát quy trình (`/quy-trinh`, chỉ lãnh đạo đơn vị) liệt kê mọi phiên của đơn vị, cả văn bản lẫn đơn của ứng
+      dụng cắm thêm, kèm sơ đồ của từng phiên (#620). SVG tự vẽ từ phần DI của BPMN, không `bpmn-js`
 - [x] Ứng dụng Văn phòng điện tử `apps/office`: văn bản đến từ tiếp nhận tới xử lý, tự nhắc hạn rồi báo lãnh đạo; văn
       bản đi từ soạn tới phát hành PDF có mã QR và SHA-256; hộp việc, dòng thời gian, sổ đăng ký (F2.2–F2.8)
 - [x] Liên thông văn bản giữa các đơn vị trên cùng bản cài, dữ liệu hai bên vẫn cách ly (F3.12)
@@ -88,10 +95,14 @@ bộ phận.
       toán `core.audit_log`; ứng dụng cài bằng `moc app install` nhận luồng `core.app_events` qua Hasura Event
       Triggers (đến, vào sổ, phát hành; không văn bản hạn chế). Chưa có broker streaming: không phát lại, không bảo
       đảm thứ tự (cụm ⑥)
-- [ ] **Một phần** — biểu mẫu low-code: form của ứng dụng cắm bằng manifest khai bằng JSON Schema, trang tự dựng form
-      (Đơn nghỉ phép, #312); form của Văn phòng viết trong mã, JSON Schema dùng chung mới có cho form tiếp nhận văn bản
-      đến, khuôn văn bản đi viết trong `services/svc-files/src/svc_files/render.py` (F2.4); chưa có trình dựng form
-      (#303)
+- [ ] **Một phần** — biểu mẫu low-code: tạo bảng trong Supabase Studio là có form, trang `/sinh` dựng ô theo kiểu
+      cột, nhãn hai thứ tiếng lấy từ chú thích của bảng, cột (F1.11, #303), báo cáo khai báo bằng dữ liệu (#587), mẫu
+      in lưu thành dữ liệu rồi in ra PDF (#586); form của ứng dụng cắm bằng manifest khai
+      bằng JSON Schema, trang tự dựng form (Đơn nghỉ phép, #312); form của Văn phòng viết trong mã, JSON Schema dùng
+      chung mới có cho form tiếp nhận văn bản đến, khuôn văn bản đi viết trong
+      `services/svc-files/src/svc_files/render.py` (F2.4). Trang Dựng form của Văn
+      phòng (`/ung-dung/dung-form`, quản trị đơn vị, #303): khai trường, xem trước, tải tệp JSON Schema về đặt vào gói
+      ứng dụng; form chỉ vào lõi khi chạy `moc app install`
 - [ ] **Một phần** — tự động hóa không cần sửa mã dịch vụ (kịch bản serverless, cụm ⑤): Node-RED ở `/tu-dong/`,
       profile `tu-dong` tắt mặc định, cho người vận hành nền tảng soạn flow; đăng nhập Keycloak, chỉ vai trò `operator`
       ([`docs/van-hanh.md`](docs/van-hanh.md) mục Tự động hóa bằng Node-RED, bước CI `make demo-tu-dong`, #366). Flow
@@ -121,10 +132,12 @@ Mục tiêu: mọi câu hỏi điều hành trả lời được bằng số li�
       (`/pha-he`) vẽ đồ thị, mỗi biểu đồ ở trang Điều hành có nút Nguồn số liệu
 - [ ] **Một phần** — từ điển dữ liệu: bảng, quyền, định dạng sự kiện ghi ở
       [`docs/mo-hinh-du-lieu.md`](docs/mo-hinh-du-lieu.md); chưa có lớp ngữ nghĩa báo cáo — chỉ số, chiều định nghĩa
-      một lần, dùng chung — nên mỗi báo cáo là một view viết tay (cụm ③, mức Một phần)
+      một lần, dùng chung. Bảng sinh khai báo báo cáo bằng dữ liệu (`sinh.bao_cao`, #587); báo cáo của Văn phòng
+      vẫn là view viết tay (cụm ③, mức Một phần)
 - [ ] Đường ống thu thập — làm sạch — đồng bộ từ sự kiện [P] sang kho phân tích riêng: dashboard đang đọc thẳng view
       trên CSDL nghiệp vụ
-- [ ] Đóng băng số liệu chuỗi thời gian: chưa có kho chuỗi thời gian riêng, chưa chụp số liệu theo kỳ (cụm ③)
+- [ ] Đóng băng số liệu chuỗi thời gian: chưa có kho chuỗi thời gian riêng; số liệu điều hành đã chốt được theo
+      tháng, bản chép không sửa được, `make audit` so lại mã băm (#542) (cụm ③)
 
 ## Giai đoạn 4 — [I] Không gian Trí tuệ Nhân tạo
 
@@ -132,9 +145,11 @@ Mục tiêu: mọi câu hỏi điều hành trả lời được bằng số li�
 chạy được không cần mô hình ngôn ngữ (quy tắc, OCR, tìm kiếm toàn văn); bật mô hình thì thêm phần viết trích yếu, viết
 câu trả lời và tìm theo nghĩa.
 
-- [x] Mô hình chạy tại chỗ, không gửi dữ liệu ra ngoài: Ollama với Qwen3 1,7B và Qwen3-Embedding 0,6B trên CPU, tắt
-      mặc định (`make ai-model`, `make up-ai`). Tìm theo nghĩa dùng lại Meilisearch, không thêm CSDL véc-tơ riêng
-      (`docs/architecture.md` QĐ-004)
+- [x] Mô hình chạy tại chỗ, mặc định không gửi dữ liệu ra ngoài: Ollama với Qwen3 1,7B và Qwen3-Embedding 0,6B trên
+      CPU, tắt mặc định (`make ai-model`, `make up-ai`). Tìm theo nghĩa dùng lại Meilisearch, không thêm CSDL véc-tơ
+      riêng (`docs/architecture.md` QĐ-004). Tùy chọn `MOC_ASK_API=openai` (#430) cho bước viết câu trả lời gọi API
+      chuẩn OpenAI do người vận hành khai: câu hỏi và tối đa 4 đoạn căn cứ rời máy chủ (đã che số CCCD/CMND, số điện
+      thoại, email, số tài khoản; không che họ tên, địa chỉ)
 - [x] Truy xuất tri thức (RAG): trợ lý hỏi đáp trên kho văn bản, trả câu trích nguyên văn kèm "số ký hiệu · tr. n",
       lọc quyền ở bước truy xuất (F4.2). Kho tri thức hiện là văn bản của Văn phòng điện tử; wiki nội bộ (#367)
       chưa nối vào
@@ -187,7 +202,7 @@ Mục tiêu: một SME không có đội IT tự cài được Signet trong dư�
 ## Sau vòng trường
 
 Việc còn thiếu thật theo `docs/muc-hoan-thien.md`, xếp theo ưu tiên, kèm lý do. Không gắn ngày: kế hoạch chỉ có hai
-mốc, đóng băng tính năng 26/11 và bản nộp chấm `v1.5.0` ngày 03/12 (`docs/du-thi/ke-hoach-phat-trien.md`, Phase 5).
+mốc, đóng băng tính năng 26/11 và bản nộp chấm `v1.5.0` ngày 01/12 (`docs/du-thi/ke-hoach-phat-trien.md`, Phase 5).
 Việc nào chưa xong trước 26/11 thì để sau `v1.5.0`.
 
 1. **Đơn vị chạy thử thật** (F2.11, F4.6): đo cột "trước" của số đo §8, nhận góp ý của người ngoài đội. Mọi số đo hiện
@@ -203,17 +218,29 @@ Việc nào chưa xong trước 26/11 thì để sau `v1.5.0`.
 5. **Thông báo đa kênh đủ** (cụm ⑦): SMS, Zalo đã có, từng người tự bật (#365); còn cho từng người tắt email, webhook
    riêng từng đơn vị thay một URL chung.
 6. **Lớp ngữ nghĩa báo cáo, số liệu theo kỳ** (cụm ③): chỉ số và chiều định nghĩa một lần cho mọi báo cáo; chụp số
-   liệu theo kỳ để số đã chốt không đổi về sau.
+   liệu theo kỳ để số đã chốt không đổi về sau. Bảng sinh đã có báo cáo khai báo (`sinh.bao_cao`, #587), chưa có chỉ
+   số dùng chung giữa các báo cáo.
 7. **Khuôn văn bản, biểu mẫu sửa được không cần sửa mã** ([P] low-code): trước hết cho quản trị đơn vị tự sửa mẫu văn
-   bản đi (F2.4). Thiết kế quy trình bằng giao diện cần một công cụ thay `bpmn-js`, vốn bị loại vì giấy phép
+   bản đi (F2.4); bảng sinh đã có mẫu in lưu thành dữ liệu (`sinh.mau_in`, #586). Thiết kế quy trình bằng giao diện
+   cần một công cụ thay `bpmn-js`, vốn bị loại vì giấy phép
    (`docs/du-thi/ke-hoach-phat-trien.md` §6).
-8. **Hạn chế đã ghi của tính năng đã có**: gửi lại liên thông lỗi (F3.12), thời hạn từng bước của quy trình không
+8. **Tách Văn phòng điện tử khỏi lõi, bước 3–5** (#324, [`docs/architecture.md`](docs/architecture.md) §4.7): dọn
+   CSDL để `core` không trỏ sang `office`, đóng gói phần Văn phòng thành gói riêng, sau cùng mới tách dịch vụ. Form
+   của Văn phòng dựng từ JSON Schema đi cùng việc này. Để sau khi nộp: bước 1–2 (#302) đã đủ cho ứng dụng thứ hai,
+   thứ ba chạy trên lõi mà không sửa `services/`.
+9. **Chat nội bộ** (#368): Matrix (Synapse, Matrix Authentication Service, Element Web), đăng nhập Keycloak, dữ liệu
+   trong PostgreSQL chung, tắt liên kết liên máy chủ. Để sau khi nộp: cần thêm tên miền con `chat.<miền>`.
+10. **Quy trình của ứng dụng, phần còn lại** (#325): bước BPMN gọi API ra ngoài (phải chặn SSRF; tự động hóa ra ngoài
+    hiện qua Node-RED), quy trình con, trường nhiều giá trị, lệnh dọn lịch sử quy trình của ứng dụng đã gỡ, mỗi ứng
+    dụng một tên miền con. Đã xong: timer, điều kiện so số và ngày (#612), hủy đơn, phân trang (#613), tệp đính kèm
+    (#618).
+11. **Hạn chế đã ghi của tính năng đã có**: gửi lại liên thông lỗi (F3.12), thời hạn từng bước của quy trình không
    trừ ngày nghỉ, ngày lễ (F2.3), lịch ngày lễ âm lịch tự có thay vì người vận hành thêm mỗi năm (F4.3), chữ OCR của cả
    bản scan chứ không chỉ 3 trang đầu (F2.7), két bí mật có TLS và xoay khóa (F3.2), tự chép kho sao lưu ra ngoài máy
    chủ (F3.4).
-9. **Dịch thuật trong lõi** (cụm ②): dịch vụ dịch chạy tại chỗ cho mọi ứng dụng. Xếp sau vì người dùng hiện là cơ
+12. **Dịch thuật trong lõi** (cụm ②): dịch vụ dịch chạy tại chỗ cho mọi ứng dụng. Xếp sau vì người dùng hiện là cơ
    quan trong nước và giao diện đã có tiếng Anh.
-10. **WebGIS** (đề nêu ở [D] của Tầng 2): nghiệp vụ văn thư hiện chưa cần bản đồ; làm khi có ứng dụng cần.
+13. **WebGIS** (đề nêu ở [D] của Tầng 2): nghiệp vụ văn thư hiện chưa cần bản đồ; làm khi có ứng dụng cần.
 
 Cần tổ chức bên ngoài cấp phép hay cấp kết nối, nên chỉ làm khi có đơn vị dùng đứng ra
 ([`docs/dac-ta-san-pham.md`](docs/dac-ta-san-pham.md) §4.4 xếp vào "Không làm"): chữ ký số công cộng, USB token, HSM

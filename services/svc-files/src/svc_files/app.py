@@ -66,18 +66,18 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from datetime import UTC, date, datetime
 from functools import partial
-from typing import Annotated, BinaryIO, Literal, Protocol
+from typing import TYPE_CHECKING, Annotated, BinaryIO, Literal, Protocol
 
+import httpx2
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 from starlette.datastructures import UploadFile
 
-from . import __version__, filetype, pii
+from . import __version__, filetype, pii, sinh_print
 from .anchors import Anchorer, AnchorSigner, AnchorStore
 from .assist import api as assist_api
-from .assist import similar
 from .assist.ai import AiClient, make_ai
 from .assist.answer import Assistant
 from .assist.index import ChunkIndexer
@@ -92,9 +92,9 @@ from .imports import api as imports_api
 from .imports.runner import Importer, IncomingHandler
 from .imports.spool import Spool
 from .imports.store import ImportStore
+from .lineage import Lineage
 from .ocr import run_ocr
-from .office import api as office_api
-from .office.hasura import OfficeHasura
+from .open_data import OpenData
 from .openbao import with_secrets
 from .sealed import SealError, Vault, VaultError, run_check_pdf, run_watermark, seal, unseal
 from .search import Cursor, Indexer, MeiliClient, SearchError, SearchQuery, search_documents
@@ -104,6 +104,9 @@ from .storage import ObjectStore, StorageError, object_key, s3_client
 from .texts import TextExtractor
 from .web import (CHUNK_SIZE, DOWNLOAD_HEADERS, NO_STORE, PEM_RESPONSES, RETRY_AFTER, SEALING_QUEUE_S,
                   content_disposition, error, log_event, log_rid, pem_response)
+
+if TYPE_CHECKING:    # chỉ cho chú thích kiểu; phần Văn phòng nạp trong create_app khi bật (#489)
+    from .office import api as office_api
 
 # Phần đầu và biên của multipart cộng thêm vào kích thước tệp
 MULTIPART_OVERHEAD = 64 * 1024
@@ -324,19 +327,25 @@ def create_app(
     meili: MeiliClient | None = None,
     anchor_store: AnchorStore | None = None,
     vault: Vault | None = None,
-    reader: office_api.Reader | None = None,
+    reader: "office_api.Reader | None" = None,
     assistant: Assistant | None = None,
     chunk_indexer: ChunkIndexer | None = None,
     ai: AiClient | None = None,
     signer: DocumentSigner | None = None,
     status_board: StatusBoard | None = None,
     import_store: ImportStore | None = None,
-    cold: office_api.ColdStore | None = None,
-    archiver: office_api.Archiver | None = None,
-    archive_stats: office_api.ArchiveStats | None = None,
+    cold: "office_api.ColdStore | None" = None,
+    archiver: "office_api.Archiver | None" = None,
+    archive_stats: "office_api.ArchiveStats | None" = None,
+    rest: httpx2.AsyncClient | None = None,
 ) -> FastAPI:
     _setup_logging()
     settings = settings or Settings.from_env(with_secrets(os.environ))
+    # Văn phòng tắt thì không nạp mô-đun nào của nó (#489, docs/architecture.md §4.7); ba tên dưới chỉ dùng khi bật
+    if settings.office_enabled:
+        from .assist import similar
+        from .office import api as office_api
+        from .office.hasura import OfficeHasura
     scanner = scanner or ClamAVClient(settings.clamav_host, settings.clamav_port, settings.clamav_timeout_s)
     store = store or ObjectStore(
         settings.s3_endpoint, settings.s3_access_key, settings.s3_secret_key, settings.s3_region, settings.bucket
@@ -346,6 +355,7 @@ def create_app(
     hasura = hasura or (OfficeHasura if settings.office_enabled else HasuraClient)(
         settings.hasura_url, settings.hasura_admin_secret, timeout_s=settings.hasura_timeout_s)
     meili = meili or MeiliClient(settings.meili_url, settings.meili_api_key, settings.search_index)
+    rest = rest or httpx2.AsyncClient(base_url=settings.rest_url, timeout=settings.hasura_timeout_s)
     cursors = Cursor(settings.hasura_admin_secret)   # khóa dẫn xuất (HKDF) từ một bí mật sẵn có của svc-files
     indexer = Indexer(hasura, meili, interval_s=settings.search_sync_interval_s or 5.0)
     # #253: bản scan (PDF không có lớp chữ) OCR ở vòng nền, hạn MOC_OCR_TIMEOUT_S cho mỗi trang
@@ -382,7 +392,7 @@ def create_app(
     # Hỏi đáp trên kho văn bản (F4.2): chỉ mục đoạn riêng trên cùng Meilisearch, mô hình nhúng / sinh tùy chọn
     ai = ai or make_ai(settings)
     chunk_index = ChunkIndex(settings.meili_url, settings.meili_api_key, settings.ask_index)
-    chunk_indexer = chunk_indexer or ChunkIndexer(chunk_index, hasura, ai, dims=settings.ai_embed_dims,
+    chunk_indexer = chunk_indexer or ChunkIndexer(chunk_index, hasura, ai, dims=settings.embed_dims,
                                                   batch=settings.ai_embed_batch,
                                                   interval_s=settings.ask_sync_interval_s)
     assistant = assistant or Assistant(
@@ -394,8 +404,11 @@ def create_app(
                             semantic_ratio=settings.ask_semantic_ratio),
         ai=ai, indexer=chunk_indexer, hasura=hasura)
     # Trạng thái hệ thống (công khai): dò bằng chính các client trên, thêm APISIX, Keycloak, svc-workflow qua HTTP
+    # một bộ đọc nguồn công khai cho /api/status và API nạp lô (?open_data=): chung bộ đệm băm, nhật ký đổi trạng thái
+    # chỉ ghi một lần
+    open_data = OpenData(settings.open_data_dir) if settings.open_data_dir else None
     status_board = status_board or default_board(settings, scanner=scanner, store=store, hasura=hasura, meili=meili,
-                                                 vault=vault, ai=ai)
+                                                 vault=vault, ai=ai, open_data=open_data)
     # Nạp lô văn bản đến: hàng đợi bền trong CSDL, zip giữ tạm trên tmpfs; handler nối vào ingest() ở dưới
     import_store = import_store or ImportStore(hasura)
     spool = Spool(settings.import_spool_dir, settings.import_spool_bytes)
@@ -446,6 +459,7 @@ def create_app(
         await chunk_index.aclose()
         await meili.aclose()
         await hasura.aclose()
+        await rest.aclose()
         if vault is not None:
             await vault.aclose()
 
@@ -501,6 +515,8 @@ def create_app(
         office.install_reader(app, current_principal)
     # Hỏi đáp trên kho văn bản (F4.2): POST /api/documents/ask — assist/api.py
     assist_api.install(app, assistant, current_principal)
+    # In một dòng của bảng sinh theo mẫu in (#586): GET /api/sinh/{bang}/{id}/pdf — sinh_print.py
+    sinh_print.install(app, rest=rest, hasura=hasura, principal=current_principal)
 
     @app.get("/healthz", include_in_schema=False)
     async def healthz() -> dict[str, str]:
@@ -792,13 +808,15 @@ def create_app(
         # kho)
         incoming = IncomingHandler(hasura, import_store, ingest_bytes, discard,
                                    max_file_bytes=settings.max_upload_bytes, sealing=vault is not None)
+        # lô nạp nguồn công khai (?open_data=, #445) xong thì ghi phả hệ OpenLineage như job nộp lưu
         importer = Importer(import_store, {incoming.kind: incoming}, spool, interval_s=settings.import_interval_s,
-                            chunk=settings.import_chunk)
+                            chunk=settings.import_chunk, lineage=Lineage(hasura.admin, settings.openlineage_url))
         # Nạp lô văn bản đến: POST /api/imports/{kind}, GET /api/imports… — imports/api.py
         imports_api.install(app, settings=settings, store=import_store, handlers=importer.handlers, spool=spool,
                             principal=current_principal, quarantine=quarantine, clean_filename=clean_filename,
                             max_body=settings.import_data_max_bytes + settings.import_zip_max_bytes
-                            + MULTIPART_OVERHEAD)
+                            + MULTIPART_OVERHEAD,
+                            open_data=open_data)
     app.state.importer = importer
 
     @app.get(
@@ -987,6 +1005,35 @@ def create_app(
         except AuthError as exc:
             headers = {"WWW-Authenticate": "Bearer"} if exc.status == 401 else None
             raise HTTPException(exc.status, {"code": exc.code, "message": exc.message}, headers) from exc
+
+    # Tệp đính kèm form của ứng dụng (#325), lõi, luôn có: svc-workflow (apps/files.py) đã xét người xem — người gửi
+    # đơn, người có việc trong đơn — rồi gọi bằng token dịch vụ; ở đây chỉ trả tệp thường của đúng thuê ước. Tệp mã hóa
+    # hay đang gắn văn bản hạn chế (F3.7) không đi đường này (404): chỉ mở theo quyền đọc văn bản, có dấu người xem.
+    @app.get("/internal/app-files/{file_id}", response_class=StreamingResponse, include_in_schema=False)
+    async def app_file(
+        file_id: uuid.UUID,
+        tenant: uuid.UUID,
+        request: Request,
+        caller: Annotated[str, Depends(service_caller)],
+    ) -> StreamingResponse:
+        try:
+            found = await hasura.app_file(tenant_id=tenant, actor_id=caller, request_id=request.state.request_id,
+                                          file_id=file_id)
+        except HasuraError as exc:
+            log_event("core.file.lookup_failed", request, file_id=file_id, code=exc.code, error=str(exc))
+            raise error(503, "database_unavailable", "CSDL chưa sẵn sàng") from exc
+        if found is None or found[0].encrypted or found[1].wrapped_dek is not None or found[1].restricted:
+            raise error(404, "not_found", "Không có tệp này")
+        meta, loc = found
+        try:
+            chunks: Iterator[bytes] = await asyncio.to_thread(store.read_stream, loc.object_key, CHUNK_SIZE)
+        except StorageError as exc:
+            log_event("core.file.read_failed", request, file_id=file_id, object_key=loc.object_key, error=str(exc))
+            raise error(503, "storage_unavailable", "Kho lưu tệp chưa sẵn sàng") from exc
+        log_event("core.file.downloaded", request, tenant_id=tenant, actor_id=caller, file_id=file_id)
+        return StreamingResponse(chunks, media_type=meta.mime_type, headers={
+            **DOWNLOAD_HEADERS, "Content-Disposition": content_disposition(meta.filename),
+            "Content-Length": str(meta.size_bytes), "ETag": f'"{meta.sha256}"'})
 
     # Route của Văn phòng (office/api.py) gắn ở đúng ba chỗ cũ, xen với route của lõi: thứ tự đường dẫn — nên cả
     # OpenAPI docs/api/openapi/svc-files.json — như khi chúng còn khai trong hàm này

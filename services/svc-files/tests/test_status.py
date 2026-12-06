@@ -225,10 +225,11 @@ class StubAi:
 
 
 class Network:
-    """Thay mạng nội bộ cho các lần dò HTTP: APISIX, Keycloak, svc-workflow."""
+    """Thay mạng nội bộ cho các lần dò HTTP: APISIX, Keycloak, svc-workflow, PostgREST."""
 
     def __init__(self) -> None:
         self.gateway = 200
+        self.rest = 200
         self.workflow: tuple[int, dict] = (200, {"status": "ok", "checks": {"hasura": True, "flowable": True}})
         self.fail: Exception | None = None
         self.seen: list[str] = []
@@ -243,6 +244,8 @@ class Network:
             return httpx2.Response(200, json=JWKS)
         if request.url.path == "/readyz":
             return httpx2.Response(self.workflow[0], json=self.workflow[1])
+        if request.url.path == "/ready":
+            return httpx2.Response(self.rest)
         return httpx2.Response(404)
 
 
@@ -255,7 +258,7 @@ def status_settings(**extra: str) -> Settings:
         "MOC_SEARCH_SYNC_INTERVAL_S": "0", "MOC_ASK_ENABLED": "false", "MOC_ASK_SYNC_INTERVAL_S": "0",
         "MOC_AUDIT_ANCHOR_INTERVAL_S": "0", "MOC_TEXT_INTERVAL_S": "0", "MOC_AI_URL": "",
         "MOC_IMPORT_INTERVAL_S": "0",     # vòng nền nạp lô tắt (không tạo thư mục spool)
-        "MOC_VERSION": "1.0.0", "MOC_STATUS_TIMEOUT_S": "0.5",
+        "MOC_VERSION": "1.0.0", "MOC_STATUS_TIMEOUT_S": "5",  # đồ giả trả ngay; 0.5 giây đỏ khi runner chậm (#570)
         "MOC_OPEN_DATA_DIR": "",          # không đọc /srv/du-lieu-mo của máy chạy test
         **extra,
     })
@@ -276,7 +279,8 @@ def status_client(settings: Settings, parts: dict, verifier) -> TestClient:
     return TestClient(app)
 
 
-EXPECTED = ["cong-api", "dang-nhap", "csdl", "ket-khoa", "quet-ma-doc", "quy-trinh", "luu-tru", "tim-kiem", "tro-ly-ai"]
+EXPECTED = ["cong-api", "dang-nhap", "csdl", "ket-khoa", "quet-ma-doc", "quy-trinh", "luu-tru", "tim-kiem",
+            "api-du-lieu", "tro-ly-ai"]
 
 
 def test_api_status_all_ok_without_token(parts, verifier):
@@ -298,10 +302,10 @@ def test_api_status_all_ok_without_token(parts, verifier):
     assert body["ai"] == {"enabled": False, "model": None, "semantic": False}
     assert set(body["components"][0]) == {"id", "layer", "label", "software", "status"}
     assert leaks(r.text) == []
-    # dò đúng nơi: máy chủ trạng thái của APISIX, JWKS của realm, /readyz của svc-workflow
+    # dò đúng nơi: máy chủ trạng thái của APISIX, JWKS của realm, /readyz của svc-workflow, /ready của PostgREST
     assert sorted(parts["net"].seen) == ["GET http://apisix:7085/status/ready",
                                  "GET http://keycloak:8080/realms/moc/protocol/openid-connect/certs",
-                                 "GET http://svc-workflow:8000/readyz"]
+                                 "GET http://rest:3001/ready", "GET http://svc-workflow:8000/readyz"]
 
 
 def test_api_status_everything_down_leaks_nothing(parts, verifier):
@@ -386,6 +390,31 @@ def test_api_status_external_answer_api(parts, verifier):
     ai = next(x for x in run(board.report())["components"] if x["id"] == "tro-ly-ai")
     assert ai["software"] == "Ollama, API ngoài"
     run(board.aclose())
+
+
+def test_api_status_external_embedding_api(parts, verifier):
+    """Nhúng qua API ngoài (MOC_EMBED_API=openai): tìm theo nghĩa bật được cả khi không có Ollama; trang trạng thái
+    không lộ URL hay khóa của API."""
+    env = {"MOC_ASK_ENABLED": "true", "MOC_ASK_SYNC_INTERVAL_S": "5", "MOC_EMBED_API": "openai",
+           "MOC_EMBED_API_URL": "https://nhung.example/openai/v1", "MOC_EMBED_API_MODEL": "text-embedding-3-small",
+           "MOC_EMBED_API_KEY": "khoa-gia"}
+    parts["ai"] = StubAi(chat_available=False, embed_available=True)
+    with status_client(status_settings(**env), parts, verifier) as c:
+        r = c.get("/api/status")
+    body = r.json()
+    ai = next(x for x in body["components"] if x["id"] == "tro-ly-ai")
+    assert ai["status"] == "degraded" and ai["software"] == "API ngoài"
+    assert body["ai"] == {"enabled": False, "model": None, "semantic": True}
+    assert "nhung.example" not in r.text and "khoa-gia" not in r.text
+    for extra, software in (({"MOC_AI_URL": "http://ollama:11434"}, "Ollama, API ngoài"),
+                            ({"MOC_AI_URL": "http://ollama:11434", "MOC_ASK_API": "openai",
+                              "MOC_ASK_API_URL": "https://viet.example/v1", "MOC_ASK_MODEL": "mo-hinh-ngoai"},
+                             "API ngoài")):
+        board = default_board(status_settings(**env, **extra), scanner=parts["scanner"], store=parts["store"],
+                              hasura=parts["hasura"], meili=parts["meili"], vault=parts["vault"], ai=parts["ai"],
+                              transport=httpx2.MockTransport(parts["net"]))
+        assert next(x for x in run(board.report())["components"] if x["id"] == "tro-ly-ai")["software"] == software
+        run(board.aclose())
 
 
 def test_api_status_no_vault_or_workflow_url_is_off(parts, verifier):
@@ -485,7 +514,7 @@ def test_metrics_lists_every_component_not_off(parts, verifier):
     up = component_up(r.text)
     assert list(up) == [x for x in EXPECTED if x != "tro-ly-ai"]   # trợ lý AI tắt theo cấu hình: không có dòng
     assert {k: v for k, (_, v) in up.items()} == dict.fromkeys(up, "1")
-    assert {k for k, (crit, _) in up.items() if crit == "false"} == {"ket-khoa", "tim-kiem"}
+    assert {k for k, (crit, _) in up.items() if crit == "false"} == {"ket-khoa", "tim-kiem", "api-du-lieu"}
     assert leaks(r.text) == []
 
 
@@ -556,3 +585,15 @@ def test_last_backup_takes_latest_of_backup_rows_and_restored_runs():
 ])
 def test_last_backup_none_when_unknown(data):
     assert run(hasura_replying(data, []).last_backup()) is None
+
+
+def test_api_status_rest_down_only_degrades(parts, verifier):
+    # PostgREST (#561) không thiết yếu: mất nó thì /rest/v1 ngừng, Signet vẫn phục vụ; URL rỗng thì tắt theo cấu hình
+    parts["net"].rest = 503
+    with status_client(status_settings(), parts, verifier) as c:
+        body = c.get("/api/status").json()
+    assert body["status"] == "degraded"
+    assert {x["id"]: x["status"] for x in body["components"]}["api-du-lieu"] == "down"
+    with status_client(status_settings(MOC_REST_READY_URL=""), parts, verifier) as c:
+        body = c.get("/api/status").json()
+    assert {x["id"]: x["status"] for x in body["components"]}["api-du-lieu"] == "off"
