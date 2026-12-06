@@ -19,7 +19,7 @@ parts are added):
 
 ```bash
 python3 scripts/moc.py tenant create --code KTCK --name "Trường Cơ khí – Ô tô" --short-name "Trường CK – ÔT" \
-    --parent-name "Trường Đại học Công nghiệp" --place-name "Hà Nội" --head-title "Hiệu trưởng" \
+    --parent-name "Đại học Công nghiệp Hà Nội" --place-name "Hà Nội" --head-title "Hiệu trưởng" \
     --department "VP=Văn phòng khoa" --department "ĐT=Tổ Đào tạo" \
     --admin quantrick --admin-name "Lê Văn Cường" --admin-email quantri@ck.example.edu.vn --dry-run
 # drop --dry-run to do it for real; then:
