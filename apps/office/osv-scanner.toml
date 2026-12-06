@@ -43,3 +43,9 @@ id = "GHSA-hf59-9xwc-2g4p"
 ignoreUntil = 2026-12-31
 # Công bố 16/11, vá ở 4.6.4 (khoảng 4.x có fixed), nhưng bản ghi OSV còn khoảng 3.x không có bản vá, mở tới mọi bản
 reason = "nuxt, @nuxt/nitro-server 4.6.4 đã vá; OSV vẫn khớp do khoảng 3.x chưa vá. App-office là trang tĩnh qua nginx."
+
+[[IgnoredVulns]]
+id = "GHSA-mp7h-j8pr-w35w"
+ignoreUntil = 2026-12-31
+# Công bố 04/12, vá ở 11.4.14 (khoảng 9.0.0–11.4.14 có fixed), nhưng bản ghi OSV còn khoảng "từ 7.0.0" không có bản vá
+reason = "vue-i18n 11.4.22 đã vá (bản vá 11.4.14); OSV vẫn khớp do khoảng từ 7.0.0 không ghi bản vá."
