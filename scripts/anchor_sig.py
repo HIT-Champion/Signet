@@ -13,6 +13,10 @@
 # limitations under the License.
 #
 # SPDX-License-Identifier: Apache-2.0
+#
+# Phần "Ed25519, chỉ phần kiểm" bên dưới viết lại từ mã minh họa Python ở RFC 8032 §6, giữ thông báo của mã đó:
+# SPDX-FileCopyrightText: 2017 IETF Trust and the persons identified as the document authors
+# SPDX-License-Identifier: BSD-2-Clause
 
 """Kiểm chữ ký mốc neo sổ kiểm toán (signet-anchor-v1) — chỉ dùng thư viện chuẩn, chạy được ở bất kỳ máy nào.
 

@@ -9,7 +9,7 @@
 > 30/2020/NĐ-CP on clerical work.
 
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](./LICENSE)
-[![CI](https://github.com/HIT-Champion/Signet/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/HIT-Champion/Signet/actions/workflows/ci.yml)
+[![CI](https://github.com/HIT-Champion/Signet/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/HIT-Champion/Signet/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/HIT-Champion/Signet)](https://github.com/HIT-Champion/Signet/releases)
 
 Built for the **Vietnam Student Olympiad in Informatics 2026 — Open Source Software track (OLP PMNM 2026)**, theme
@@ -278,8 +278,8 @@ cd /opt/moc && docker compose up -d --wait
 python3 scripts/seed.py                 # sample data, first time only
 ```
 
-- `PREFIX` defaults to `/opt/moc`. The version comes from `git describe`; when installing from a `.tar.gz` package,
-  set it by hand: `make install PREFIX=/opt/moc MOC_VERSION=0.1.0`.
+- `PREFIX` defaults to `/opt/moc`. The version comes from `git describe`; `.tar.gz` packages from 1.2.0 on carry a
+  `VERSION` file (next item); for older packages set it by hand: `make install PREFIX=/opt/moc MOC_VERSION=0.1.0`.
 - If the package has a `VERSION` file at its root, the version is already recorded there (`git archive` fills it in
   when packing) and `make install` reads it, no need to set it by hand.
 - Upgrade: stop the installation and run `make install` again with the same `PREFIX`. Compose, configuration and
@@ -293,10 +293,9 @@ python3 scripts/seed.py                 # sample data, first time only
 
 **Online:** <https://signet.htechcs.com> runs the latest release on the team's machine, reaching the Internet through
 Cloudflare Tunnel; `.github/workflows/ban-online.yml` checks daily that it runs the newest tag. Trial accounts are sent
-with the contest submission; the repository does not publish passwords. Since the evening of 31/10/2026 the online site
-runs `v1.4.0` plus fixes merged into `develop` but not yet tagged: the interface (#470, #481, #495, #500) and the
-assistant (#496, #503, #504); `/api/status` still reports `1.4.0`. The teaching schedule change app (#483) is added with
-`moc app install`. Other unreleased features (the "Chưa phát hành" section of [`CHANGELOG.md`](CHANGELOG.md)) are
+with the contest submission; the repository does not publish passwords. The online site runs `v1.5.0` (`/api/status`
+reports `1.5.0`, checked 06/12/2026).
+Unreleased features (the "Chưa phát hành" section of [`CHANGELOG.md`](CHANGELOG.md)) are
 available when you install from source. The online assistant writes its answers through an external OpenAI-compatible
 API (`MOC_ASK_API=openai`, model `gpt-6-luna-wd`, not an open-source model): only the question and the supporting
 passages leave the machine, with ID card numbers, phone numbers, email addresses and bank account numbers masked;
@@ -402,8 +401,8 @@ software the core uses unmodified (official images, no changes to upstream code)
 
 ```
 apps/                e-Office (office/, Nuxt 4) · P.A.R.A personal space (ca-nhan/) · unit news board
-                     (bang-tin/), leave requests (nghi-phep/), teaching schedule changes (lich-giang/): three apps
-                     plugged in with moc app install · Swagger UI API documentation (tai-lieu-api/)
+                     (bang-tin/), leave requests (nghi-phep/), teaching schedule changes (lich-giang/), table-generated
+                     apps (sinh/): four apps plugged in with moc app install · Swagger UI API docs (tai-lieu-api/)
 services/            svc-workflow/: Hasura Actions, BPMN workflows, notifications, reminders, assignment suggestions
                      svc-files/: files, quarantine, search, PDF rendering, signing, verification portal, AI agents
                      ot-sensor/: simulated temperature sensor (profile iot-sim)
@@ -416,6 +415,7 @@ seed/ tests/e2e/     Fictional sample data · browser tests (Playwright)
 docs/                Product documentation; api/: API docs; du-thi/: contest documents
 docker-compose.yml   The whole system, split into profiles core, app, ai, iot, logs…
 Makefile             Entry point for every command: make env, up, seed, test, smoke, install…
+website/             documentation site (Docusaurus), published on GitHub Pages
 ```
 
 > Signet was formerly named **Mộc**. The technical codename `moc` remains in code and configuration: `MOC_*`

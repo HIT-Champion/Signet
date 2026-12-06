@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Signet Team
+# SPDX-License-Identifier: Apache-2.0
+
 .venv/
 .pytest_cache/
 **/__pycache__/

@@ -589,8 +589,10 @@ thống.
   thì không cần lưu lượng: Prometheus thu bảng trạng thái 15 giây một lần.
 - Trợ lý AI không có cảnh báo: Ollama không trả lời thì bảng trạng thái báo `off` như khi chưa bật (không phân biệt
   được), và thành phần `off` không có dòng `moc_component_up`.
-- Đổi ngưỡng: sửa `canh-bao.yml` cùng ca tương ứng trong `platform/monitoring/kiem-tra/canh-bao.test.yml`, chạy
-  `promtool test rules` như bước "Giám sát" của job build trong `.github/workflows/ci.yml`, rồi cài lại.
+- Ngưỡng cảnh báo là luật giám sát của sản phẩm, có test, không phải tham số triển khai (tham số triển khai của cảnh
+  báo nằm trong `.env`, biến `MOC_ALERT_TOKEN`). Đổi ngưỡng là một thay đổi mã qua PR: sửa `canh-bao.yml` cùng ca
+  tương ứng trong `platform/monitoring/kiem-tra/canh-bao.test.yml`, chạy `promtool test rules` như bước "Giám sát"
+  của job build trong `.github/workflows/ci.yml`, rồi phát hành và cài lại.
 
 ## Dữ liệu công khai
 
