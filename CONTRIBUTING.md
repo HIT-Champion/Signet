@@ -147,7 +147,8 @@ Trong Văn phòng điện tử:
   - hàm `hpdiText` của `app/utils/hpdi.ts`;
   - test so cặp `vi` và `en` ở `tests/answer.test.ts`.
 
-Trong các ứng dụng JavaScript thuần (Không gian cá nhân, Bảng tin, Đơn nghỉ phép, Đổi, bù lịch giảng; mỗi ứng dụng
+Trong các ứng dụng JavaScript thuần (Không gian cá nhân, Bảng tin, Đơn nghỉ phép, Đổi, bù lịch giảng,
+Ứng dụng sinh từ bảng; mỗi ứng dụng
 một bảng riêng vì image dựng từ thư mục ứng dụng):
 
 - Câu nằm trong `public/i18n.js` của ứng dụng, đối tượng `MESSAGES` có hai bảng `vi`, `en` cùng khóa, cùng tham số
