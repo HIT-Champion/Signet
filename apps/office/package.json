@@ -26,5 +26,13 @@
   },
   "engines": {
     "node": ">=24"
+  },
+  "overrides": {
+    "@mapbox/node-pre-gyp": {
+      "tar": "8.0.3"
+    },
+    "archiver": {
+      "readdir-glob": "4.0.0"
+    }
   }
 }
