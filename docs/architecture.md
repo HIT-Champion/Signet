@@ -1183,10 +1183,10 @@ Câu nào của QĐ cũ đã lệch với hiện trạng thì ghi ở bảng dư
     danh sách kiểu ô trong schema đúng bằng những gì `/sinh` vẽ được. `svc-files` cho hàm dưới kiểm thử đặc tả bằng
     token người gọi, có lỗi thì cho mô hình sửa một lần, trong 85 giây. `svc-files` không nối CSDL.
   - Hàm `sinh_tao.tao(dac_ta, mo_ta, thu)` là `SECURITY DEFINER`, chủ là `moc_studio`, `search_path` cố định. Hàm nhận
-    đặc tả có cấu trúc, **không nhận chuỗi SQL**: tự kiểm (danh sách trắng kiểu, regex tên, tên cấm gồm cột chuẩn,
-    `rpc`, tiền tố `pg_`, từ khóa dành riêng của PostgreSQL), tự dựng DDL bằng `format('%I')`, `format('%L')`. Chỉ
-    tạo kiểu lựa chọn, bảng, ràng buộc không trùng, chú thích, dòng `bao_cao`, `mau_in`. Bảng tạo ra thuộc
-    `moc_studio` nên khung của QĐ-014 gắn và gác như bảng tạo trong Studio.
+    đặc tả có cấu trúc, **không nhận chuỗi SQL**: tự kiểm (danh sách trắng kiểu, regex tên, cấm tiền tố `pg_`,
+    từ khóa dành riêng của PostgreSQL, bảng tên `rpc`, cột trùng cột chuẩn), tự dựng DDL bằng `format('%I')`,
+    `format('%L')`. Chỉ tạo kiểu lựa chọn, bảng, ràng buộc không trùng, chú thích, dòng `bao_cao`, `mau_in`. Bảng
+    tạo ra thuộc `moc_studio` nên khung của QĐ-014 gắn và gác như bảng tạo trong Studio.
   - Chỉ `tenant_admin` có `EXECUTE`; mọi hàm khác thu hồi `EXECUTE` của `PUBLIC`. Schema `sinh_tao` chỉ có hàm này
     (PostgREST mở `sinh,sinh_tao`; gọi `POST /rest/v1/rpc/tao` với `Content-Profile: sinh_tao`). Công tắc
     `sinh_khung.tao_cai_dat`, sổ `sinh_khung.tao_lan` và các hàm phụ nằm ở `sinh_khung`, không lộ ra `/rest/v1`; chỉ

@@ -839,8 +839,9 @@ trang**: bản này gọi bằng hai API dưới, với token của quản trị
 4. Đúng ý thì gọi lại với `"thu": false`. Kết quả `ok: true` kèm `duong_dan` (`/sinh/#/<bảng>`); bảng hiện trên menu
    `/sinh` của mọi đơn vị, mỗi đơn vị chỉ thấy dòng của mình.
 
-Đặc tả `app-spec` v1: `phien_ban` = 1; `bang`, `cot[].ten` chữ thường không dấu, số, `_`, 2–30 ký tự, không trùng cột
-chuẩn (`id`, `tenant_id`, `created_by`, `created_at`), `rpc`, tiền tố `pg_` hay từ khóa dành riêng; `nhan` `{vi, en}`;
+Đặc tả `app-spec` v1: `phien_ban` = 1; `bang`, `cot[].ten` chữ thường không dấu, số, `_`, 2–30 ký tự, không có tiền
+tố `pg_`, không là từ khóa dành riêng; `bang` khác `rpc`, `cot[].ten` không trùng cột chuẩn (`id`, `tenant_id`,
+`created_by`, `created_at`); `nhan` `{vi, en}`;
 1–30 cột, kiểu `chu_ngan`, `chu_dai`, `so_nguyen`, `so_thuc`, `dung_sai`, `ngay`, `ngay_gio`, `mot_lua_chon` (2–30 lựa
 chọn); `bat_buoc`, `khong_trung`; tối đa 5 báo cáo (mục 8.6) và 3 mẫu in (mục 8.7). Lỗi trả trong `loi`, mỗi lỗi có
 `duong` (vd `cot[2].ten`), `ma`, `thong_bao`.
