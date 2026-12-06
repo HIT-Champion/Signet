@@ -9,6 +9,9 @@ Mỗi thay đổi một dòng, kèm số issue hoặc PR trên GitHub; chi tiế
 ## [Chưa phát hành]
 
 ### Đã thêm
+- Tạo ứng dụng sinh từ lời mô tả: trợ lý tư vấn đề xuất đặc tả (`POST /api/sinh/tu-van`), `POST /rest/v1/rpc/tao`
+  (chỉ quản trị đơn vị) kiểm, xem trước rồi tạo bảng, báo cáo, mẫu in qua khung; công tắc mặc định tắt, hạn mức
+  mỗi đơn vị trong 24 giờ (#637).
 - CI: màn log tập trung đỏ thì in chẩn đoán (dòng mang mã trong `docker logs` và trong Parseable, kết nối driver
   fluentd ↔ Vector, lỗi fluent của dockerd, tra lại sau 2 phút); thời gian chờ của màn giữ nguyên (#630).
 

@@ -6,13 +6,14 @@
 Tải tệp lên qua trạm kiểm dịch ClamAV, tải xuống theo quyền, tìm văn bản. Gọi qua cổng APISIX với token Bearer do
 Keycloak cấp (docs/api/README.md).
 
-OpenAPI 3.1.0, 22 thao tác:
+OpenAPI 3.1.0, 23 thao tác:
 
 | Thao tác | Tóm tắt |
 |---|---|
 | `POST /api/files/{file_id}/read` | Đọc văn bản đến vừa tải lên (lớp chữ PDF hoặc OCR), gợi ý thông tin tiếp nhận |
 | `POST /api/documents/ask` | Hỏi đáp trên kho văn bản: câu trích nguyên văn có nguồn, tùy chọn câu trả lời do mô hình viết |
 | `GET /api/sinh/{bang}/{row_id}/pdf` | In một dòng của bảng sinh theo mẫu in (#586) |
+| `POST /api/sinh/tu-van` | Tư vấn tạo ứng dụng sinh từ lời mô tả (#637) |
 | `POST /api/files` | Tải tệp lên: quét ClamAV, sạch mới lưu |
 | `POST /api/imports/{kind}` | Nạp lô: gửi tệp NDJSON/CSV nhiều văn bản đến (kèm zip tệp đính kèm), xử lý nền |
 | `GET /api/imports/{job_id}` | Trạng thái một lô nạp: đã nhận, đang chờ, đạt, trùng, lỗi |
@@ -110,6 +111,25 @@ Trả về:
 | 401 | Thiếu hoặc sai token |  |
 | 404 | Không có dòng hay mẫu, mẫu của bảng khác, hoặc của đơn vị khác: trả như nhau |  |
 | 503 | Dịch vụ dữ liệu, CSDL chưa sẵn sàng; `busy` (kèm `Retry-After`) khi in quá giờ |  |
+| 422 | Dữ liệu gửi lên sai kiểu, thiếu trường | `application/json` `HTTPValidationError` |
+
+## `POST /api/sinh/tu-van`
+
+Tư vấn tạo ứng dụng sinh từ lời mô tả (#637)
+
+Chỉ quản trị đơn vị. Trả giải thích, gợi ý, câu hỏi, phần chưa hỗ trợ, đặc tả app-spec v1 và kết quả xem trước của
+`sinh_tao.tao` (`ok`, `thao_tac`, `sql`, `xem_truoc`, `loi`). Không tạo gì: tạo bằng `POST /rest/v1/rpc/tao` với `thu:
+false` sau khi người dùng duyệt.
+
+Thân yêu cầu `application/json`: kiểu `TuVanIn`.
+
+Trả về:
+
+| Mã | Nghĩa | Nội dung |
+|---|---|---|
+| 200 | Thành công | `application/json` `object` |
+| 403 | Không phải quản trị đơn vị |  |
+| 503 | `ai_unavailable`, `ai_timeout`, `rest_unavailable` |  |
 | 422 | Dữ liệu gửi lên sai kiểu, thiếu trường | `application/json` `HTTPValidationError` |
 
 ## `POST /api/files`
@@ -759,6 +779,13 @@ Số liệu văn bản đã nộp lưu của đơn vị: DuckDB đọc các bả
 |---|---|:-:|---|
 | `imports` | `ImportOut[]` | ✓ |  |
 
+### `Luot`
+
+| Trường | Kiểu | Bắt buộc | Mô tả |
+|---|---|:-:|---|
+| `vai` | `"nguoi", "tro_ly"` | ✓ |  |
+| `noi_dung` | `string` | ✓ |  |
+
 ### `ReadField`
 
 | Trường | Kiểu | Bắt buộc | Mô tả |
@@ -897,6 +924,13 @@ Trạng thái vận hành, công khai: chỉ chữ cố định và trạng thá
 | `layers` | `StatusLayer[]` | ✓ | Các tầng theo thứ tự hiện: người dùng → lõi → quy trình → dữ liệu → trí tuệ nhân tạo |
 | `components` | `StatusComponent[]` | ✓ |  |
 | `open_data` | `StatusOpenData[]` |  | Nguồn dữ liệu công khai đi kèm bản cài (#424): nguồn gốc, tuổi dữ liệu; bản cài không gọi nguồn lúc chạy, chỉ đọc bản chụp |
+
+### `TuVanIn`
+
+| Trường | Kiểu | Bắt buộc | Mô tả |
+|---|---|:-:|---|
+| `lich_su` | `Luot[]` | ✓ |  |
+| `dac_ta` | `object hoặc null` |  |  |
 
 ### `UnreadablePackageOut`
 

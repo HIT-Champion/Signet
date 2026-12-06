@@ -212,6 +212,58 @@
         }
       }
     },
+    "/api/sinh/tu-van": {
+      "post": {
+        "summary": "Tư vấn tạo ứng dụng sinh từ lời mô tả (#637)",
+        "description": "Chỉ quản trị đơn vị. Trả giải thích, gợi ý, câu hỏi, phần chưa hỗ trợ, đặc tả app-spec v1 và kết quả xem trước của `sinh_tao.tao` (`ok`, `thao_tac`, `sql`, `xem_truoc`, `loi`). Không tạo gì: tạo bằng `POST /rest/v1/rpc/tao` với `thu: false` sau khi người dùng duyệt.",
+        "operationId": "tu_van_api_sinh_tu_van_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TuVanIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Tu Van Api Sinh Tu Van Post"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Không phải quản trị đơn vị"
+          },
+          "503": {
+            "description": "`ai_unavailable`, `ai_timeout`, `rest_unavailable`"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/files": {
       "post": {
         "summary": "Tải tệp lên: quét ClamAV, sạch mới lưu",
@@ -2800,6 +2852,30 @@
         ],
         "title": "ImportsOut"
       },
+      "Luot": {
+        "properties": {
+          "vai": {
+            "type": "string",
+            "enum": [
+              "nguoi",
+              "tro_ly"
+            ],
+            "title": "Vai"
+          },
+          "noi_dung": {
+            "type": "string",
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Noi Dung"
+          }
+        },
+        "type": "object",
+        "required": [
+          "vai",
+          "noi_dung"
+        ],
+        "title": "Luot"
+      },
       "ReadField": {
         "properties": {
           "value": {
@@ -3610,6 +3686,36 @@
         ],
         "title": "StatusOut",
         "description": "Trạng thái vận hành, công khai: chỉ chữ cố định và trạng thái, không tên máy, địa chỉ hay số liệu nghiệp vụ."
+      },
+      "TuVanIn": {
+        "properties": {
+          "lich_su": {
+            "items": {
+              "$ref": "#/components/schemas/Luot"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Lich Su"
+          },
+          "dac_ta": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dac Ta"
+          }
+        },
+        "type": "object",
+        "required": [
+          "lich_su"
+        ],
+        "title": "TuVanIn"
       },
       "UnreadablePackageOut": {
         "properties": {
