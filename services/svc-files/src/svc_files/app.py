@@ -75,7 +75,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 from starlette.datastructures import UploadFile
 
-from . import __version__, filetype, pii, sinh_print
+from . import __version__, filetype, pii, sinh_print, sinh_tu_van
 from .anchors import Anchorer, AnchorSigner, AnchorStore
 from .assist import api as assist_api
 from .assist.ai import AiClient, make_ai
@@ -517,6 +517,8 @@ def create_app(
     assist_api.install(app, assistant, current_principal)
     # In một dòng của bảng sinh theo mẫu in (#586): GET /api/sinh/{bang}/{id}/pdf — sinh_print.py
     sinh_print.install(app, rest=rest, hasura=hasura, principal=current_principal)
+    # Tư vấn tạo ứng dụng sinh từ lời mô tả (#637): POST /api/sinh/tu-van — sinh_tu_van.py
+    sinh_tu_van.install(app, rest=rest, ai=ai, principal=current_principal)
 
     @app.get("/healthz", include_in_schema=False)
     async def healthz() -> dict[str, str]:
