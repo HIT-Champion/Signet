@@ -36,32 +36,31 @@ nguồn `svc_files/…` = `services/svc-files/src/svc_files/…`, `svc_workflow/
 
 ## 1. Số test
 
-Đếm tĩnh ngày 01/12/2026 trên `develop` ac0b4a6, bằng các lệnh ở mục 4. Số chạy lấy từ log của lần CI
-[46620971017](https://github.com/HIT-Champion/Signet/actions/runs/46620971017) trên 3b6b290 (01/12/2026, xanh cả 14
-job); từ 3b6b290 tới ac0b4a6 chỉ đổi tài liệu.
+Đếm tĩnh ngày 07/12/2026 trên `develop` e170ba9, bằng các lệnh ở mục 4. Số chạy lấy từ log của lần CI
+[47763602417](https://github.com/HIT-Champion/Signet/actions/runs/47763602417) trên 390dd86 (đầu PR #648, 07/12/2026,
+xanh cả 14 job); cây mã của 390dd86 và e170ba9 như nhau.
 
-| Phần | Thư mục | Cách đếm tĩnh | Đếm tĩnh (ac0b4a6) | Chạy trong CI (lần 46620971017, 01/12) | Job CI |
+| Phần | Thư mục | Cách đếm tĩnh | Đếm tĩnh (e170ba9) | Chạy trong CI (lần 47763602417, 07/12) | Job CI |
 |---|---|---|---|---|---|
-| svc-files | `services/svc-files/tests/` | `grep -rhoE '^\s*(async )?def test_'` | 1 112 hàm | 2 023 đạt, 9 bỏ qua | `unit` (`make test`) |
+| svc-files | `services/svc-files/tests/` | `grep -rhoE '^\s*(async )?def test_'` | 1 119 hàm | 2 033 đạt, 9 bỏ qua | `unit` (`make test`) |
 | svc-workflow | `services/svc-workflow/tests/` | như trên | 559 hàm | 1 435 đạt | `unit` (`make test`) |
-| Lệnh vận hành, demo | `scripts/tests/` | như trên (phương thức `unittest`) | 781 hàm | 781 chạy, 778 đạt, 3 bỏ qua | `unit` (`make test`) |
-| Giao diện Văn phòng điện tử | `apps/office/tests/` | `grep -hE '^\s*(test\|it)\('` | 288 lời gọi (thêm 4 ở #631) | 430 đạt | `unit` (`make test`) |
+| Lệnh vận hành, demo | `scripts/tests/` | như trên (phương thức `unittest`) | 783 hàm | 783 chạy, 780 đạt, 3 bỏ qua | `unit` (`make test`) |
+| Giao diện Văn phòng điện tử | `apps/office/tests/` | `grep -hE '^\s*(test\|it)\('` | 302 lời gọi | 448 đạt | `unit` (`make test`) |
 | Không gian cá nhân P.A.R.A | `apps/ca-nhan/tests/` | như trên | 20 lời gọi | 20 đạt | `unit` (`make test`) |
 | Bảng tin đơn vị | `apps/bang-tin/tests/` | như trên; `def test_` cho tệp Python | 14 lời gọi + 15 hàm | 14 + 15 đạt | `unit` (`make test`) |
 | Đơn nghỉ phép (#301) | `apps/nghi-phep/tests/` | như trên | 39 lời gọi + 13 hàm | 135 + 13 đạt | `unit` (`make test`) |
 | Đổi, bù lịch giảng (#482) | `apps/lich-giang/tests/` | như trên | 33 lời gọi + 12 hàm | 132 + 12 đạt | `unit` (`make test`) |
 | Trang tài liệu API (#357) | `apps/tai-lieu-api/tests/` | `def test_` | 15 hàm | 15 đạt | `unit` (`make test`) |
 | Ứng dụng sinh từ bảng (#560) | `apps/sinh/tests/` | như Bảng tin | 30 lời gọi + 6 hàm | 30 + 6 đạt | `unit` (`make test`) |
-| CSDL + Hasura thật | `db/tests/` | `grep -rhoE '^\s*(async )?def test_'` | 370 hàm | 638 đạt | `db` (`MOC_IT=1`) |
-| Trình duyệt thật (Playwright) | `tests/e2e/` | `grep -hE '^test\('` | 48 test trong 31 tệp `*.spec.ts` (thêm 2 ở #631) | 52 đạt | `chay-thu`, phần `e2e`, bước `make e2e` |
-| Smoke qua cổng APISIX | `scripts/smoke.py` | `grep -cE '^\s*ok\('` | 105 kiểm | 103 kiểm đạt | `chay-thu`, phần `luong-chinh`, bước `make smoke` |
+| CSDL + Hasura thật | `db/tests/` | `grep -rhoE '^\s*(async )?def test_'` | 379 hàm | 669 đạt | `db` (`MOC_IT=1`) |
+| Trình duyệt thật (Playwright) | `tests/e2e/` | `grep -hE '^test\('` | 50 test trong 32 tệp `*.spec.ts` | 56 đạt | `chay-thu`, phần `e2e`, bước `make e2e` |
+| Smoke qua cổng APISIX | `scripts/smoke.py` | `grep -cE '^\s*ok\('` | 107 kiểm | 105 kiểm đạt | `chay-thu`, phần `luong-chinh`, bước `make smoke` |
 
-**Tổng đếm tĩnh (ac0b4a6 và phần bổ sung #631, 01/12): 3 355 test**
-(1 112 + 559 + 781 + 288 + 20 + 14 + 15 + 39 + 13 + 33 + 12 + 15 + 30 + 6 + 370 + 48), cộng 105 kiểm của smoke.
-Số CI bên dưới là mốc trước #631; không bao gồm 4 test đơn vị và 2 test trình duyệt mới.
-**Lúc chạy trong CI (lần 46620971017, 01/12): 5 748 test đạt** (2 023 + 1 435 +
-778 + 430 + 20 + 14 + 15 + 135 + 13 + 132 + 12 + 15 + 30 + 6 + 638 + 52 — `scripts` tính 778 vì 3 test bỏ qua), cộng
-103 kiểm smoke. Trên cùng cây mã, số
+**Tổng đếm tĩnh (e170ba9, 07/12): 3 389 test**
+(1 119 + 559 + 783 + 302 + 20 + 14 + 15 + 39 + 13 + 33 + 12 + 15 + 30 + 6 + 379 + 50), cộng 107 kiểm của smoke.
+**Lúc chạy trong CI (lần 47763602417, 07/12): 5 813 test đạt** (2 033 + 1 435 + 780 + 448 + 20 + 14 + 15 + 135 +
+13 + 132 + 12 + 15 + 30 + 6 + 669 + 56 — `scripts` tính 780 vì 3 test bỏ qua), cộng
+105 kiểm smoke. Trên cùng cây mã, số
 lúc chạy lớn hơn số đếm tĩnh vì `pytest.mark.parametrize` và test sinh trong vòng lặp nhân một hàm thành nhiều ca; smoke
 đạt ít hơn số `ok(` vì vài kiểm nằm trong nhánh `if`, chỉ chạy khi đủ điều kiện. Test của `scripts` chỉ bỏ qua có điều
 kiện (`skipIf`, `skipUnless`: thiếu công cụ, thư viện hay thư mục). 9 test bỏ qua của svc-files là
@@ -85,7 +84,7 @@ chạy ở đâu tự động). Không gán cho tính năng nào: svc-files `tes
 | F1.8 | Cài ra ngoài thư mục mã nguồn: `make install PREFIX=…` | Hoàn thiện | — (không có test đơn vị cho `scripts/install.sh`) | bước CI "Cài ra ngoài thư mục mã nguồn và chạy từ đó (make install)": cài sang thư mục tạm, dựng lại từ đó, chạy smoke | — |
 | F1.9 | Lên mạng: HTTPS sau proxy (`MOC_TRUSTED_PROXY`), Cloudflare Tunnel tùy chọn | Hoàn thiện | scripts `test_duong_ham.py` 13 (kiểm chữ cấu hình tunnel, route Keycloak sau proxy, `MOC_TRUSTED_PROXY=auto` chỉ tin mạng `moc`), `test_kiem_ban_online.py` 24 (site giả) | Job `.github/workflows/ban-online.yml` kiểm bản online https://signet.htechcs.com hằng ngày và ngay sau mỗi lần phát hành, bản dev theo `develop` https://signet-dev.htechcs.com hằng ngày (đúng commit đầu `develop`) (`scripts/kiem_ban_online.py`: chứng chỉ, HTTP sang HTTPS, `/api/status` đúng thẻ phát hành mới nhất, URL của Keycloak sau proxy, header bảo mật); diễn tập tay 22/10/2026 trên máy phát triển (CHANGELOG [1.0.0]); phần CI `https` trên mọi pull request (#261): `.env` như `docs/trien-khai.md` bước 3, proxy TLS nginx với chứng thư tự ký như bước 5, rồi `kiem_ban_online.py`, smoke trọn qua `https://`, nhật ký APISIX ghi IP của máy gọi; với `MOC_TRUSTED_PROXY=auto`, `X-Forwarded-For` giả từ container ở mạng `apps` bị bỏ (#211); hướng dẫn `docs/trien-khai.md` | Máy chạy bản online tắt, hoặc bản online chưa nâng lên thẻ mới (quá 60 phút sau khi phát hành, hay tới lượt mỗi sáng), thì job đỏ. CI dùng nginx với chứng thư tự ký thay Caddy và Let's Encrypt, không kiểm Cloudflare Tunnel |
 | F1.10 | Tài liệu API xuất tự động (`docs/api/`), kèm trang API REST đọc được sinh từ OpenAPI (`rest-*.md`) | Hoàn thiện | scripts `test_api_docs.py` 8 (trang REST trong git khớp OpenAPI trong git; gói dòng, ô bảng, kiểu dữ liệu) | bước CI "Tài liệu API trong docs/api/ khớp mã (make api-docs)": `scripts/api_docs.py --check` so tài liệu với hệ thống vừa dựng | — |
-| F1.11 | Ứng dụng sinh từ bảng: Studio, postgres-meta của Supabase và PostgREST trên schema `sinh`, khung SQL (cột chuẩn lấy từ token, RLS theo đơn vị, sổ kiểm toán, chặn lệnh gỡ bảo vệ), trang `/sinh` dựng biểu mẫu từ OpenAPI (QĐ-014), ô theo kiểu cột, nhãn hai thứ tiếng từ chú thích (#303); báo cáo khai báo bằng dữ liệu (`sinh.bao_cao`, hàm gộp của PostgREST, #587); mẫu in lưu thành dữ liệu, `svc-files` in ra PDF (`sinh.mau_in`, #586) | Dùng được | db `test_sinh.py` 15; scripts `test_cong_rest.py` 3; sinh `openapi.test.js` 11, `i18n.test.js` 7, `test_server.py` 6, `bao-cao.test.js` 9, `in.test.js` 3; svc-files `test_sinh_print.py` 11 | phần `e2e` của `chay-thu` chạy `scripts/kiem_sinh.py` (#568) trên hệ thống dựng thật, WAF bật: bảng tạo qua postgres-meta có ngay trên `/rest/v1`, không token `401`, cột chuẩn theo token, hai đơn vị không thấy, không sửa, xóa được dòng của nhau, lệnh gỡ bảo vệ bị hủy, `PATCH`, `DELETE` không bộ lọc bị cổng chặn `403`, không dòng nào đổi (#588), đếm, tổng, trung bình theo nhóm chỉ gồm dòng của đơn vị (#589), in ra PDF, đơn vị khác `404` (#594); e2e `tro-nang.spec.ts` quét axe trang `/sinh` (#303); trình diễn: màn "Ngoài 4 nguyên lý" của [`demo-script.md`](demo-script.md), làm tay, chưa có `make demo-*` | Profile `studio` tắt mặc định; chỉ người vận hành nền tảng dùng Studio, qua đường hầm SSH (Studio là chủ bảng, thấy dòng mọi đơn vị); bảng tạo trong Studio không nằm trong git; chưa có quy trình duyệt, tệp đính kèm, thông báo; trang `/sinh` chưa xóa dòng, chưa phân trang, lọc, tìm; RLS là cơ chế mới, chỉ bảo đảm trên `/rest/v1`; chặn `PATCH`, `DELETE` không bộ lọc chỉ có khi `MOC_WAF=On`; báo cáo một cột nhóm, một phép tính, chưa xuất tệp; mẫu in là văn bản thuần, chỉ bảng có khóa chính `id` số nguyên ([`them-ung-dung.md`](them-ung-dung.md) mục 8.5–8.7) |
+| F1.11 | Ứng dụng sinh từ bảng: Studio, postgres-meta của Supabase và PostgREST trên schema `sinh`, khung SQL (cột chuẩn lấy từ token, RLS theo đơn vị, sổ kiểm toán, chặn lệnh gỡ bảo vệ), trang `/sinh` dựng biểu mẫu từ OpenAPI (QĐ-014), ô theo kiểu cột, nhãn hai thứ tiếng từ chú thích (#303); báo cáo khai báo bằng dữ liệu (`sinh.bao_cao`, hàm gộp của PostgREST, #587); mẫu in lưu thành dữ liệu, `svc-files` in ra PDF (`sinh.mau_in`, #586); quản trị đơn vị tạo bảng từ lời mô tả ở trang **Tạo ứng dụng** của Văn phòng điện tử: trợ lý đề xuất đặc tả, `rpc/tao` kiểm, xem trước rồi tạo (QĐ-015, #637) | Dùng được | db `test_sinh.py` 15; scripts `test_cong_rest.py` 3; sinh `openapi.test.js` 11, `i18n.test.js` 7, `test_server.py` 6, `bao-cao.test.js` 9, `in.test.js` 3; svc-files `test_sinh_print.py` 11, `test_sinh_tu_van.py` 7; db `test_sinh_tao.py` 9; office `sinhBuilder.test.ts` 14 | phần `e2e` của `chay-thu` chạy `scripts/kiem_sinh.py` (#568) trên hệ thống dựng thật, WAF bật: bảng tạo qua postgres-meta có ngay trên `/rest/v1`, không token `401`, cột chuẩn theo token, hai đơn vị không thấy, không sửa, xóa được dòng của nhau, lệnh gỡ bảo vệ bị hủy, `PATCH`, `DELETE` không bộ lọc bị cổng chặn `403`, không dòng nào đổi (#588), đếm, tổng, trung bình theo nhóm chỉ gồm dòng của đơn vị (#589), in ra PDF, đơn vị khác `404` (#594); e2e `tro-nang.spec.ts` quét axe trang `/sinh` (#303); e2e `sinh-builder.spec.ts` trên trang Tạo ứng dụng (giả hai API, không tạo bảng); smoke: lượt trò chuyện, lời mô tả, mẫu in của trợ lý tạo ứng dụng lọt WAF (#649); trình diễn: màn "Ngoài 4 nguyên lý" của [`demo-script.md`](demo-script.md), làm tay, chưa có `make demo-*` | Profile `studio` tắt mặc định; chỉ người vận hành nền tảng dùng Studio, qua đường hầm SSH (Studio là chủ bảng, thấy dòng mọi đơn vị); bảng tạo trong Studio không nằm trong git; chưa có quy trình duyệt, tệp đính kèm, thông báo; trang `/sinh` chưa xóa dòng, chưa phân trang, lọc, tìm; RLS là cơ chế mới, chỉ bảo đảm trên `/rest/v1`; chặn `PATCH`, `DELETE` không bộ lọc chỉ có khi `MOC_WAF=On`; báo cáo một cột nhóm, một phép tính, chưa xuất tệp; mẫu in là văn bản thuần, chỉ bảng có khóa chính `id` số nguyên ([`them-ung-dung.md`](them-ung-dung.md) mục 8.5–8.7); tạo từ mô tả: công tắc tắt mặc định, trợ lý cần mô hình như Hỏi đáp, chỉ thêm bảng (không sửa, xóa), lời mô tả không che tên người, địa chỉ (mục 8.8) |
 
 ### 2.2. Văn phòng điện tử — Must (Phase 2)
 

@@ -716,7 +716,7 @@ Mỗi lựa chọn công cụ được ghi lại theo mẫu: *bối cảnh → p
 
 QĐ-001…QĐ-007 giữ nguyên văn lúc ghi. QĐ-008…QĐ-012 ghi lại những quyết định đã làm, có trong mã, mà trước đây chưa có
 bản ghi; QĐ-013 ghi WAF, gộp ở #130; QĐ-014 ghi ứng dụng sinh từ bảng (Studio, PostgREST), gộp ở #565, #569, #563;
-QĐ-015 ghi tạo ứng dụng sinh từ lời mô tả, gộp ở #638.
+QĐ-015 ghi tạo ứng dụng sinh từ lời mô tả, gộp ở #638, #648, #650.
 Câu nào của QĐ cũ đã lệch với hiện trạng thì ghi ở bảng dưới, không sửa vào QĐ.
 
 | QĐ | Câu lúc ghi | Hiện trạng |
@@ -1164,9 +1164,9 @@ Câu nào của QĐ cũ đã lệch với hiện trạng thì ghi ở bảng dư
 
 ### QĐ-015: Tạo ứng dụng sinh từ lời mô tả: mô hình chỉ tư vấn, một hàm CSDL hẹp tạo bảng
 
-> **Trạng thái:** gộp ở #638 (hàm CSDL, tư vấn); trang trong Văn phòng điện tử chưa làm (#637 còn mở), nên bản này
-> gọi bằng API. Sửa một hệ quả của QĐ-014: quản trị đơn vị nay tạo được bảng trong `sinh`, nhưng chỉ qua hàm này,
-> không qua Studio.
+> **Trạng thái:** gộp ở #638 (hàm CSDL, tư vấn), #648 (trang `/ung-dung/tao-tu-mo-ta` trong Văn phòng điện tử),
+> #650 (cổng đợi đủ 85 giây, WAF không chặn nhầm chữ tự do). Sửa một hệ quả của QĐ-014: quản trị đơn vị nay tạo
+> được bảng trong `sinh`, nhưng chỉ qua hàm này, không qua Studio.
 
 - **Bối cảnh:** sau QĐ-014, thêm một ứng dụng sinh từ bảng không cần viết mã, nhưng người tạo bảng vẫn là người vận
   hành nền tảng, dùng Studio qua đường hầm SSH. Quản trị đơn vị, người biết đơn vị cần gì, không tự làm được. Hội

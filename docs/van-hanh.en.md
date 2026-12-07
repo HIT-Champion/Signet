@@ -1298,10 +1298,11 @@ ssh -L 3400:127.0.0.1:3400 server    # then open http://localhost:3400
 - **Printing** from templates runs in `svc-files` (`/api/sinh/…`), no new service: `svc-files` calls PostgREST on the
   internal network (`MOC_REST_URL`, default `http://rest:3000`) with the user's token. At most 2 PDFs render at once;
   waiting or rendering past 20 seconds returns `503`.
-- **Creating an app from a description** (#637, QĐ-015): a unit administrator creates a new table through
-  `POST /api/sinh/tu-van` and `POST /rest/v1/rpc/tao` ([`them-ung-dung.md`](them-ung-dung.md) section 8.8,
-  Vietnamese). The switch is **off by default**; on the live site, ask the operator before turning it on. Turn it on
-  or off, change the quota (default 3 tables per unit in 24 hours) and read the log as the database owner:
+- **Creating an app from a description** (#637, QĐ-015): a unit administrator creates a new table on the Office
+  page **Tạo ứng dụng** (`/ung-dung/tao-tu-mo-ta`, guide in [`tao-ung-dung-tu-mo-ta.md`](tao-ung-dung-tu-mo-ta.md),
+  Vietnamese), which calls `POST /api/sinh/tu-van` and `POST /rest/v1/rpc/tao` ([`them-ung-dung.md`](them-ung-dung.md)
+  section 8.8, Vietnamese). The switch is **off by default**; on the live site, ask the operator before turning it on.
+  Turn it on or off, change the quota (default 3 tables per unit in 24 hours) and read the log as the database owner:
 
   ```bash
   docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "$1"' _ \
