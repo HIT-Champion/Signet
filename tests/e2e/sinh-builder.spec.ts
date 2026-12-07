@@ -43,7 +43,7 @@ test('sinh builder: preview, edit, confirm, role and keyboard access', async ({ 
       if (!body.thu) creates.push(body)
       await route.fulfill({ json: plan })
     })
-    await admin.goto('/ung-dung')
+    await admin.getByRole('link', { name: 'Ứng dụng', exact: true }).click()
     await admin.getByTestId('open-sinh-builder').click()
     await admin.getByTestId('sinh-message').fill('Tôi muốn quản lý mượn phòng')
     await admin.getByTestId('sinh-consult').click()
@@ -69,7 +69,9 @@ test('sinh builder: preview, edit, confirm, role and keyboard access', async ({ 
   } finally { await admin.context().close() }
   const staff = await signIn(browser, 'chuyenviendt')
   try {
-    await staff.goto('/ung-dung')
+    // Đợi ứng dụng đã khôi phục phiên và tải danh mục; đếm nút 0 có thể qua ngay khi trang chưa mount.
+    await staff.getByRole('link', { name: 'Ứng dụng', exact: true }).click()
+    await expect(staff.getByTestId('apps-builtin')).toBeVisible()
     await expect(staff.getByTestId('open-sinh-builder')).toHaveCount(0)
     await staff.goto('/ung-dung/tao-tu-mo-ta')
     await expect(staff.getByTestId('sinh-builder-denied')).toBeVisible()
@@ -88,6 +90,7 @@ test('sinh builder: disabled/quota reasons, cancellation and unknown creation re
         loi: [{ ma: mode, duong: '', thong_bao: mode }] } })
     })
     await page.route('**/rest/v1/rpc/tao', (route) => route.abort('failed'))
+    await expect(page.getByRole('link', { name: 'Ứng dụng', exact: true })).toBeVisible()
     await page.goto('/ung-dung/tao-tu-mo-ta')
     for (const reason of ['tat', 'qua_han_muc']) {
       mode = reason
