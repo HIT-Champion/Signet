@@ -21,6 +21,7 @@ Mỗi thay đổi một dòng, kèm số issue hoặc PR trên GitHub; chi tiế
   (`website/`) (#643).
 
 ### Đã sửa lỗi
+- Giám sát quy trình: bỏ phản hồi cũ khi đổi bộ lọc, trang hoặc phiên; tải ngay chi tiết vừa chọn (#631).
 - Ghi giấy phép BSD-2-Clause của IETF Trust cho phần kiểm Ed25519 viết lại từ RFC 8032 §6 trong
   `scripts/anchor_sig.py`, kể trong NOTICE; `.gitignore`, `.dockerignore`, `.editorconfig` ghi giấy phép ngay trong tệp
   (#624).
