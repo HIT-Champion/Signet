@@ -59,5 +59,18 @@ class IdleCloseTest(unittest.TestCase):
         self.assertGreater(int(m.group(1)), APISIX_IDLE)
 
 
+class TimeoutTest(unittest.TestCase):
+    def test_svc_files_waits_for_the_builder_budget(self) -> None:
+        # #649: APISIX mặc định đợi 60 giây; tư vấn tạo ứng dụng chạy tới BUDGET_S. Cloudflare Tunnel cắt ở 100 giây
+        m = re.search(r"^    timeout: \{connect: \d+, send: (\d+), read: (\d+)\}$", upstream("svc-files"), re.M)
+        self.assertIsNotNone(m, "upstream svc-files thiếu timeout")
+        assert m
+        budget = re.search(r"^BUDGET_S = ([\d.]+)", (ROOT / "services" / "svc-files" / "src" / "svc_files"
+                                                     / "sinh_tu_van.py").read_text(encoding="utf-8"), re.M)
+        assert budget, "sinh_tu_van.py thiếu BUDGET_S"
+        for waited in map(int, m.groups()):
+            self.assertGreater(waited, float(budget[1]))
+            self.assertLessEqual(waited, 100)
+
 if __name__ == "__main__":
     unittest.main()

@@ -23,6 +23,8 @@ Mỗi thay đổi một dòng, kèm số issue hoặc PR trên GitHub; chi tiế
   (`website/`) (#643).
 
 ### Đã sửa lỗi
+- Cổng đợi `svc-files` 100 giây thay vì 60 cho lượt tư vấn tạo ứng dụng tới 85 giây; WAF không chặn nhầm lượt trò
+  chuyện, lời mô tả, mẫu in của trợ lý tạo ứng dụng (#649).
 - Giám sát quy trình: bỏ phản hồi cũ khi đổi bộ lọc, trang hoặc phiên; tải ngay chi tiết vừa chọn (#631).
 - Ghi giấy phép BSD-2-Clause của IETF Trust cho phần kiểm Ed25519 viết lại từ RFC 8032 §6 trong
   `scripts/anchor_sig.py`, kể trong NOTICE; `.gitignore`, `.dockerignore`, `.editorconfig` ghi giấy phép ngay trong tệp
