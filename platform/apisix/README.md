@@ -176,7 +176,8 @@ Thứ tự trong `directives_map.moc`:
    thân nằm cả trong RAM (xem số đo).
 4. `SecResponseBodyAccess Off` — không soi phản hồi: phía sau là dịch vụ của Signet, soi thì phải đệm cả tệp tải về.
 5. `Include @crs-setup-conf`, paranoia 1, ngưỡng điểm bất thường mặc định của CRS (vào 5, ra 4).
-6. Loại trừ và luật riêng (id 10000–10099 dành cho Signet), rồi `Include @owasp_crs/*.conf`, rồi gỡ 920350.
+6. Loại trừ và luật riêng (id 10000–10099 dành cho Signet), rồi `Include @owasp_crs/*.conf`, rồi gỡ 920350 và 942190
+   trên cookie PostHog.
 
 Loại trừ — tối thiểu, mỗi cái gỡ đúng luật (theo id hoặc dải id, không theo nhãn) trên đúng tham số của đúng
 đường; mỗi dòng đã thấy chặn nhầm thật khi chưa có (kiểm bằng 71 truy vấn GraphQL trích từ `apps/`, `scripts/`,
@@ -208,6 +209,7 @@ luồng đăng nhập Keycloak có TOTP, tải lên 28 tệp mẫu, và 7 389 y�
 | 10095 | `/v1/graphql` | 931100, 931120 trên `ARGS:json.variables.o.recipients.0` … `.49` và `set.recipients.0` … `.49` (soạn, sửa văn bản đi — `soan.vue`) | Nơi nhận: mỗi dòng là một phần tử mảng; Coraza đặt tên khóa theo vị trí và `ctl` không nhận regex nên kê từng khóa. CSDL không giới hạn số dòng (`text[]`): phủ 50 dòng đầu, dòng thứ 51 trở đi soi đủ như cũ — chỉ có thể chặn nhầm, không lọt. Lý do và phần vẫn soi như 10094; `o.recipient.0`, `o.recipients.0.x` soi đủ | như 10094, cùng 11 câu ở một dòng Nơi nhận — 11 trong 13 lần chặn |
 | 10099 | `/api/workflow/<ứng dụng>/processes/<id>` (hủy đơn của ứng dụng, #325; tên như manifest, id một đoạn không `/`, `.` sau khi giải mã) | không gỡ luật nào: thêm `DELETE` vào `tx.allowed_methods` (911100) | Người gửi hủy đơn đang chờ duyệt bằng `DELETE`; route `svc-workflow` nhận `GET POST DELETE`, can-token kiểm token, svc-workflow chỉ hủy đơn của chính người gọi, cùng đơn vị, cùng ứng dụng. Mọi đường khác dưới `/api/workflow` vẫn chỉ `GET HEAD POST OPTIONS`; header, tham số vẫn soi đủ | `DELETE /api/workflow/nghi-phep/processes/<id>` → 403 (911100, "Method is not allowed by policy") |
 | 920350 | mọi đường | gỡ hẳn | Signet được mở bằng IP trong mạng nội bộ. Dưới APISIX, coraza-proxy-wasm thêm `Host` lần nữa nên luật "Host là địa chỉ IP" cộng điểm hai lần (6 ≥ 5) | mọi yêu cầu vào bằng IP → 403 |
+| 942190 | mọi đường | 942190 trên cookie `ph_<khóa>_posthog` (của PostHog, #655) | PostHog của một trang khác đặt cookie lên tên miền cha, trình duyệt gửi kèm tới Signet; JSON trong đó có `"!0` khớp luật MSSQL. Signet không đọc cookie này; luật khác vẫn soi nó, cùng giá trị ở cookie tên khác vẫn bị chặn | người đã vào trang có PostHog cùng tên miền cha nhận 403 ở mọi trang |
 
 Luật riêng — hai lỗ hổng của Coraza 3.3.3 (mục dưới) và sửa, xóa không có bộ lọc trên `/rest/v1`:
 
