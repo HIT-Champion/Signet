@@ -8,6 +8,11 @@ Mỗi thay đổi một dòng, kèm số issue hoặc PR trên GitHub; chi tiế
 
 ## [Chưa phát hành]
 
+### Đã thêm
+
+- Quản trị đơn vị tự đặt mô hình AI cho đơn vị mình (endpoint chuẩn OpenAI, khóa, mô hình chọn từ danh sách); công tắc
+  `MOC_ASK_UNIT_API` mặc định tắt (#658).
+
 ## [1.6.0] - 2026-12-07
 
 Tạo ứng dụng sinh từ lời mô tả: quản trị đơn vị trao đổi yêu cầu với trợ lý, xem trước đúng biểu mẫu `/sinh`, kiểm

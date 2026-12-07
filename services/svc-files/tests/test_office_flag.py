@@ -42,6 +42,10 @@ PUBLIC_API = [
     ("/api/documents/ask", ["POST"]),
     ("/api/sinh/{bang}/{row_id}/pdf", ["GET"]),
     ("/api/sinh/tu-van", ["POST"]),
+    ("/api/ai/don-vi", ["GET", "POST"]),
+    ("/api/ai/don-vi/mo-hinh", ["POST"]),
+    ("/api/ai/don-vi/thu", ["POST"]),
+    ("/api/ai/don-vi/xoa", ["POST"]),
     ("/api/files", ["POST"]),
     ("/api/imports/{kind}", ["POST"]),
     ("/api/imports/{job_id}", ["GET"]),
@@ -62,7 +66,8 @@ PUBLIC_API = [
     ("/api/case-files/archive-stats", ["GET"]),
 ]
 # Văn phòng tắt: chỉ còn các đường dẫn của lõi, giữ thứ tự cũ
-CORE_API = ["/api/documents/ask", "/api/sinh/{bang}/{row_id}/pdf", "/api/sinh/tu-van", "/api/files",
+CORE_API = ["/api/documents/ask", "/api/sinh/{bang}/{row_id}/pdf", "/api/sinh/tu-van", "/api/ai/don-vi",
+            "/api/ai/don-vi/mo-hinh", "/api/ai/don-vi/thu", "/api/ai/don-vi/xoa", "/api/files",
             "/api/files/{file_id}", "/api/search", "/api/verify/anchor-key.pem", "/api/status"]
 
 # 12 route khai trong office/api.py, rồi các route Văn phòng gắn qua install(): đọc văn bản đến, gợi ý giao việc, nạp lô

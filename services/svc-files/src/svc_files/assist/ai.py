@@ -347,12 +347,14 @@ class OpenAiChat:
     embed_available = False
 
     def __init__(self, url: str, model: str, key: str = "", transport: httpx2.AsyncBaseTransport | None = None, *,
-                 interval_s: float = PROBE_INTERVAL_S) -> None:
+                 interval_s: float = PROBE_INTERVAL_S, trust_env: bool = True) -> None:
         self.chat_model = model or None
         self.interval_s = interval_s
         self._ready: bool | None = None
         headers = {"Authorization": f"Bearer {key}"} if key else {}
-        self._http = httpx2.AsyncClient(base_url=url, timeout=10.0, transport=transport, headers=headers)
+        # trust_env=False: mô hình của đơn vị (#658) không đi qua proxy của môi trường, chỉ qua transport đã ghim IP
+        self._http = httpx2.AsyncClient(base_url=url, timeout=10.0, transport=transport, headers=headers,
+                                        trust_env=trust_env)
 
     @property
     def chat_available(self) -> bool:
