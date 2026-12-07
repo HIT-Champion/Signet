@@ -8,6 +8,14 @@ Mỗi thay đổi một dòng, kèm số issue hoặc PR trên GitHub; chi tiế
 
 ## [Chưa phát hành]
 
+## [1.6.0] - 2026-12-07
+
+Tạo ứng dụng sinh từ lời mô tả: quản trị đơn vị trao đổi yêu cầu với trợ lý, xem trước đúng biểu mẫu `/sinh`, kiểm
+lại đặc tả rồi xác nhận; khung CSDL tạo bảng, báo cáo, mẫu in (QĐ-015). Công tắc mặc định tắt, hạn mức mỗi đơn vị
+trong 24 giờ. Cổng đợi trợ lý tới 100 giây, WAF không chặn nhầm lời trò chuyện, mô tả, mẫu in. Giám sát quy trình
+bỏ phản hồi cũ khi đổi bộ lọc; vá lỗ hổng phụ thuộc npm. Nâng tại chỗ từ `v1.5.0` bằng `scripts/nang_cap.sh nang`;
+migration mới chỉ thêm (schema `sinh_tao`, bảng và hàm trong `sinh_khung`), không có khóa môi trường mới.
+
 ### Đã thêm
 - Giao diện tạo ứng dụng từ mô tả cho quản trị đơn vị: trao đổi yêu cầu, xem trước đúng biểu mẫu `/sinh`, kiểm lại
   đặc tả và xác nhận tạo; xử lý hủy chờ, hạn mức, công tắc tắt và kết quả tạo không xác định (#637).
