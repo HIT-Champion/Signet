@@ -1298,6 +1298,20 @@ ssh -L 3400:127.0.0.1:3400 server    # then open http://localhost:3400
 - **Printing** from templates runs in `svc-files` (`/api/sinh/…`), no new service: `svc-files` calls PostgREST on the
   internal network (`MOC_REST_URL`, default `http://rest:3000`) with the user's token. At most 2 PDFs render at once;
   waiting or rendering past 20 seconds returns `503`.
+- **Creating an app from a description** (#637, QĐ-015): a unit administrator creates a new table through
+  `POST /api/sinh/tu-van` and `POST /rest/v1/rpc/tao` ([`them-ung-dung.md`](them-ung-dung.md) section 8.8,
+  Vietnamese). The switch is **off by default**; on the live site, ask the operator before turning it on. Turn it on
+  or off, change the quota (default 3 tables per unit in 24 hours) and read the log as the database owner:
+
+  ```bash
+  docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "$1"' _ \
+    "update sinh_khung.tao_cai_dat set bat = true, toi_da_moi_ngay = 3"
+  docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "$1"' _ \
+    "select luc, tenant_id, nguoi, bang from sinh_khung.tao_lan order by luc desc limit 20"
+  ```
+
+  The assistant uses the same model as Q&A (`MOC_ASK_*`); without a model `/api/sinh/tu-van` returns `503`
+  `ai_unavailable`, while `rpc/tao` still works with a hand-written spec.
 - **Backup.** Tables in `sinh` live in the business database and go into `moc backup` like any table. The new roles
   (`authenticator`, `moc_studio`, `moc_harness`, the five user roles) are not in pg_dump: `moc backup restore`
   recreates them (a fixed list, safe to rerun) before a restore; `rest-init` sets their passwords and login again at

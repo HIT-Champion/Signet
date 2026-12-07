@@ -1158,6 +1158,20 @@ ssh -L 3400:127.0.0.1:3400 máy-chủ    # rồi mở http://localhost:3400
 - **In phiếu** từ mẫu chạy trong `svc-files` (`/api/sinh/…`), không thêm dịch vụ: `svc-files` gọi PostgREST trong mạng
   nội bộ (`MOC_REST_URL`, mặc định `http://rest:3000`) bằng token người dùng. Tối đa 2 bản PDF dựng cùng lúc; chờ hay
   dựng quá 20 giây thì `503`.
+- **Tạo từ lời mô tả** (#637, QĐ-015): quản trị đơn vị tạo bảng mới qua `POST /api/sinh/tu-van` và
+  `POST /rest/v1/rpc/tao` ([`them-ung-dung.md`](them-ung-dung.md) mục 8.8). Công tắc **mặc định tắt**; trên bản
+  online, hỏi người vận hành trước khi bật. Bật, tắt, đổi hạn mức (mặc định 3 bảng mỗi đơn vị trong 24 giờ) và xem sổ
+  bằng chủ CSDL:
+
+  ```bash
+  docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "$1"' _ \
+    "update sinh_khung.tao_cai_dat set bat = true, toi_da_moi_ngay = 3"
+  docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "$1"' _ \
+    "select luc, tenant_id, nguoi, bang from sinh_khung.tao_lan order by luc desc limit 20"
+  ```
+
+  Trợ lý dùng cùng mô hình với Hỏi đáp (`MOC_ASK_*`); chưa có mô hình thì `/api/sinh/tu-van` trả `503`
+  `ai_unavailable`, còn `rpc/tao` vẫn dùng được với đặc tả viết tay.
 - **Sao lưu.** Bảng trong `sinh` nằm trong CSDL nghiệp vụ, vào `moc backup` như mọi bảng. Vai trò mới (`authenticator`,
   `moc_studio`, `moc_harness`, năm vai trò người dùng) không nằm trong pg_dump: `moc backup restore` tạo lại chúng
   (danh sách cố định, chạy lại được) trước khi khôi phục; mật khẩu và quyền đăng nhập do `rest-init` đặt lại khi khởi

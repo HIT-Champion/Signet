@@ -715,7 +715,8 @@ tương ứng của tệp đó trống (#484).
 Mỗi lựa chọn công cụ được ghi lại theo mẫu: *bối cảnh → phương án đã cân nhắc → quyết định → hệ quả*.
 
 QĐ-001…QĐ-007 giữ nguyên văn lúc ghi. QĐ-008…QĐ-012 ghi lại những quyết định đã làm, có trong mã, mà trước đây chưa có
-bản ghi; QĐ-013 ghi WAF, gộp ở #130; QĐ-014 ghi ứng dụng sinh từ bảng (Studio, PostgREST), gộp ở #565, #569, #563.
+bản ghi; QĐ-013 ghi WAF, gộp ở #130; QĐ-014 ghi ứng dụng sinh từ bảng (Studio, PostgREST), gộp ở #565, #569, #563;
+QĐ-015 ghi tạo ứng dụng sinh từ lời mô tả, gộp ở #638.
 Câu nào của QĐ cũ đã lệch với hiện trạng thì ghi ở bảng dưới, không sửa vào QĐ.
 
 | QĐ | Câu lúc ghi | Hiện trạng |
@@ -1161,6 +1162,62 @@ Câu nào của QĐ cũ đã lệch với hiện trạng thì ghi ở bảng dư
   - RAM thêm, đo trong CI ngày 04/11/2026 trên hệ thống đầy đủ với dữ liệu mẫu (#568): `rest` 25 MiB, `studio`
     190 MiB, `meta` 114 MiB (§1.3). Lúc đo, Studio không mở kết nối nào ra ngoài.
 
+### QĐ-015: Tạo ứng dụng sinh từ lời mô tả: mô hình chỉ tư vấn, một hàm CSDL hẹp tạo bảng
+
+> **Trạng thái:** gộp ở #638 (hàm CSDL, tư vấn); trang trong Văn phòng điện tử chưa làm (#637 còn mở), nên bản này
+> gọi bằng API. Sửa một hệ quả của QĐ-014: quản trị đơn vị nay tạo được bảng trong `sinh`, nhưng chỉ qua hàm này,
+> không qua Studio.
+
+- **Bối cảnh:** sau QĐ-014, thêm một ứng dụng sinh từ bảng không cần viết mã, nhưng người tạo bảng vẫn là người vận
+  hành nền tảng, dùng Studio qua đường hầm SSH. Quản trị đơn vị, người biết đơn vị cần gì, không tự làm được. Hội
+  đồng vòng trường chờ "mô tả chức năng, hệ thống tự sinh".
+- **Phương án:**
+  - (A) quản trị đơn vị soạn đặc tả trên web, người vận hành áp dụng bằng lệnh trên máy chủ;
+  - (B) quản trị đơn vị tự bấm tạo, qua một hàm CSDL hẹp gọi bằng chính token của mình qua `/rest/v1`;
+  - (C) thêm vai "quản trị nền tảng" trên web;
+  - (D) `svc-files` giữ một vai CSDL có quyền `CREATE` trong `sinh` và tạo bảng thay người dùng.
+- **Quyết định:** (B).
+  - Mô hình (Ollama tại chỗ, hoặc API tương thích OpenAI nếu cấu hình, như Hỏi đáp) chỉ **tư vấn**:
+    `POST /api/sinh/tu-van` của `svc-files`, chỉ `tenant_admin`, nhận lời mô tả (và đặc tả đang có), trả giải thích,
+    gợi ý, câu hỏi lại, phần chưa làm được và một đặc tả `app-spec` v1. Đầu ra bị ép theo JSON Schema của đặc tả;
+    danh sách kiểu ô trong schema đúng bằng những gì `/sinh` vẽ được. `svc-files` cho hàm dưới kiểm thử đặc tả bằng
+    token người gọi, có lỗi thì cho mô hình sửa một lần, trong 85 giây. `svc-files` không nối CSDL.
+  - Hàm `sinh_tao.tao(dac_ta, mo_ta, thu)` là `SECURITY DEFINER`, chủ là `moc_studio`, `search_path` cố định. Hàm nhận
+    đặc tả có cấu trúc, **không nhận chuỗi SQL**: tự kiểm (danh sách trắng kiểu, regex tên, cấm tiền tố `pg_`,
+    từ khóa dành riêng của PostgreSQL, bảng tên `rpc`, cột trùng cột chuẩn), tự dựng DDL bằng `format('%I')`,
+    `format('%L')`. Chỉ tạo kiểu lựa chọn, bảng, ràng buộc không trùng, chú thích, dòng `bao_cao`, `mau_in`. Bảng
+    tạo ra thuộc `moc_studio` nên khung của QĐ-014 gắn và gác như bảng tạo trong Studio.
+  - Chỉ `tenant_admin` có `EXECUTE`; mọi hàm khác thu hồi `EXECUTE` của `PUBLIC`. Schema `sinh_tao` chỉ có hàm này
+    (PostgREST mở `sinh,sinh_tao`; gọi `POST /rest/v1/rpc/tao` với `Content-Profile: sinh_tao`). Công tắc
+    `sinh_khung.tao_cai_dat`, sổ `sinh_khung.tao_lan` và các hàm phụ nằm ở `sinh_khung`, không lộ ra `/rest/v1`; chỉ
+    `moc_studio` đọc được, người dùng không sửa được.
+  - `thu: true` là xem trước: hàm chạy thật trong giao dịch con rồi hủy, nên điều người duyệt thấy đúng là điều sẽ
+    được tạo. Người duyệt gọi lại với `thu: false`. Lỗi trả về chỉ có mã, không kèm chi tiết SQL.
+- **Lý do:**
+  - Thứ có quyền tạo bảng nằm trong CSDL, gọi bằng token của chính người duyệt: không thêm vai đăng nhập, không thêm
+    bí mật. (D) cho một dịch vụ ra internet, đọc PDF không tin cậy, quyền ngang chủ mọi bảng `sinh` (khung bắt bảng
+    thuộc `moc_studio`, chủ bảng vượt RLS); với (B), `svc-files` có lỗi cũng không tạo được gì.
+  - Lời của mô hình không bao giờ thành SQL: nó chỉ điền đặc tả, hàm kiểm lại từng trường. Mô hình sai thì hàm trả
+    lỗi, không tạo gì.
+  - (A) giữ nguyên mô hình tin cậy nhưng vẫn cần người vận hành gõ lệnh cho mỗi ứng dụng. (C) cần thêm một vai trên
+    mọi trang của Văn phòng điện tử.
+- **Hệ quả:**
+  - **Mô hình tin cậy đổi:** quản trị của một đơn vị tạo được bảng, và bảng đó hiện trên menu `/sinh` của mọi đơn vị
+    (schema `sinh` dùng chung, dữ liệu vẫn riêng từng đơn vị). Bù lại:
+    - công tắc `bat` trong CSDL, **mặc định tắt**; chủ CSDL bật bằng `update sinh_khung.tao_cai_dat set bat = true`
+      ([`van-hanh.md`](van-hanh.md)). Bật trên bản online là thay đổi online, hỏi người vận hành trước;
+    - hạn mức `toi_da_moi_ngay` (mặc định 3 bảng mỗi đơn vị trong 24 giờ), đếm sau khóa theo đơn vị;
+    - sổ ghi đơn vị, người duyệt, giờ, bảng, lời mô tả, đặc tả; mỗi lệnh DDL vẫn vào `core.audit_log` qua khung.
+  - **Chỉ thêm.** Bản này không sửa, không xóa ứng dụng đã tạo; việc đó vẫn của người vận hành qua Studio.
+  - Chưa làm (tư vấn nói rõ trong "chưa hỗ trợ"): chọn nhiều giá trị, giá trị mặc định, min/max, luật ngày, liên kết
+    bảng, quyền theo vai, quy trình duyệt, thông báo, tệp đính kèm, trường tính toán. Chưa có trang: người dùng gọi
+    hai API trên ([`them-ung-dung.md`](them-ung-dung.md) mục 8.8).
+  - Lời mô tả đi tới mô hình qua cùng máy khách với Hỏi đáp, có che số giấy tờ, số điện thoại, email, số tài khoản;
+    **tên người và địa chỉ không được che**. Dùng API ngoài thì lời mô tả rời máy chủ; trang, khi có, phải ghi "Không
+    nhập thông tin cá nhân".
+  - Không thêm ngoại lệ WAF: e2e qua cổng thật gửi đặc tả có mẫu in 13 650 ký tự kèm dấu nháy và `--`, CRS không
+    chặn (`scripts/kiem_sinh.py`).
+
 ## 6. Chỗ còn yếu
 
 Gom lại để người đọc không phải tìm ở nhiều nơi; chi tiết và mức ở nguồn ghi cuối mỗi dòng.
@@ -1177,7 +1234,8 @@ Gom lại để người đọc không phải tìm ở nhiều nơi; chi tiết 
   ([`du-thi/hoi-dap-hoi-dong.md`](du-thi/hoi-dap-hoi-dong.md) §3).
 - **CSDL**: Hasura nối bằng `POSTGRES_USER`, là siêu người dùng; quyền theo vai trò của lõi và Văn phòng điện tử chỉ
   nằm ở metadata Hasura ([`trien-khai.md`](trien-khai.md) §8). Vai trò CSDL quyền hẹp và RLS mới có ở ứng dụng sinh
-  (schema `sinh`, đường `/rest/v1`, QĐ-014); Studio nối bằng chủ bảng nên chỉ dành cho người vận hành nền tảng. Mốc neo
+  (schema `sinh`, đường `/rest/v1`, QĐ-014); Studio nối bằng chủ bảng nên chỉ dành cho người vận hành nền tảng;
+  quản trị đơn vị chỉ tạo bảng qua hàm hẹp `sinh_tao.tao`, công tắc mặc định tắt (QĐ-015). Mốc neo
   sổ kiểm toán ra bucket khóa ghi là để chặn đúng đường siêu người dùng viết lại sổ (`svc_files/anchors.py`).
 - **Ứng dụng sinh từ bảng** (QĐ-014): hai kiểu API (GraphQL, REST); bảng tạo trong Studio không nằm trong git, chỉ có
   dấu vết trong sổ kiểm toán, ghi dưới tên `moc_studio`; log của `rest` chưa vào log tập trung (dòng yêu cầu mang giá
