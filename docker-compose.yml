@@ -262,7 +262,7 @@ services:
     security_opt: [no-new-privileges:true]
     environment:
       PGRST_DB_URI: postgres://authenticator:${MOC_REST_DB_PASSWORD:?}@postgres:5432/${POSTGRES_DB:-moc}
-      PGRST_DB_SCHEMAS: sinh
+      PGRST_DB_SCHEMAS: sinh,sinh_tao
       PGRST_DB_PRE_REQUEST: sinh_khung.truoc_yeu_cau
       PGRST_JWT_SECRET: "@/run/jwks/jwks.json"
       PGRST_JWT_ROLE_CLAIM_KEY: '."https://hasura.io/jwt/claims"."x-hasura-default-role"'

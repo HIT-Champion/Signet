@@ -56,8 +56,9 @@ job); từ 3b6b290 tới ac0b4a6 chỉ đổi tài liệu.
 | Trình duyệt thật (Playwright) | `tests/e2e/` | `grep -hE '^test\('` | 48 test trong 31 tệp `*.spec.ts` (thêm 2 ở #631) | 52 đạt | `chay-thu`, phần `e2e`, bước `make e2e` |
 | Smoke qua cổng APISIX | `scripts/smoke.py` | `grep -cE '^\s*ok\('` | 105 kiểm | 103 kiểm đạt | `chay-thu`, phần `luong-chinh`, bước `make smoke` |
 
-**Tổng đếm tĩnh (ac0b4a6 và phần bổ sung #631, 01/12): 3 355 test** (1 112 + 559 + 781 + 288 + 20 + 14 + 15 + 39 + 13 + 33 + 12 + 15 + 30 +
-6 + 370 + 48), cộng 105 kiểm của smoke. Số CI bên dưới là mốc trước #631; không bao gồm 4 test đơn vị và 2 test trình duyệt mới.
+**Tổng đếm tĩnh (ac0b4a6 và phần bổ sung #631, 01/12): 3 355 test**
+(1 112 + 559 + 781 + 288 + 20 + 14 + 15 + 39 + 13 + 33 + 12 + 15 + 30 + 6 + 370 + 48), cộng 105 kiểm của smoke.
+Số CI bên dưới là mốc trước #631; không bao gồm 4 test đơn vị và 2 test trình duyệt mới.
 **Lúc chạy trong CI (lần 46620971017, 01/12): 5 748 test đạt** (2 023 + 1 435 +
 778 + 430 + 20 + 14 + 15 + 135 + 13 + 132 + 12 + 15 + 30 + 6 + 638 + 52 — `scripts` tính 778 vì 3 test bỏ qua), cộng
 103 kiểm smoke. Trên cùng cây mã, số

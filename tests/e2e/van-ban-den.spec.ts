@@ -60,7 +60,7 @@ test('luồng văn bản đến trên giao diện', async ({ browser }) => {
 
   await clerk.getByLabel('Số, ký hiệu').fill(`45/ĐHCN-ĐT${tag}`)
   await clerk.getByLabel('Ngày ban hành').fill(new Date().toISOString().slice(0, 10))
-  await clerk.getByLabel('Cơ quan ban hành').fill('Trường Đại học Công nghiệp')
+  await clerk.getByLabel('Cơ quan ban hành').fill('Đại học Công nghiệp Hà Nội')
   await clerk.getByLabel('Trích yếu nội dung').fill(summary)
   await clerk.getByLabel('Độ khẩn').selectOption('khan')
   await shot(clerk, '1-tiep-nhan')

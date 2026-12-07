@@ -8,10 +8,25 @@ Mỗi thay đổi một dòng, kèm số issue hoặc PR trên GitHub; chi tiế
 
 ## [Chưa phát hành]
 
+### Đã thêm
+- Tạo ứng dụng sinh từ lời mô tả: trợ lý tư vấn đề xuất đặc tả (`POST /api/sinh/tu-van`), `POST /rest/v1/rpc/tao`
+  (chỉ quản trị đơn vị) kiểm, xem trước rồi tạo bảng, báo cáo, mẫu in qua khung; công tắc mặc định tắt, hạn mức
+  mỗi đơn vị trong 24 giờ (#637).
+
+### Bảo mật
+- Vá tar, glob, minimatch, ws trong khóa npm của `apps/office`; gỡ bốn mục miễn quét OSV không còn cần (#639).
+- Trang tài liệu (`website/`): vá `websocket-driver`, `ws`, `http-proxy-middleware`, `terser` của máy chủ xem thử
+  Docusaurus (#640).
+- Vá vue-i18n, minimatch, cross-spawn trong khóa npm của `apps/office`; cross-spawn, dompurify của trang tài liệu
+  (`website/`) (#643).
+
 ### Đã sửa lỗi
 - Giám sát quy trình: bỏ phản hồi cũ khi đổi bộ lọc, trang hoặc phiên; tải ngay chi tiết vừa chọn (#631).
+- Ghi giấy phép BSD-2-Clause của IETF Trust cho phần kiểm Ed25519 viết lại từ RFC 8032 §6 trong
+  `scripts/anchor_sig.py`, kể trong NOTICE; `.gitignore`, `.dockerignore`, `.editorconfig` ghi giấy phép ngay trong tệp
+  (#624).
 
-## [1.5.0] - 2026-12-03
+## [1.5.0] - 2026-12-01
 
 Bản nộp chấm. Ứng dụng sinh từ bảng: tạo bảng trong Supabase Studio, PostgREST sinh API, trang `/sinh` dựng danh
 sách, biểu mẫu từ mô tả API; báo cáo, mẫu in khai báo bằng dữ liệu, không viết mã; mọi bảng trong schema `sinh` có
@@ -126,6 +141,7 @@ của đội lên GHCR kèm SBOM, provenance. Vá các lỗ hổng phụ thuộc
   `svc-files` một lượt thu trước khi dừng trang; smoke chỉ so chuỗi vừa thu (#576).
 - Tải tệp không còn trả 503 trên máy ít đĩa: SeaweedFS mở mỗi collection 1 volume thay vì 7, nên kho lưu lạnh không
   lấy hết ô của kho tệp (#579).
+- Dữ liệu mẫu, tài liệu ghi đúng tên cơ quan chủ quản "Đại học Công nghiệp Hà Nội" (#635).
 
 ### Bảo mật
 - Nâng opentelemetry 1.45.2 trong `svc-files`, `svc-workflow` (GHSA-mf5v-w3w3-f6cg); nâng nuxt 4.6.4, node-forge

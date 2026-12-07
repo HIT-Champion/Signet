@@ -15,7 +15,7 @@ một đơn vị bằng một lệnh trên máy chủ, chạy lại được (đ
 
 ```bash
 python3 scripts/moc.py tenant create --code KTCK --name "Trường Cơ khí – Ô tô" --short-name "Trường CK – ÔT" \
-    --parent-name "Trường Đại học Công nghiệp" --place-name "Hà Nội" --head-title "Hiệu trưởng" \
+    --parent-name "Đại học Công nghiệp Hà Nội" --place-name "Hà Nội" --head-title "Hiệu trưởng" \
     --department "VP=Văn phòng khoa" --department "ĐT=Tổ Đào tạo" \
     --admin quantrick --admin-name "Lê Văn Cường" --admin-email quantri@ck.example.edu.vn --dry-run
 # bỏ --dry-run để làm thật; rồi:
@@ -589,8 +589,10 @@ thống.
   thì không cần lưu lượng: Prometheus thu bảng trạng thái 15 giây một lần.
 - Trợ lý AI không có cảnh báo: Ollama không trả lời thì bảng trạng thái báo `off` như khi chưa bật (không phân biệt
   được), và thành phần `off` không có dòng `moc_component_up`.
-- Đổi ngưỡng: sửa `canh-bao.yml` cùng ca tương ứng trong `platform/monitoring/kiem-tra/canh-bao.test.yml`, chạy
-  `promtool test rules` như bước "Giám sát" của job build trong `.github/workflows/ci.yml`, rồi cài lại.
+- Ngưỡng cảnh báo là luật giám sát của sản phẩm, có test, không phải tham số triển khai (tham số triển khai của cảnh
+  báo nằm trong `.env`, biến `MOC_ALERT_TOKEN`). Đổi ngưỡng là một thay đổi mã qua PR: sửa `canh-bao.yml` cùng ca
+  tương ứng trong `platform/monitoring/kiem-tra/canh-bao.test.yml`, chạy `promtool test rules` như bước "Giám sát"
+  của job build trong `.github/workflows/ci.yml`, rồi phát hành và cài lại.
 
 ## Dữ liệu công khai
 
