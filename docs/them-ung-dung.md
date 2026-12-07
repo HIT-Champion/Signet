@@ -697,6 +697,9 @@ thì mọi đơn vị đều có, mỗi đơn vị chỉ thấy dòng của mìn
 Hai hàm gắn khung và ghi sổ chạy bằng `moc_harness` (không superuser, không đăng nhập); PostgREST nối bằng
 `authenticator`, chỉ chuyển được sang năm vai trò người dùng, không bao giờ sang `moc_studio`.
 
+Ngoại lệ duy nhất: quản trị đơn vị tạo được bảng mới qua hàm hẹp `sinh_tao.tao`, khi người vận hành đã bật công
+tắc (mục 8.8). Hàm không nhận SQL và chỉ thêm, không sửa, không xóa.
+
 ### 8.4. Chọn đường nào
 
 | Cần | Đường |
@@ -819,3 +822,39 @@ An toàn:
 Kiểm: `services/svc-files/tests/test_sinh_print.py` (thoát HTML, bộ tải từ chối `file:`, `http:`, dòng của đơn vị khác
 `404`, tên bảng sai `400`); `apps/sinh/tests/in.test.js` (đường in, khi nào có nút); `scripts/kiem_sinh.py` qua WAF với
 token thật: mẫu có `{{tieu_de}}` lưu được, in ra `application/pdf` bắt đầu bằng `%PDF`, đơn vị khác nhận `404`.
+
+### 8.8. Tạo từ lời mô tả
+
+Quản trị đơn vị (`tenant_admin`) tạo được một bảng `sinh` mới mà không cần Studio: mô tả bằng lời, trợ lý đề xuất đặc
+tả, hàm CSDL `sinh_tao.tao` kiểm, xem trước rồi tạo (#637, [`architecture.md`](architecture.md) QĐ-015). **Chưa có
+trang**: bản này gọi bằng hai API dưới, với token của quản trị đơn vị.
+
+1. Người vận hành bật công tắc, mặc định tắt ([`van-hanh.md`](van-hanh.md) mục Ứng dụng sinh từ bảng). Chưa bật thì
+   mọi lần gọi trả `ok: false` mã `tat`.
+2. `POST /api/sinh/tu-van` với `{"lich_su": [{"vai": "nguoi", "noi_dung": "<lời mô tả>"}], "dac_ta": null}`. Trả
+   `giai_thich`, `goi_y`, `cau_hoi`, `chua_ho_tro`, `dac_ta` và kết quả xem trước (`ok`, `thao_tac`, `sql`,
+   `xem_truoc`, `loi`). Hỏi tiếp thì gửi lại cả `lich_su` (vai `nguoi`, `tro_ly`, tối đa 20 lượt) cùng `dac_ta` đang có.
+3. `POST /rest/v1/rpc/tao` với header `Content-Profile: sinh_tao` và thân `{"dac_ta": …, "mo_ta": "…", "thu": true}`
+   để xem trước một đặc tả đã sửa tay: hàm chạy thật trong giao dịch con rồi hủy.
+4. Đúng ý thì gọi lại với `"thu": false`. Kết quả `ok: true` kèm `duong_dan` (`/sinh/#/<bảng>`); bảng hiện trên menu
+   `/sinh` của mọi đơn vị, mỗi đơn vị chỉ thấy dòng của mình.
+
+Đặc tả `app-spec` v1: `phien_ban` = 1; `bang`, `cot[].ten` chữ thường không dấu, số, `_`, 2–30 ký tự, không có tiền
+tố `pg_`, không là từ khóa dành riêng; `bang` khác `rpc`, `cot[].ten` không trùng cột chuẩn (`id`, `tenant_id`,
+`created_by`, `created_at`); `nhan` `{vi, en}`;
+1–30 cột, kiểu `chu_ngan`, `chu_dai`, `so_nguyen`, `so_thuc`, `dung_sai`, `ngay`, `ngay_gio`, `mot_lua_chon` (2–30 lựa
+chọn); `bat_buoc`, `khong_trung`; tối đa 5 báo cáo (mục 8.6) và 3 mẫu in (mục 8.7). Lỗi trả trong `loi`, mỗi lỗi có
+`duong` (vd `cot[2].ten`), `ma`, `thong_bao`.
+
+Giới hạn:
+
+- Chỉ thêm: không sửa, không xóa bảng đã tạo; việc đó vẫn qua Studio (mục 8.1).
+- Mỗi đơn vị tối đa 3 bảng trong 24 giờ (`toi_da_moi_ngay`); mỗi lần tạo ghi vào `sinh_khung.tao_lan`.
+- Lời mô tả qua cùng máy khách với Hỏi đáp: che số giấy tờ, điện thoại, email, số tài khoản, **không che tên người và
+  địa chỉ**. Không nhập thông tin cá nhân vào lời mô tả.
+- Chưa hỗ trợ: chọn nhiều giá trị, giá trị mặc định, min/max, luật ngày, liên kết bảng, quyền theo vai, quy trình
+  duyệt, thông báo, tệp đính kèm, trường tính toán.
+
+Kiểm: `db/tests/test_sinh_tao.py` (quyền, công tắc, hạn mức, tên cấm, xem trước không để lại gì);
+`services/svc-files/tests/test_sinh_tu_van.py`; `scripts/kiem_sinh.py` qua WAF với token thật (văn thư bị từ chối,
+công tắc không lộ qua `/rest/v1`, mẫu in 13 650 ký tự lọt CRS, form xem trước trùng mô tả PostgREST sau khi tạo).
