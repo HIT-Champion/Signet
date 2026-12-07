@@ -8,6 +8,15 @@ Mỗi thay đổi một dòng, kèm số issue hoặc PR trên GitHub; chi tiế
 
 ## [Chưa phát hành]
 
+## [1.6.0] - 2026-12-07
+
+Tạo ứng dụng sinh từ lời mô tả: quản trị đơn vị trao đổi yêu cầu với trợ lý, xem trước đúng biểu mẫu `/sinh`, kiểm
+lại đặc tả rồi xác nhận; khung CSDL tạo bảng, báo cáo, mẫu in (QĐ-015). Công tắc mặc định tắt, hạn mức mỗi đơn vị
+trong 24 giờ. Cổng đợi trợ lý tới 100 giây, WAF không chặn nhầm lời trò chuyện, mô tả, mẫu in. Giám sát quy trình
+bỏ phản hồi cũ khi đổi bộ lọc; vá lỗ hổng phụ thuộc npm. Nâng tại chỗ từ `v1.5.0` bằng `scripts/nang_cap.sh nang`;
+migration mới thêm schema `sinh_tao`, bảng và hàm trong `sinh_khung`, giữ tên `sinh_tao` khỏi ứng dụng cài thêm (ràng
+buộc `core.apps.apps_schema_name_check`); không có khóa môi trường mới.
+
 ### Đã thêm
 - Giao diện tạo ứng dụng từ mô tả cho quản trị đơn vị: trao đổi yêu cầu, xem trước đúng biểu mẫu `/sinh`, kiểm lại
   đặc tả và xác nhận tạo; xử lý hủy chờ, hạn mức, công tắc tắt và kết quả tạo không xác định (#637).
@@ -17,13 +26,6 @@ Mỗi thay đổi một dòng, kèm số issue hoặc PR trên GitHub; chi tiế
 - CI: màn log tập trung đỏ thì in chẩn đoán (dòng mang mã trong `docker logs` và trong Parseable, kết nối driver
   fluentd ↔ Vector, lỗi fluent của dockerd, tra lại sau 2 phút); thời gian chờ của màn giữ nguyên (#630).
 
-### Bảo mật
-- Vá tar, glob, minimatch, ws trong khóa npm của `apps/office`; gỡ bốn mục miễn quét OSV không còn cần (#639).
-- Trang tài liệu (`website/`): vá `websocket-driver`, `ws`, `http-proxy-middleware`, `terser` của máy chủ xem thử
-  Docusaurus (#640).
-- Vá vue-i18n, minimatch, cross-spawn trong khóa npm của `apps/office`; cross-spawn, dompurify của trang tài liệu
-  (`website/`) (#643).
-
 ### Đã sửa lỗi
 - Cổng đợi `svc-files` 100 giây thay vì 60 cho lượt tư vấn tạo ứng dụng tới 85 giây; WAF không chặn nhầm lượt trò
   chuyện, lời mô tả, mẫu in của trợ lý tạo ứng dụng (#649).
@@ -31,6 +33,13 @@ Mỗi thay đổi một dòng, kèm số issue hoặc PR trên GitHub; chi tiế
 - Ghi giấy phép BSD-2-Clause của IETF Trust cho phần kiểm Ed25519 viết lại từ RFC 8032 §6 trong
   `scripts/anchor_sig.py`, kể trong NOTICE; `.gitignore`, `.dockerignore`, `.editorconfig` ghi giấy phép ngay trong tệp
   (#624).
+
+### Bảo mật
+- Vá tar, glob, minimatch, ws trong khóa npm của `apps/office`; gỡ bốn mục miễn quét OSV không còn cần (#639).
+- Trang tài liệu (`website/`): vá `websocket-driver`, `ws`, `http-proxy-middleware`, `terser` của máy chủ xem thử
+  Docusaurus (#640).
+- Vá vue-i18n, minimatch, cross-spawn trong khóa npm của `apps/office`; cross-spawn, dompurify của trang tài liệu
+  (`website/`) (#643).
 
 ## [1.5.0] - 2026-12-01
 
