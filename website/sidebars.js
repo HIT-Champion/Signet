@@ -90,6 +90,7 @@ export default {
           ],
         },
         trang('docs/them-ung-dung', 'Thêm ứng dụng mới'),
+        trang('docs/tao-ung-dung-tu-mo-ta', 'Tạo ứng dụng từ mô tả'),
         {
           type: 'category',
           label: 'Thành phần trong kho',

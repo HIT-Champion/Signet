@@ -2095,7 +2095,8 @@
       "cot_khong_co": "Báo cáo hoặc mẫu in trỏ tới cột chưa có.",
       "csdl_tu_choi": "Cơ sở dữ liệu chưa chấp nhận yêu cầu. Liên hệ người vận hành.",
       "ten_trung": "Có tên cột bị trùng. Hãy đổi thành tên khác.",
-      "other": "Đặc tả chưa được chấp nhận. Hãy điều chỉnh rồi kiểm tra lại."
+      "other": "Đặc tả chưa được chấp nhận. Hãy điều chỉnh rồi kiểm tra lại.",
+      "ky_tu_la": "Nội dung chứa ký tự không được chấp nhận. Hãy bỏ ký tự điều khiển rồi kiểm tra lại."
     },
     "resultUnknown": "Chưa rõ kết quả tạo"
   }

@@ -2095,7 +2095,8 @@
       "cot_khong_co": "A report or print template refers to a missing column.",
       "csdl_tu_choi": "The database rejected the request. Contact the operator.",
       "ten_trung": "Column names are duplicated. Choose a different name.",
-      "other": "The specification was rejected. Adjust it and validate again."
+      "other": "The specification was rejected. Adjust it and validate again.",
+      "ky_tu_la": "The content contains unsupported characters. Remove control characters and validate again."
     },
     "resultUnknown": "Creation result unknown"
   }

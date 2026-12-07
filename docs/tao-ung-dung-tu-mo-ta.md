@@ -33,13 +33,18 @@ Công tắc tạo ứng dụng vẫn mặc định tắt; người vận hành q
 
 ## Giới hạn
 
+Review kỹ thuật ghi nhận hai rủi ro tích hợp cần phía BE/vận hành xác minh riêng: thời gian chờ upstream
+`svc-files` ở cổng có thể ngắn hơn ngân sách tư vấn 85 giây; WAF có thể chặn nhầm nội dung tự do trong hội thoại,
+đặc tả và mẫu in. Trang xử lý được lỗi cổng nhưng không thay cấu hình để khắc phục hai vấn đề này.
+Không coi kiểm thử giao diện giả lập là bằng chứng đã chạy mô hình thật qua cổng thành công.
+
 Một ứng dụng là một bảng, có thể kèm báo cáo và mẫu in theo app-spec v1. Chưa có quy trình duyệt, tệp đính kèm,
 quan hệ bảng, trường tính toán hoặc sửa ứng dụng đã tạo. Cấu trúc dùng chung mọi đơn vị; mỗi đơn vị chỉ xem,
 nhập dữ liệu của mình theo RLS. Trang này không thay thế Studio hoặc công cụ thiết kế một hệ thống nhiều bảng.
 
 ## Kiểm thử
 
-- Office `sinhBuilder.test.ts` 13: yêu cầu xác nhận, vô hiệu bản xem trước cũ, lịch sử/giới hạn, hủy và phản hồi
+- Office `sinhBuilder.test.ts` 14: yêu cầu xác nhận, vô hiệu bản xem trước cũ, lịch sử/giới hạn, hủy và phản hồi
   muộn, khóa tạo trùng, kết quả tạo không xác định, quyền và đường mở nội bộ. So từng byte bản chép `sinh-openapi.js`
   với `apps/sinh/public/openapi.js` để preview không lệch biểu mẫu thật.
 - Playwright `sinh-builder.spec.ts` 2: đăng nhập thật của stack, quyền quản trị/chuyên viên, xem trước, sửa,

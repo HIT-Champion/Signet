@@ -79,6 +79,16 @@ export const SINH_ERRORS = [
 export function sinhError(code: string): string {
   return (SINH_ERRORS as readonly string[]).includes(code) ? code : 'unavailable'
 }
+export function sinhHttpError(status: number, payload: unknown, json: boolean): string {
+  const detail = (payload as { detail?: { code?: unknown } })?.detail
+  const code = typeof detail?.code === 'string' ? detail.code : ''
+  if (status === 401 || code === 'invalid_token') return 'session'
+  if (status === 429) return 'rate_limited'
+  if (status === 504) return 'timeout'
+  if (status === 403) return json ? 'forbidden' : 'blocked'
+  if (status === 422) return code === 'spec_too_large' ? code : 'invalid_request'
+  return sinhError(code)
+}
 export type BuilderTransport = (path: string, body: unknown, signal: AbortSignal) => Promise<unknown>
 
 export function createSinhBuilder(state: BuilderState, request: BuilderTransport) {
@@ -109,7 +119,7 @@ export function createSinhBuilder(state: BuilderState, request: BuilderTransport
     state.error = ''
     let timeout = false
     const timer = setTimeout(() => { timeout = true; abort.abort() }, 110_000)
-    // Chỉ công bố kết quả qua hàm commit() khi lượt vẫn hiện hành và chưa bị hủy.
+    // Mỗi tác vụ chỉ công bố kết quả khi tín hiệu của lượt đó chưa bị hủy.
     try { await task(abort.signal) }
     catch (e) {
       if (current !== generation) return

@@ -18,7 +18,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import {
-  SINH_ERRORS, canCreateSinh, createSinhBuilder, newSinhBuilder, parseSpec, readPlan, sinhPath,
+  SINH_ERRORS, canCreateSinh, createSinhBuilder, newSinhBuilder, parseSpec, readPlan, sinhHttpError, sinhPath,
 } from '../app/utils/sinhBuilder.ts'
 import { formSchema } from '../app/lib/sinh-openapi.js'
 import type { BuilderTransport } from '../app/utils/sinhBuilder.ts'
@@ -204,10 +204,32 @@ test('only a matching internal app link is accepted; model output is never used 
 })
 test('all transport and plan errors have translations in both languages', () => {
   const codes = ['tat', 'qua_han_muc', 'bang_da_co', 'thieu_don_vi', 'ten_sai', 'ten_danh_rieng',
-    'kieu_sai', 'thieu', 'qua_dai', 'lua_chon_sai', 'cot_khong_co', 'csdl_tu_choi', 'ten_trung', 'other']
+    'kieu_sai', 'thieu', 'qua_dai', 'lua_chon_sai', 'cot_khong_co', 'csdl_tu_choi', 'ten_trung', 'ky_tu_la', 'other']
   for (const lang of ['vi', 'en']) {
     const dict = JSON.parse(read(`../app/locales/${lang}.json`)).sinhBuilder
     for (const code of SINH_ERRORS) assert.equal(typeof dict.error[code], 'string')
     for (const code of codes) assert.equal(typeof dict.planError[code], 'string')
   }
+})
+test('HTML gateway failures retain HTTP meaning; creation 429 can be retried after waiting', async () => {
+  for (const [status, code] of [[401, 'session'], [403, 'blocked'], [429, 'rate_limited'], [504, 'timeout']]) {
+    assert.equal(sinhHttpError(Number(status), null, false), code)
+  }
+  assert.equal(sinhHttpError(422, { detail: [] }, true), 'invalid_request')
+  assert.equal(sinhHttpError(503, { detail: { code: 'ai_timeout' } }, true), 'ai_timeout')
+  let fail = true
+  const { builder, state, calls } = setup(async (path) => {
+    if (path.includes('tu-van')) return advice()
+    if (fail) throw new Error(sinhHttpError(429, null, false))
+    return plan()
+  })
+  await builder.consult('Rooms')
+  builder.accept()
+  await builder.create()
+  assert.equal(state.error, 'rate_limited')
+  assert.equal(state.uncertain, false)
+  fail = false
+  await builder.create()
+  assert.equal(calls.length, 3)
+  assert.equal(state.created, '/sinh/#/muon_phong')
 })

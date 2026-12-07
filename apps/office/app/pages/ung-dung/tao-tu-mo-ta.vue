@@ -21,7 +21,7 @@ import { useI18n } from 'vue-i18n'
 import { setLocale } from '~/lib/i18n.js'
 import { mountForm } from '~/lib/schema-form.js'
 import { formSchema } from '~/lib/sinh-openapi.js'
-import { canCreateSinh, createSinhBuilder, newSinhBuilder } from '~/utils/sinhBuilder'
+import { canCreateSinh, createSinhBuilder, newSinhBuilder, sinhHttpError } from '~/utils/sinhBuilder'
 
 const { t, locale } = useI18n()
 const auth = useAuth()
@@ -52,14 +52,11 @@ const builder = createSinhBuilder(state, async (path, body, signal) => {
     if (signal.aborted) throw e
     throw new Error('network')
   }
-  let data: unknown
-  try { data = await response.json() } catch { throw new Error(response.status === 403 ? 'blocked' : 'network') }
-  if (!response.ok) {
-    const fallback = response.status === 401 ? 'session' : response.status === 403 ? 'forbidden'
-      : response.status === 429 ? 'rate_limited' : response.status === 422 ? 'invalid_request' : 'unavailable'
-    const detail = (data as { detail?: { code?: string } })?.detail
-    throw new Error(detail?.code === 'invalid_token' ? 'session' : detail?.code || fallback)
-  }
+  let data: unknown = null
+  let json = true
+  try { data = await response.json() } catch { json = false }
+  if (!response.ok) throw new Error(sinhHttpError(response.status, data, json))
+  if (!json) throw new Error('network')
   return data
 })
 const locked = computed(() => !!state.busy || !!state.created || state.uncertain)
@@ -68,7 +65,7 @@ const hasPreview = computed(() => !!state.plan?.ok && !!state.plan.xem_truoc)
 const canAccept = computed(() => hasPreview.value && !previewFailed.value && !locked.value)
 const planError = (code: string) => t(`sinhBuilder.planError.${[
   'tat', 'qua_han_muc', 'bang_da_co', 'thieu_don_vi', 'ten_sai', 'ten_danh_rieng', 'kieu_sai', 'thieu',
-  'qua_dai', 'lua_chon_sai', 'cot_khong_co', 'csdl_tu_choi', 'ten_trung',
+  'qua_dai', 'lua_chon_sai', 'cot_khong_co', 'csdl_tu_choi', 'ten_trung', 'ky_tu_la',
 ].includes(code) ? code : 'other'}`)
 
 async function send() {
