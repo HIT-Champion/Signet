@@ -319,7 +319,7 @@ class RulesTest(unittest.TestCase):
 
     def test_builder_free_text_exclusion_covers_every_turn_and_template(self) -> None:
         # #649 (loại trừ 7a, 7b): Coraza đặt tên phần tử mảng JSON theo chỉ số (json.lich_su.0.noi_dung), nên mỗi
-        # lượt trò chuyện, mỗi mẫu in là một khóa; số khóa theo đúng giới hạn của svc-files và hàm sinh_tao.tao
+        # lượt trò chuyện, mỗi gợi ý cột, mỗi mẫu in là một khóa; số khóa theo giới hạn của svc-files, sinh_tao.tao
         svc = read(ROOT / "services" / "svc-files" / "src" / "svc_files" / "sinh_tu_van.py")
         turns = re.search(r"lich_su: list\[Luot\] = Field\(min_length=1, max_length=(\d+)\)", svc)
         self.assertIsNotNone(turns, "sinh_tu_van.py không còn giới hạn số lượt lich_su")
@@ -329,8 +329,11 @@ class RulesTest(unittest.TestCase):
         templates = re.search(r"jsonb_array_length\(r\) > (\d+) then\n\s+"
                               r"loi := loi \|\| sinh_khung\.tao_loi\('mau_in'", sql)
         self.assertIsNotNone(templates, "hàm sinh_tao.tao không còn giới hạn số mẫu in")
-        assert turns and templates
-        spec = ["json.dac_ta.gioi_thieu"] + [f"json.dac_ta.mau_in.{i}.noi_dung" for i in range(int(templates[1]))]
+        columns = re.search(r"jsonb_array_length\(cot\) not between 1 and (\d+) then", sql)
+        self.assertIsNotNone(columns, "hàm sinh_tao.tao không còn giới hạn số cột")
+        assert turns and templates and columns
+        spec = (["json.dac_ta.gioi_thieu"] + [f"json.dac_ta.cot.{i}.goi_y" for i in range(int(columns[1]))]
+                + [f"json.dac_ta.mau_in.{i}.noi_dung" for i in range(int(templates[1]))])
         want = {"10034": ("/api/sinh/tu-van", [f"json.lich_su.{i}.noi_dung" for i in range(int(turns[1]))] + spec),
                 "10035": ("/rest/v1/rpc/tao", ["json.mo_ta"] + spec)}
         for rule_id, (path, keys) in want.items():
