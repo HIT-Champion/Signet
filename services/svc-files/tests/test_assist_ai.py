@@ -29,7 +29,8 @@ import pytest
 from assist_fakes import CHAT_MODEL, DIMS, EMBED_MODEL, FakeOllama, good_answer, ollama
 from svc_files.assist import ai as ai_mod
 from svc_files.assist import grounding, meili
-from svc_files.assist.ai import ChatResult, NullAi, OllamaAi, OpenAiChat, SplitAi, make_ai, query_text
+from svc_files.assist.ai import (JSON_ONLY, REASONING_TOKENS, ChatResult, NullAi, OllamaAi, OpenAiChat, SplitAi,
+                                 make_ai, query_text)
 from svc_files.config import Settings
 
 MESSAGES = [{"role": "system", "content": grounding.SYSTEM}, {"role": "user", "content": "<cau_hoi>\nx\n</cau_hoi>"}]
@@ -403,11 +404,13 @@ def test_external_chat_request_and_reply():
     assert chat(ai) == ChatResult(good_answer(), None)
     (request,) = fake.calls("/v1/chat/completions")
     assert request.headers["authorization"] == f"Bearer {API_KEY}"
+    schema = {**grounding.FORMAT, "additionalProperties": False}
+    hint = {"role": "system", "content": JSON_ONLY + json.dumps(schema, ensure_ascii=False)}
     assert json.loads(request.content) == {
-        "model": API_MODEL, "messages": MESSAGES, "stream": False,
-        "response_format": {"type": "json_schema", "json_schema": {
-            "name": "tra_loi", "strict": True, "schema": {**grounding.FORMAT, "additionalProperties": False}}},
-        "temperature": 0.1, "max_tokens": 320, "seed": 7,        # num_ctx là của Ollama: không gửi
+        "model": API_MODEL, "messages": [*MESSAGES, hint], "stream": False,
+        "response_format": {"type": "json_schema",
+                            "json_schema": {"name": "tra_loi", "strict": True, "schema": schema}},
+        "temperature": 0.1, "max_tokens": 320 + REASONING_TOKENS, "seed": 7,    # num_ctx là của Ollama: không gửi
     }
     assert "additionalProperties" not in grounding.FORMAT       # không sửa schema dùng chung với Ollama
 
@@ -475,6 +478,18 @@ def test_external_chat_errors():
 
     for reply in (no_choices, not_text, not_json):
         assert chat(external(FakeOpenAi(reply=reply))) == ChatResult(None, "model_rejected")
+
+
+def test_external_chat_unwraps_fences_and_refuses_cut_replies(log_records):
+    fenced = f"```json\n{good_answer()}\n```"
+    assert chat(external(FakeOpenAi(reply=fenced))) == ChatResult(good_answer(), None)
+
+    async def cut(request):     # mô hình suy luận hết max_tokens khi còn đang nghĩ
+        return httpx2.Response(200, json={"choices": [{"message": {"role": "assistant", "content": '{"tra_loi": "'},
+                                                       "finish_reason": "length"}]})
+
+    assert chat(external(FakeOpenAi(reply=cut))) == ChatResult(None, "model_rejected")
+    assert events(log_records, "office.assist.chat_cut")[-1]["model"] == API_MODEL
 
 
 def test_external_chat_without_a_probe_makes_no_call():
