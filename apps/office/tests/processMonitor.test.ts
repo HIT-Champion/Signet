@@ -22,8 +22,8 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 
-const { DETAIL_QUERY, DETAIL_REFRESH_MS, LIST_QUERY, LIST_REFRESH_MS, PAGE_SIZE, STATES, pageInfo, processLabel,
-  rowStatus } = await import('../app/utils/processMonitor.ts')
+const { DETAIL_QUERY, DETAIL_REFRESH_MS, LIST_QUERY, LIST_REFRESH_MS, PAGE_SIZE, STATES, createRequestSlot, pageInfo,
+  processLabel, rowStatus } = await import('../app/utils/processMonitor.ts')
 const source = (rel: string) => readFileSync(new URL(rel, import.meta.url), 'utf8')
 
 type Messages = { [key: string]: string | Messages }
@@ -67,6 +67,47 @@ test('trang: từ 1, không có phiên vẫn là 1 / 1', () => {
   assert.deepEqual(pageInfo(40, 45, 20), { page: 3, pages: 3 })
 })
 
+test('polling không tạo yêu cầu trùng khi lựa chọn hiện tại đang tải', () => {
+  const slot = createRequestSlot()
+  const request = slot.begin()!
+  assert.equal(slot.begin(), null)
+  assert.equal(request.isCurrent(), true)
+  request.finish()
+  assert.ok(slot.begin())
+})
+
+test('đổi A → B → A: cả phản hồi thành công lẫn lỗi của lượt A cũ đều hết hiệu lực', () => {
+  const slot = createRequestSlot()
+  const firstA = slot.begin()!
+  const b = slot.begin(true)!
+  const secondA = slot.begin(true)!
+  assert.equal(firstA.isCurrent(), false)
+  assert.equal(b.isCurrent(), false)
+  assert.equal(secondA.isCurrent(), true)
+})
+
+test('lượt cũ xong không mở khóa polling khi lượt mới vẫn đang chờ', () => {
+  const slot = createRequestSlot()
+  const old = slot.begin()!
+  const current = slot.begin(true)!
+  old.finish()
+  assert.equal(slot.begin(), null)
+  assert.equal(current.isCurrent(), true)
+  current.finish()
+  assert.ok(slot.begin())
+})
+
+test('rời trang bỏ hiệu lực lượt đang chờ mà không giữ khóa cũ', () => {
+  const slot = createRequestSlot()
+  const request = slot.begin()!
+  slot.invalidate()
+  assert.equal(request.isCurrent(), false)
+  const next = slot.begin()!
+  request.finish()
+  assert.equal(next.isCurrent(), true)
+  assert.equal(slot.begin(), null)
+})
+
 test('hai câu GraphQL hỏi đúng trường của hợp đồng K6', () => {
   assert.deepEqual([...STATES], ['running', 'finished', 'all'])
   assert.ok(PAGE_SIZE >= 1 && PAGE_SIZE <= 100, 'limit của Action từ 1 tới 100')
@@ -95,6 +136,8 @@ test('trang /quy-trinh: chỉ lãnh đạo gọi, tự làm mới khi tab hiện
   assert.equal((page.match(/if \(!document\.hidden\)/g) ?? []).length, 3)
   assert.match(page, /clearInterval\(listTimer\)/)
   assert.match(page, /clearInterval\(detailTimer\)/)
+  assert.match(page, /listRequest\.invalidate\(\)/)
+  assert.match(page, /detailRequest\.invalidate\(\)/)
   assert.match(page, /removeEventListener\('visibilitychange', onVisible\)/)
   assert.match(page, /<ProcessDiagram v-if="detail\.diagram" :diagram="detail\.diagram"/)
   assert.doesNotMatch(page, /bpmn-js/)

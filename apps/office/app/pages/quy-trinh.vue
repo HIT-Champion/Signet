@@ -19,8 +19,8 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 import {
-  DETAIL_QUERY, DETAIL_REFRESH_MS, LIST_QUERY, LIST_REFRESH_MS, PAGE_SIZE, STATES, STEP_KINDS, pageInfo, processLabel,
-  rowStatus,
+  DETAIL_QUERY, DETAIL_REFRESH_MS, LIST_QUERY, LIST_REFRESH_MS, PAGE_SIZE, STATES, STEP_KINDS, createRequestSlot,
+  pageInfo, processLabel, rowStatus,
 } from '~/utils/processMonitor'
 import type { MonitorState, ProcessInstanceDetail, ProcessInstanceRow } from '~/utils/processMonitor'
 
@@ -42,42 +42,43 @@ const failure = ref('')
 const selected = ref<string | null>(null)
 const detail = ref<ProcessInstanceDetail | null>(null)
 const detailFailure = ref('')
-let listBusy = false
-let detailBusy = false
+const listRequest = createRequestSlot()
+const detailRequest = createRequestSlot()
 let listTimer: ReturnType<typeof setInterval> | undefined
 let detailTimer: ReturnType<typeof setInterval> | undefined
 
-async function loadList() {
-  if (listBusy) return
-  listBusy = true
+async function loadList(replace = false) {
+  const request = listRequest.begin(replace)
+  if (!request) return
   const want = { state: state.value, offset: offset.value, limit: PAGE_SIZE }
   try {
     const data = await gql<{ processInstances: { total: number; items: ProcessInstanceRow[] } }>(LIST_QUERY, want)
-    if (want.state !== state.value || want.offset !== offset.value) return   // đã đổi lọc, trang trong lúc chờ
+    if (!request.isCurrent()) return
     rows.value = data.processInstances.items
     total.value = data.processInstances.total
     failure.value = ''
     loaded.value = true
   } catch (e) {
-    failure.value = errorText(t, e)
+    if (request.isCurrent()) failure.value = errorText(t, e)
   } finally {
-    listBusy = false
+    request.finish()
   }
 }
 
-async function loadDetail() {
+async function loadDetail(replace = false) {
   const want = selected.value
-  if (!want || detailBusy) return
-  detailBusy = true
+  if (!want) return
+  const request = detailRequest.begin(replace)
+  if (!request) return
   try {
     const data = await gql<{ processInstance: ProcessInstanceDetail }>(DETAIL_QUERY, { id: want })
-    if (want !== selected.value) return
+    if (!request.isCurrent()) return
     detail.value = data.processInstance
     detailFailure.value = ''
   } catch (e) {
-    if (want === selected.value) detailFailure.value = errorText(t, e)
+    if (request.isCurrent()) detailFailure.value = errorText(t, e)
   } finally {
-    detailBusy = false
+    request.finish()
   }
 }
 
@@ -86,18 +87,16 @@ function choose(id: string) {
   selected.value = id
   detail.value = null
   detailFailure.value = ''
-  void loadDetail()
+  void loadDetail(true)
 }
 function show(next: MonitorState) {
   state.value = next
   offset.value = 0
-  listBusy = false     // lượt đang chờ của lọc cũ bị bỏ qua khi về
-  void loadList()
+  void loadList(true)
 }
 function turn(by: number) {
   offset.value = Math.max(0, offset.value + by * PAGE_SIZE)
-  listBusy = false
-  void loadList()
+  void loadList(true)
 }
 function refresh() {
   void loadList()
@@ -115,6 +114,8 @@ onMounted(() => {
   document.addEventListener('visibilitychange', onVisible)
 })
 onBeforeUnmount(() => {
+  listRequest.invalidate()
+  detailRequest.invalidate()
   clearInterval(listTimer)
   clearInterval(detailTimer)
   document.removeEventListener('visibilitychange', onVisible)

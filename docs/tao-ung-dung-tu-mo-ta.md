@@ -1,8 +1,8 @@
 # Giao diện tạo ứng dụng từ mô tả (#637)
 
 Trang `/ung-dung/tao-tu-mo-ta` dành cho **quản trị đơn vị**. Mở từ nút **Tạo ứng dụng** ở Danh mục ứng dụng.
-Trang dùng API đã có ở #638, không thêm quyền, endpoint hoặc migration. Chưa phát hành; không có trên bản nộp
-`v1.5.0`. Muốn sử dụng trên một bản cài thử phải có backend #638, trang này và mô hình tư vấn được cấu hình.
+Trang dùng API đã có ở #638, không thêm quyền, endpoint hoặc migration. Trang không có trên bản nộp `v1.5.0`.
+Muốn sử dụng phải có backend #638, trang này và mô hình tư vấn được cấu hình.
 Công tắc tạo ứng dụng vẫn mặc định tắt; người vận hành quyết định bật, không phải trang tự bật.
 
 ## Luồng sử dụng
