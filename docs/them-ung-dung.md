@@ -826,8 +826,9 @@ token thật: mẫu có `{{tieu_de}}` lưu được, in ra `application/pdf` b�
 ### 8.8. Tạo từ lời mô tả
 
 Quản trị đơn vị (`tenant_admin`) tạo được một bảng `sinh` mới mà không cần Studio: mô tả bằng lời, trợ lý đề xuất đặc
-tả, hàm CSDL `sinh_tao.tao` kiểm, xem trước rồi tạo (#637, [`architecture.md`](architecture.md) QĐ-015). **Chưa có
-trang**: bản này gọi bằng hai API dưới, với token của quản trị đơn vị.
+tả, hàm CSDL `sinh_tao.tao` kiểm, xem trước rồi tạo (#637, [`architecture.md`](architecture.md) QĐ-015). Trang
+**Tạo ứng dụng** (`/ung-dung/tao-tu-mo-ta`, nút ở Danh mục ứng dụng) làm đủ các bước dưới; cách dùng trang ở
+[`tao-ung-dung-tu-mo-ta.md`](tao-ung-dung-tu-mo-ta.md). Gọi thẳng API thì dùng token của quản trị đơn vị:
 
 1. Người vận hành bật công tắc, mặc định tắt ([`van-hanh.md`](van-hanh.md) mục Ứng dụng sinh từ bảng). Chưa bật thì
    mọi lần gọi trả `ok: false` mã `tat`.
@@ -857,4 +858,5 @@ Giới hạn:
 
 Kiểm: `db/tests/test_sinh_tao.py` (quyền, công tắc, hạn mức, tên cấm, xem trước không để lại gì);
 `services/svc-files/tests/test_sinh_tu_van.py`; `scripts/kiem_sinh.py` qua WAF với token thật (văn thư bị từ chối,
-công tắc không lộ qua `/rest/v1`, mẫu in 13 650 ký tự lọt CRS, form xem trước trùng mô tả PostgREST sau khi tạo).
+công tắc không lộ qua `/rest/v1`, mẫu in 13 650 ký tự lọt CRS, form xem trước trùng mô tả PostgREST sau khi tạo);
+trang: `apps/office/tests/sinhBuilder.test.ts`, `tests/e2e/sinh-builder.spec.ts` (giả hai API, không tạo bảng).

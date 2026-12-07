@@ -1158,8 +1158,9 @@ ssh -L 3400:127.0.0.1:3400 máy-chủ    # rồi mở http://localhost:3400
 - **In phiếu** từ mẫu chạy trong `svc-files` (`/api/sinh/…`), không thêm dịch vụ: `svc-files` gọi PostgREST trong mạng
   nội bộ (`MOC_REST_URL`, mặc định `http://rest:3000`) bằng token người dùng. Tối đa 2 bản PDF dựng cùng lúc; chờ hay
   dựng quá 20 giây thì `503`.
-- **Tạo từ lời mô tả** (#637, QĐ-015): quản trị đơn vị tạo bảng mới qua `POST /api/sinh/tu-van` và
-  `POST /rest/v1/rpc/tao` ([`them-ung-dung.md`](them-ung-dung.md) mục 8.8). Công tắc **mặc định tắt**; trên bản
+- **Tạo từ lời mô tả** (#637, QĐ-015): quản trị đơn vị tạo bảng mới ở trang **Tạo ứng dụng** của Văn phòng điện tử
+  (`/ung-dung/tao-tu-mo-ta`, [`tao-ung-dung-tu-mo-ta.md`](tao-ung-dung-tu-mo-ta.md)); trang gọi `POST /api/sinh/tu-van`
+  và `POST /rest/v1/rpc/tao` ([`them-ung-dung.md`](them-ung-dung.md) mục 8.8). Công tắc **mặc định tắt**; trên bản
   online, hỏi người vận hành trước khi bật. Bật, tắt, đổi hạn mức (mặc định 3 bảng mỗi đơn vị trong 24 giờ) và xem sổ
   bằng chủ CSDL:
 
