@@ -282,12 +282,11 @@ python3 scripts/seed.py                 # dữ liệu mẫu, lần đầu
 
 **Bản online** <https://signet.htechcs.com> chạy bản phát hành mới nhất trên máy của đội, ra Internet qua Cloudflare
 Tunnel; `.github/workflows/ban-online.yml` kiểm hằng ngày bản đó đúng thẻ mới nhất. Tài khoản dùng thử gửi kèm hồ sơ dự
-thi; repo không công khai mật khẩu. Bản online chạy `v1.5.0` (`/api/status` báo `1.5.0`,
-kiểm 06/12/2026). Các tính năng chưa phát hành
-(mục "Chưa phát hành" của [`CHANGELOG.md`](CHANGELOG.md)) có khi tự cài từ mã nguồn. Trợ lý hỏi đáp của bản online viết
-câu trả lời qua API ngoài chuẩn OpenAI (`MOC_ASK_API=openai`, mô hình `gpt-6-luna-wd`, không phải mô hình nguồn mở): chỉ
-câu hỏi và các đoạn căn cứ rời máy, đã che số CCCD/CMND, số điện thoại, email, số tài khoản; họ tên và địa chỉ không
-được che. Bản tự cài mặc định dùng Ollama tại chỗ ([`DEPENDENCIES.md`](DEPENDENCIES.md)).
+thi; repo không công khai mật khẩu. Bản online chạy `v1.6.0` (`/api/status` báo `1.6.0`, kiểm 07/12/2026). Các tính
+năng chưa phát hành (mục "Chưa phát hành" của [`CHANGELOG.md`](CHANGELOG.md)) có khi tự cài từ mã nguồn. Máy chạy bản
+online chưa có mô hình AI (`/api/status` báo trợ lý AI tắt): trợ lý hỏi đáp tìm theo từ khóa và trích đoạn căn cứ,
+không viết câu trả lời, không gửi chữ nào ra ngoài. Bản tự cài mặc định dùng Ollama tại chỗ, hoặc API ngoài chuẩn OpenAI
+khi đơn vị bật (`MOC_ASK_API=openai`, #430; [`DEPENDENCIES.md`](DEPENDENCIES.md)).
 
 **Bản tự cài:** mật khẩu chung của các tài khoản mẫu là giá trị `MOC_DEMO_PASSWORD` trong `.env`. Văn thư, lãnh đạo,
 tổ trưởng, trưởng bộ môn và quản trị đơn vị bắt buộc xác thực hai bước: sau mật khẩu nhập mã TOTP. `make seed` cài sẵn
