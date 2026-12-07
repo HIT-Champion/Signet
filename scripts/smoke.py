@@ -326,6 +326,14 @@ def check_waf(clerk: Session, director: Session, staff: Session, tag: str) -> No
         not shown or fail(f"403 của {label} lộ chi tiết của WAF: {shown}")
         first = first or request_id
     ok(f"WAF chặn ở cổng (403, có X-Request-Id, không lộ luật): {', '.join(attacks)}")
+    # #655: cookie PostHog của trang khác cùng tên miền cha có `"!0` (942190); cùng giá trị ở cookie tên khác, hay XSS
+    # trong chính cookie đó, vẫn bị chặn
+    posthog = '{"distinct_id":"thu","$sesid":[1,"thu",2],"x":"!0"}'
+    cookies = {f"ph_phc_thu_posthog={posthog}": 200, f"thu={posthog}": 403,
+               "ph_phc_thu_posthog=<script>alert(1)</script>": 403}
+    seen_codes = {cookie: waf_call("GET", "/", None, {"Cookie": cookie})[0] for cookie in cookies}
+    seen_codes == cookies or fail(f"cookie PostHog qua WAF: mong {cookies}, được {seen_codes}")
+    ok("cookie PostHog của tên miền cha lọt WAF; cùng giá trị ở cookie khác, XSS trong cookie đó vẫn 403")
     # Dòng chặn của Coraza nằm trong error log của APISIX, cuối dòng là request_id — tra một lần chặn theo mã người
     # dùng đọc được trên trang lỗi
     deadline = time.time() + 15

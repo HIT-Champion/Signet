@@ -1101,6 +1101,10 @@ global_rules:
               # Loại trừ 4 — Host là địa chỉ IP: Signet được mở bằng IP trong mạng nội bộ; dưới APISIX coraza-proxy-wasm
               # thêm Host lần nữa nên luật cộng điểm hai lần (6 ≥ 5) và chặn mọi yêu cầu vào bằng IP
               - SecRuleRemoveById 920350
+              # Loại trừ 18 — cookie PostHog của trang khác cùng tên miền cha (#655): PostHog đặt `ph_<khóa>_posthog`
+              # lên tên miền cha nên trình duyệt gửi kèm tới Signet; JSON trong đó có `"!0`, khớp 942190 (MSSQL) → 403
+              # ở mọi trang. Signet không đọc cookie này; chỉ gỡ 942190 trên đúng tên cookie đó, luật khác vẫn soi
+              - SecRuleUpdateTargetById 942190 "!REQUEST_COOKIES:/^ph_[A-Za-z0-9_-]+_posthog$/"
 
 routes:
   - id: keycloak

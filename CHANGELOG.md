@@ -27,6 +27,7 @@ buộc `core.apps.apps_schema_name_check`); không có khóa môi trường mớ
   fluentd ↔ Vector, lỗi fluent của dockerd, tra lại sau 2 phút); thời gian chờ của màn giữ nguyên (#630).
 
 ### Đã sửa lỗi
+- WAF không chặn mọi trang khi trình duyệt có cookie PostHog của một trang khác cùng tên miền cha (#655).
 - Cổng đợi `svc-files` 100 giây thay vì 60 cho lượt tư vấn tạo ứng dụng tới 85 giây; WAF không chặn nhầm lượt trò
   chuyện, lời mô tả, mẫu in của trợ lý tạo ứng dụng (#649).
 - Giám sát quy trình: bỏ phản hồi cũ khi đổi bộ lọc, trang hoặc phiên; tải ngay chi tiết vừa chọn (#631).
