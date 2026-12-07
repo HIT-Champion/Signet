@@ -9,6 +9,8 @@ Mỗi thay đổi một dòng, kèm số issue hoặc PR trên GitHub; chi tiế
 ## [Chưa phát hành]
 
 ### Đã thêm
+- Giao diện tạo ứng dụng từ mô tả cho quản trị đơn vị: trao đổi yêu cầu, xem trước đúng biểu mẫu `/sinh`, kiểm lại
+  đặc tả và xác nhận tạo; xử lý hủy chờ, hạn mức, công tắc tắt và kết quả tạo không xác định (#637).
 - Tạo ứng dụng sinh từ lời mô tả: trợ lý tư vấn đề xuất đặc tả (`POST /api/sinh/tu-van`), `POST /rest/v1/rpc/tao`
   (chỉ quản trị đơn vị) kiểm, xem trước rồi tạo bảng, báo cáo, mẫu in qua khung; công tắc mặc định tắt, hạn mức
   mỗi đơn vị trong 24 giờ (#637).

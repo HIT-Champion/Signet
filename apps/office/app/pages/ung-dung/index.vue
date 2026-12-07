@@ -118,6 +118,9 @@ const sections = computed(() => [
 <template>
   <div>
     <PageHeader :title="t('apps.title')" :subtitle="t('apps.subtitle')">
+      <NuxtLink v-if="builder" to="/ung-dung/tao-tu-mo-ta" class="btn-primary" data-testid="open-sinh-builder">
+        {{ t('sinhBuilder.openBuilder') }}
+      </NuxtLink>
       <NuxtLink v-if="builder" to="/ung-dung/dung-form" class="btn-secondary" data-testid="open-form-builder">
         {{ t('formBuilder.open') }}
       </NuxtLink>
