@@ -243,8 +243,8 @@ class RulesTest(unittest.TestCase):
     def test_every_exclusion_has_reason_and_is_documented(self) -> None:
         readme = read(APISIX / "README.md")
         ids = re.findall(r'"id:(10\d\d\d),', self.directives)
-        self.assertEqual(ids, ["10010", "10011", "10020", "10030", "10031", "10032", "10033", "10040", "10050",
-                               "10060", "10061", "10070", "10080", "10081", "10090", "10091",
+        self.assertEqual(ids, ["10010", "10011", "10020", "10030", "10031", "10032", "10033", "10034", "10035",
+                               "10040", "10050", "10060", "10061", "10070", "10080", "10081", "10090", "10091",
                                "10092", "10093", "10094", "10095", "10099"])
         removed = re.findall(r"SecRuleRemoveById (\d+)", self.directives)
         self.assertEqual(removed, ["920350"])
@@ -262,8 +262,9 @@ class RulesTest(unittest.TestCase):
         # luật dài xuống dòng trước, sau id (YAML gấp dòng thành dấu cách, Coraza bỏ qua dấu cách giữa các hành động)
         pattern = r'SecRule REQUEST_FILENAME "@(?:beginsWith|rx|streq) [^"]+"\s+"id:(\d+),\s*phase:1,pass,nolog,'
         scoped = re.findall(pattern, self.directives)
-        self.assertEqual(scoped, ["10010", "10011", "10020", "10030", "10031", "10032", "10033", "10040", "10050",
-                                  "10070", "10080", "10081", "10090", "10093", "10094", "10095", "10099"])
+        self.assertEqual(scoped, ["10010", "10011", "10020", "10030", "10031", "10032", "10033", "10034", "10035",
+                                  "10040", "10050", "10070", "10080", "10081", "10090", "10093", "10094", "10095",
+                                  "10099"])
         self.assertNotIn("ctl:ruleEngine=Off", self.directives)
         # tắt soi thân chỉ ở API lưu flow, thư viện của Node-RED (#366), đường neo hai đầu
         # đường có ".." không được gỡ: WAF so đường thô, APISIX chuyển đường đã chuẩn hóa (/tu-dong/library/../x)
@@ -315,6 +316,32 @@ class RulesTest(unittest.TestCase):
                 self.assertIn(f"ctl:ruleRemoveTargetById={ids};ARGS:{key},", rule + ",")
         removed = set(re.findall(r"ruleRemoveTargetById=([\d-]+);", rule))
         self.assertEqual(removed, {"932000-932999", "933000-933999", "931100", "931120"})
+
+    def test_builder_free_text_exclusion_covers_every_turn_and_template(self) -> None:
+        # #649 (loại trừ 7a, 7b): Coraza đặt tên phần tử mảng JSON theo chỉ số (json.lich_su.0.noi_dung), nên mỗi
+        # lượt trò chuyện, mỗi mẫu in là một khóa; số khóa theo đúng giới hạn của svc-files và hàm sinh_tao.tao
+        svc = read(ROOT / "services" / "svc-files" / "src" / "svc_files" / "sinh_tu_van.py")
+        turns = re.search(r"lich_su: list\[Luot\] = Field\(min_length=1, max_length=(\d+)\)", svc)
+        self.assertIsNotNone(turns, "sinh_tu_van.py không còn giới hạn số lượt lich_su")
+        self.assertRegex(svc, r"\n    noi_dung: str = Field\(")
+        sql = read(next((ROOT / "db" / "migrations" / "default").glob("*_sinh_tao/up.sql")))
+        self.assertIn("create function sinh_tao.tao(dac_ta jsonb, mo_ta text", sql)
+        templates = re.search(r"jsonb_array_length\(r\) > (\d+) then\n\s+"
+                              r"loi := loi \|\| sinh_khung\.tao_loi\('mau_in'", sql)
+        self.assertIsNotNone(templates, "hàm sinh_tao.tao không còn giới hạn số mẫu in")
+        assert turns and templates
+        spec = ["json.dac_ta.gioi_thieu"] + [f"json.dac_ta.mau_in.{i}.noi_dung" for i in range(int(templates[1]))]
+        want = {"10034": ("/api/sinh/tu-van", [f"json.lich_su.{i}.noi_dung" for i in range(int(turns[1]))] + spec),
+                "10035": ("/rest/v1/rpc/tao", ["json.mo_ta"] + spec)}
+        for rule_id, (path, keys) in want.items():
+            self.assertIn(f'SecRule REQUEST_FILENAME "@streq {path}" "id:{rule_id},', self.directives)
+            rule = self.exclusion(rule_id) + ","
+            self.assertEqual(re.findall(r";ARGS:([a-z0-9_.]+),", rule)[::4], keys)
+            for key in keys:
+                for ids in ("932000-932999", "933000-933999", "931100", "931120"):
+                    self.assertIn(f"ctl:ruleRemoveTargetById={ids};ARGS:{key},", rule)
+            removed = set(re.findall(r"ruleRemoveTargetById=([\d-]+);", rule))
+            self.assertEqual(removed, {"932000-932999", "933000-933999", "931100", "931120"})
 
     def test_keycloak_tokens_only_lose_rules_that_misfire_on_random_strings(self) -> None:
         # #140: token ngẫu nhiên của Keycloak, oidc-client-ts trùng mẫu libinjection (942100), tên hàm PHP (933…),
