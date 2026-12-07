@@ -293,14 +293,13 @@ python3 scripts/seed.py                 # sample data, first time only
 
 **Online:** <https://signet.htechcs.com> runs the latest release on the team's machine, reaching the Internet through
 Cloudflare Tunnel; `.github/workflows/ban-online.yml` checks daily that it runs the newest tag. Trial accounts are sent
-with the contest submission; the repository does not publish passwords. The online site runs `v1.5.0` (`/api/status`
-reports `1.5.0`, checked 06/12/2026).
-Unreleased features (the "Chưa phát hành" section of [`CHANGELOG.md`](CHANGELOG.md)) are
-available when you install from source. The online assistant writes its answers through an external OpenAI-compatible
-API (`MOC_ASK_API=openai`, model `gpt-6-luna-wd`, not an open-source model): only the question and the supporting
-passages leave the machine, with ID card numbers, phone numbers, email addresses and bank account numbers masked;
-names and addresses are not masked. Your own installation uses local Ollama by default
-([`DEPENDENCIES.md`](DEPENDENCIES.md)).
+with the contest submission; the repository does not publish passwords. The online site runs `v1.6.0` (`/api/status`
+reports `1.6.0`, checked 07/12/2026). Unreleased features (the "Chưa phát hành" section of
+[`CHANGELOG.md`](CHANGELOG.md)) are available when you install from source. The machine behind the online site has no
+AI model (`/api/status` shows the AI assistant off): the assistant searches by keyword and quotes the supporting
+passages, writes no answers, and sends no text out. Your own installation uses local Ollama by default, or an external
+OpenAI-compatible API when the organisation turns it on (`MOC_ASK_API=openai`, #430;
+[`DEPENDENCIES.md`](DEPENDENCIES.md)).
 
 **Your own installation:** the shared password of the sample accounts is the value of `MOC_DEMO_PASSWORD` in `.env`.
 Clerks, unit directors, team and division heads, and unit administrators must use two-factor authentication: after
