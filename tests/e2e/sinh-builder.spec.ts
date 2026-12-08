@@ -59,7 +59,8 @@ async function mockDrafts(page: Page, list: unknown[], log: { saves: any[]; dele
     const body = route.request().postDataJSON()
     const name = new URL(route.request().url()).pathname.split('/').pop()
     if (name === 'nhap_ds') return route.fulfill({ json: { ok: true, nhap: list } })
-    if (name === 'nhap_doc') return route.fulfill({ json: { ok: true, nhap: { id: body.id, tieu_de: 'Mượn phòng hội trường',
+    if (name === 'nhap_doc') return route.fulfill({ json: { ok: true, nhap: {
+      id: body.id, tieu_de: 'Mượn phòng hội trường',
       lich_su: [{ vai: 'nguoi', noi_dung: 'Mượn phòng hội trường' }, { vai: 'tro_ly', noi_dung: proposal.loi_nhan }],
       dac_ta: spec, bang: null, cap_nhat: '2026-12-08T09:00:00Z' } } })
     if (name === 'nhap_xoa') {
@@ -98,7 +99,8 @@ test('sinh builder: guided questions, preview, edit, confirm, role and keyboard 
     // Hỏi một câu kèm lựa chọn; chưa có đề xuất thì chưa có nút tạo
     await expect(admin.getByText('Ai sẽ nhập các lượt mượn?', { exact: true })).toBeVisible()
     await expect(admin.getByTestId('sinh-steps')).toHaveText('Đã xem 2 ứng dụng của đơn vị')
-    await expect(admin.getByRole('link', { name: 'Mở «Đơn nghỉ phép»', exact: true })).toHaveAttribute('href', '/nghi-phep/')
+    await expect(admin.getByRole('link', { name: 'Mở «Đơn nghỉ phép»', exact: true }))
+      .toHaveAttribute('href', '/nghi-phep/')
     await expect(admin.getByTestId('sinh-accept')).toHaveCount(0)
     await admin.getByRole('button', { name: 'Khác…', exact: true }).click()
     await expect(admin.getByTestId('sinh-message')).toBeFocused()

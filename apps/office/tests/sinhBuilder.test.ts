@@ -378,7 +378,7 @@ test('draft titles are the first request, whitespace folded, at most 60 characte
   assert.equal(long.length, 60)
   assert.ok(long.endsWith('…'))
 })
-test('each turn is saved as a draft after the reply; the draft id is reused, created apps record the table', async () => {
+test('each reply saves the turn as a draft; the draft id is reused, created apps record the table', async () => {
   const { builder, state, saves } = setup()
   await builder.consult('Rooms')
   await builder.saved()

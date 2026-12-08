@@ -190,7 +190,9 @@ onBeforeUnmount(() => builder.cancel(true))
                 <ul v-if="state.advice.da_co.length" class="sb-existing" data-testid="sinh-existing">
                   <li v-for="item in state.advice.da_co" :key="item.duong_dan">
                     {{ t('sinhBuilder.existing') }}
-                    <a :href="item.duong_dan" class="underline">{{ t('sinhBuilder.openExisting', { name: item.nhan }) }}</a>
+                    <a :href="item.duong_dan" class="underline">
+                      {{ t('sinhBuilder.openExisting', { name: item.nhan }) }}
+                    </a>
                   </li>
                 </ul>
                 <div v-if="state.advice.chua_ho_tro.length" class="sb-notes" data-testid="sinh-unsupported">
@@ -288,7 +290,9 @@ onBeforeUnmount(() => builder.cancel(true))
               <div class="sb-table" role="region" tabindex="0" :aria-label="t('sinhBuilder.sampleList')"
                    data-testid="sinh-sample-list">
                 <table>
-                  <thead><tr><th v-for="column in columns" :key="column.ten" scope="col">{{ column.nhan }}</th></tr></thead>
+                  <thead>
+                    <tr><th v-for="column in columns" :key="column.ten" scope="col">{{ column.nhan }}</th></tr>
+                  </thead>
                   <tbody>
                     <tr v-for="(row, i) in samples" :key="i">
                       <td v-for="column in columns" :key="column.ten">{{ cell(row[column.ten]) }}</td>
@@ -308,7 +312,8 @@ onBeforeUnmount(() => builder.cancel(true))
                       <td>
                         <div class="sb-bar-row">
                           <span class="sb-bar-track" aria-hidden="true">
-                            <span class="sb-bar" :style="{ width: `${report.max ? row.giaTri / report.max * 100 : 0}%` }" />
+                            <span class="sb-bar"
+                                  :style="{ width: `${report.max ? row.giaTri / report.max * 100 : 0}%` }" />
                           </span>
                           <span>{{ row.giaTri }}</span>
                         </div>
@@ -333,7 +338,8 @@ onBeforeUnmount(() => builder.cancel(true))
               </template>
               <template v-if="state.plan?.sql">
                 <h3>{{ t('sinhBuilder.sql') }}</h3>
-                <pre class="sb-code" role="region" tabindex="0" :aria-label="t('sinhBuilder.sql')">{{ state.plan.sql }}</pre>
+                <pre class="sb-code" role="region" tabindex="0"
+                     :aria-label="t('sinhBuilder.sql')">{{ state.plan.sql }}</pre>
               </template>
             </details>
             <div class="sb-confirm">
