@@ -729,10 +729,11 @@ tạo qua `sinh_tao.sua`, `sinh_tao.xoa`, khi người vận hành đã bật c�
   schema `sinh`: dựng lại trên máy khác bằng `moc backup restore` cả CSDL ([`van-hanh.md`](van-hanh.md)).
 - Chưa nối quy trình Flowable, tệp đính kèm (`svc-files`), thông báo hay sự kiện của lõi (`core.app_events`) cho bảng
   sinh. Bảng tạo bằng `tao` có duyệt một, hai bước trong khung (8.11).
-- Duyệt (8.11): chưa báo cho người duyệt, người duyệt tự lọc dòng Chờ duyệt. Mọi người có vai của bước trong đơn vị
-  duyệt được, chưa chia theo phòng ban. Dòng còn chờ thì mọi vai trò vẫn sửa được ô nghiệp vụ. Kết quả không hoàn
-  lại được, chỉ quản trị đơn vị sửa, xóa được dòng đã có kết quả. Phiên Studio, superuser không có claim cũng theo
-  đúng luật này. Bảng có cột `buoc_duyet` phải bật trigger `moc_duyet` (khung từ chối lệnh tắt, bỏ trigger).
+- Duyệt (8.11): chưa báo cho người duyệt, người duyệt tự lọc dòng chờ mình bằng ô **Chờ tôi duyệt** trên `/sinh`.
+  Mọi người có vai của bước trong đơn vị duyệt được, chưa chia theo phòng ban. Dòng còn chờ thì mọi vai trò vẫn sửa
+  được ô nghiệp vụ. Kết quả không hoàn lại được, chỉ quản trị đơn vị sửa, xóa được dòng đã có kết quả. Phiên Studio,
+  superuser không có claim cũng theo đúng luật này. Bảng có cột `buoc_duyet` phải bật trigger `moc_duyet` (khung từ
+  chối lệnh tắt, bỏ trigger).
 - Mọi vai trò người dùng có cùng quyền đọc, ghi trong đơn vị (khung cấp `select`, `insert`, `update`, `delete` cho
   cả năm vai trò). Muốn hẹp hơn (vd chỉ lãnh đạo sửa) thì người vận hành thêm trong Studio một policy dạng
   `RESTRICTIVE`: policy permissive thêm sau không thu hẹp được, vì `moc_mo` đã mở cả đơn vị.
@@ -744,10 +745,11 @@ tạo qua `sinh_tao.sua`, `sinh_tao.xoa`, khi người vận hành đã bật c�
 - Ô lọc so một cột với đúng một giá trị: chưa có khoảng (ngày, số), nhiều giá trị, cột ngày giờ, json, mảng. Cột có
   tên khác chữ thường không dấu, số, `_` không tìm, không lọc được. Tổng số dòng đếm chính xác mỗi lần tải trang, nên
   bảng rất lớn tải chậm hơn.
-- Luật cột (8.9): `/sinh` chưa vẽ ô theo luật, chỉ CSDL từ chối dữ liệu sai; cột chọn nhiều (`text[]`) hiện chỉ đọc,
-  cột liên kết là ô số `id`. Mẫu in in cột chọn nhiều nguyên dạng mảng, cột liên kết là số `id` của dòng được trỏ tới.
-- Cột mảng chỉ đọc, trừ mảng enum có cột thường cùng kiểu enum trong schema `sinh`; gợi ý dưới ô một thứ tiếng; ô
-  chọn để trống thì không gửi, nên lúc sửa không xóa về trống được
+- Luật cột (8.9): ô liên kết của `/sinh` nạp tối đa 1 000 dòng của bảng đích; bảng đích lớn hơn thì dòng ngoài danh
+  sách đó không chọn được trên trang (dòng đang trỏ tới vẫn giữ khi sửa, hiện `#id`). Mẫu in vẫn in cột chọn nhiều
+  nguyên dạng mảng, cột liên kết là số `id` của dòng được trỏ tới.
+- Cột mảng chỉ đọc, trừ mảng enum có cột thường cùng kiểu enum trong schema `sinh` và cột chọn nhiều có dòng `luat:`
+  (8.9); gợi ý dưới ô một thứ tiếng; ô chọn để trống thì không gửi, nên lúc sửa không xóa về trống được
   ([`apps/sinh/README.md`](../apps/sinh/README.md) mục "Chưa làm").
 - Báo cáo (8.6): một cột nhóm, một phép tính; chưa lọc theo khoảng ngày hay giá trị trong khai báo, chưa xuất tệp; chỉ
   trên bảng `sinh`, không trên dữ liệu Văn phòng điện tử.
@@ -965,11 +967,23 @@ luat: {"kieu": "nhieu_lua_chon", "lua_chon": ["Xe khách", "Máy bay", "Tàu h�
 
 `note()` của `/sinh` bỏ dòng này khỏi gợi ý dưới ô. `xem_truoc` của `tao` mang cùng luật dạng JSON Schema: `default`,
 `minimum`, `maximum`, `items.enum`, `uniqueItems`, `minItems`; cặp ngày nằm ở `x-moc-range` của gốc như
-`schema-form.js`. Trang `/sinh` chưa vẽ ô theo luật (mục 8.5), trợ lý tạo ứng dụng chưa đề xuất các khóa này.
+`schema-form.js`. Trợ lý tạo ứng dụng chưa đề xuất các khóa này.
+
+Trang `/sinh` đọc dòng `luat:` (`apps/sinh/public/openapi.js`) và vẽ ô theo luật; CSDL vẫn kiểm lại mọi luật:
+
+- Chọn nhiều: các ô đánh dấu theo `lua_chon`, không trùng; `bat_buoc` thì phải chọn ít nhất một.
+- `toi_thieu`, `toi_da`: giới hạn của ô số, báo dưới ô trước khi gửi.
+- `mac_dinh`: điền sẵn ở form thêm mới; `hom_nay` là ngày hôm nay theo giờ Việt Nam. Ô ngày giờ `bay_gio` để trống,
+  CSDL ghi lúc lưu.
+- `sau_cot`: hai ô ngày dùng `x-moc-range` của `schema-form.js` (bộ chọn ngày không mời chọn ngày trước); cặp có ô
+  ngày giờ thì trang so thời điểm trước khi gửi, báo "Không được trước «ô kia»".
+- Liên kết: ô chọn. Trang nạp `id` và cột nhãn (cột chữ đầu tiên) của bảng đích qua `/rest/v1` bằng token người
+  dùng, nên chỉ có dòng của đơn vị mình (RLS). Chưa nạp xong hay không nạp được thì vẫn là ô số `id`.
+- Danh sách hiện cột chọn nhiều nối bằng dấu phẩy, cột liên kết bằng nhãn của dòng được trỏ tới.
 
 Kiểm: `db/tests/test_sinh_luat.py` (từng khóa sai bị từ chối đúng `duong`, `ma`; dữ liệu vi phạm bị chặn ở vai người
 dùng; liên kết không ra khỏi đơn vị; chú thích có dòng `luat:`); `apps/sinh/tests/openapi.test.js` (`note()` bỏ dòng
-`luat:`, `duyet:`).
+`luat:`, `duyet:`); `apps/sinh/tests/luat.test.js` (ô theo từng luật, ô liên kết giữ `id` đang dùng, cặp ngày giờ).
 
 ### 8.10. Sửa, gỡ ứng dụng đã tạo
 
@@ -1040,5 +1054,18 @@ Kiểm: `db/tests/test_sinh_sua.py` (từng thay đổi được và bị từ c
 - `sua` thêm duyệt được khi bảng chưa có dòng nào; đổi nhãn bước được; đổi vai, thêm bớt bước hay bỏ duyệt thì
   `khong_sua_duoc`. `xoa` bỏ cả kiểu `<bang>_trang_thai`.
 
+Trên `/sinh` (`apps/sinh/public/duyet.js`), bảng có dòng `duyet:` không có ô cho năm cột duyệt:
+
+- Mỗi dòng có nhãn trạng thái: Chờ duyệt kèm bước N/M và nhãn bước, Đã duyệt hay Từ chối; thêm lần duyệt gần nhất và
+  ý kiến nếu có.
+- Người có vai của bước đang chờ, không phải người tạo dòng, thấy ô ý kiến (không bắt buộc) và hai nút **Duyệt**,
+  **Từ chối**. Mỗi lần bấm là `PATCH /rest/v1/<bảng>?id=eq.<id>` chỉ có `trang_thai` (kèm `y_kien_duyet`). Trigger
+  từ chối thì trang báo nguyên câu của trigger, vd "duyệt: người tạo dòng không tự duyệt".
+- Ô **Chờ tôi duyệt** ở phần tìm, lọc (chỉ hiện khi vai của mình duyệt một bước) lọc dòng `trang_thai` Chờ duyệt,
+  `buoc_duyet` là bước của vai mình, `created_by` khác mình.
+- Dòng đã có kết quả không có nút Sửa, Xóa, trừ với quản trị đơn vị.
+- Vai, người đọc từ claim Hasura của token chỉ để hiện nút; trigger mới là nơi kiểm.
+
 Kiểm: `db/tests/test_sinh_duyet.py` (luồng hai bước, từng lần duyệt bị từ chối, đặc tả sai, khung giữ trigger, sửa
-thêm duyệt).
+thêm duyệt); `apps/sinh/tests/duyet.test.js` (khi nào có nút, thân `PATCH`, đường lọc Chờ tôi duyệt, câu của
+trigger).
