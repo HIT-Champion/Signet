@@ -43,7 +43,7 @@ CSDL ghi trạng thái đã áp: `core.apps`, `core.app_migrations` (migration 1
 qua stdin cho `python -m svc_workflow.apps.deploy check|install <tên>` trong container svc-workflow. Bước 1 (manifest)
 cho svc-workflow kiểm gói — BPMN theo danh sách trắng, form — trước mọi thay đổi; bước "quy trình" sau Keycloak triển
 khai thành một deployment trên Flowable của lõi. Gỡ thì tạm dừng các định nghĩa quy trình đó (lịch sử, đơn đang dở giữ
-nguyên). docs/them-ung-dung.md mục 1.5.
+nguyên); `remove --purge-workflow` xóa hẳn chúng (#325). docs/them-ung-dung.md mục 1.10.
 
 Migration của ứng dụng chạy trên một phiên psql mà session user là vai trò CSDL riêng của ứng dụng
 (`moc_appdb_<schema>`: không superuser, không CREATEROLE, BYPASSRLS, chỉ làm chủ schema của nó, không quyền gì trên
@@ -1652,8 +1652,16 @@ def _remove_keycloak(system: System, name: str, *, dry_run: bool) -> str:
         else "không còn client"
 
 
+def _purge_workflow(system: System, name: str, *, dry_run: bool) -> str:
+    """--purge-workflow (#325): svc-workflow tạm dừng rồi xóa hẳn mọi deployment của ứng dụng trên Flowable."""
+    if dry_run:
+        return "sẽ xóa hẳn quy trình của ứng dụng trong Flowable: định nghĩa, đơn (cả đơn đang dở), việc, lịch sử"
+    done = workflow_cli(system, "purge", name)
+    return f"đã xóa {done.get('deleted', 0)} deployment cùng mọi đơn, việc, lịch sử của ứng dụng trong Flowable"
+
+
 def _remove_half_install(name: str, row: dict[str, Any], *, system: System, state: State, dry_run: bool,
-                         out: Callable[[str], None]) -> dict[str, Any]:
+                         out: Callable[[str], None], purge_workflow: bool = False) -> dict[str, Any]:
     """Lần cài đầu hỏng trước khi ghi tệp chạy (vd migration lỗi ở bước 3): core.apps có dòng, .moc-apps không có
     bản ghi. Không có route, container, metadata nào để gỡ: chỉ client (nếu đã tạo) và đánh dấu đã gỡ — trả đường cho
     ứng dụng khác; schema, dữ liệu, migration đã áp giữ nguyên."""
@@ -1666,21 +1674,33 @@ def _remove_half_install(name: str, row: dict[str, Any], *, system: System, stat
         system.db.query(REMOVED_SQL, name=name)
         return "core.apps.removed_at đã ghi"
 
+    purge = [("quy trình", lambda: _purge_workflow(system, name, dry_run=dry_run))] if purge_workflow else []
     with ops_lock(state.root):
-        run_steps([("Keycloak", lambda: _remove_keycloak(system, name, dry_run=dry_run)), ("CSDL", db_step)], out,
-                  dry_run=dry_run)
+        run_steps([*purge, ("Keycloak", lambda: _remove_keycloak(system, name, dry_run=dry_run)), ("CSDL", db_step)],
+                  out, dry_run=dry_run)
     return {"name": name, "dry_run": dry_run, "half_install": True}
 
 
-def remove(name: str, *, state: State, system: System, dry_run: bool = False,
+def remove(name: str, *, state: State, system: System, dry_run: bool = False, purge_workflow: bool = False,
            out: Callable[[str], None] = print) -> dict[str, Any]:
+    """purge_workflow (#325): xóa hẳn quy trình, đơn, lịch sử của ứng dụng trong Flowable thay cho tạm dừng; với ứng
+    dụng đã gỡ thì chỉ làm việc đó."""
     rec = state.records().get(name)
     if rec is None:
         row = next((r for r in (system.db.query(APPS_SQL) or []) if r.get("name") == name), None)
-        if row is None or row.get("removed_at"):
+        if row is None or (row.get("removed_at") and not purge_workflow):
             raise AppError(f"không có ứng dụng {name} trong {STATE}/apps/ (moc app list để xem)")
-        return _remove_half_install(name, row, system=system, state=state, dry_run=dry_run, out=out)
-    out(f"{'Kế hoạch gỡ' if dry_run else 'Gỡ'} {name} — dữ liệu, schema {rec['schema']} giữ nguyên (không xóa)")
+        if row.get("removed_at"):
+            out(f"{'Kế hoạch dọn' if dry_run else 'Dọn'} quy trình của {name} (đã gỡ) trong Flowable")
+            with ops_lock(state.root):
+                run_steps([("quy trình", lambda: _purge_workflow(system, name, dry_run=dry_run))], out,
+                          dry_run=dry_run)
+            return {"name": name, "dry_run": dry_run, "purged": True}
+        return _remove_half_install(name, row, system=system, state=state, dry_run=dry_run, out=out,
+                                    purge_workflow=purge_workflow)
+    kept = f"schema {rec['schema']} và dữ liệu giữ nguyên; quy trình, đơn, lịch sử trong Flowable xóa hẳn" \
+        if purge_workflow else f"dữ liệu, schema {rec['schema']} giữ nguyên (không xóa)"
+    out(f"{'Kế hoạch gỡ' if dry_run else 'Gỡ'} {name} — {kept}")
     wrote: list[str] = []
 
     def container_step() -> str:
@@ -1711,6 +1731,8 @@ def remove(name: str, *, state: State, system: System, dry_run: bool = False,
         return _remove_keycloak(system, name, dry_run=dry_run)
 
     def workflow_step() -> str:
+        if purge_workflow:
+            return _purge_workflow(system, name, dry_run=dry_run)
         if dry_run:
             return "sẽ tạm dừng mọi định nghĩa quy trình của ứng dụng; lịch sử, đơn đang dở giữ nguyên trong Flowable"
         done = workflow_cli(system, "remove", name)
@@ -1725,9 +1747,11 @@ def remove(name: str, *, state: State, system: System, dry_run: bool = False,
         return f"core.apps.removed_at đã ghi; schema {rec['schema']} và dữ liệu giữ nguyên"
 
     # quy trình tạm dừng trước khi xóa client: bước quy trình lỗi thì Keycloak chưa đổi gì, chạy lại gỡ tiếp — không có
-    # lúc client đã xóa mà định nghĩa quy trình vẫn nhận đơn từ token còn hạn
+    # lúc client đã xóa mà định nghĩa quy trình vẫn nhận đơn từ token còn hạn. Manifest đã bỏ workflow thì quy trình
+    # cũ chỉ tạm dừng: --purge-workflow vẫn xóa
     steps = [("container", container_step), ("tệp chạy", files_step), ("Hasura", hasura_step),
-             *([("quy trình", workflow_step)] if rec.get("workflow") else []), ("Keycloak", keycloak_step),
+             *([("quy trình", workflow_step)] if rec.get("workflow") or purge_workflow else []),
+             ("Keycloak", keycloak_step),
              ("CSDL", db_step)]
     with ops_lock(state.root):
         run_steps(steps, out, dry_run=dry_run)
@@ -1775,8 +1799,9 @@ def _fail(exc: Exception, args: argparse.Namespace) -> int:
     code = 2 if isinstance(getattr(exc, "error", exc), Unavailable) else 1
     message = str(exc)
     if isinstance(exc, StepFailed):
-        cmd = {"install": f"install {getattr(args, 'manifest', '')}", "remove": f"remove {getattr(args, 'name', '')}",
-               "sync": "sync"}.get(args.cmd, args.cmd)
+        purge = " --purge-workflow" if getattr(args, "purge_workflow", False) else ""
+        cmd = {"install": f"install {getattr(args, 'manifest', '')}",
+               "remove": f"remove {getattr(args, 'name', '')}{purge}", "sync": "sync"}.get(args.cmd, args.cmd)
         message += f"\nSửa rồi chạy lại: python3 scripts/moc.py app {cmd} (chạy lại chỉ làm phần còn thiếu)"
     if code == 2:
         message += ". Signet có đang chạy không? (make ps)"
@@ -1801,11 +1826,17 @@ def cmd_install(args: argparse.Namespace) -> int:
 def cmd_remove(args: argparse.Namespace) -> int:
     system, state = _system_and_state()
     try:
-        remove(args.name, state=state, system=system, dry_run=args.dry_run)
+        result = remove(args.name, state=state, system=system, dry_run=args.dry_run,
+                        purge_workflow=args.purge_workflow)
     except (AppError, StepFailed, Unavailable, tenants.TenantError) as exc:
         return _fail(exc, args)
-    print("Chỉ là kế hoạch, chưa thay đổi gì." if args.dry_run else
-          f"✓ Đã gỡ {args.name}: route, client, trigger, container không còn; dữ liệu giữ nguyên")
+    if args.dry_run:
+        print("Chỉ là kế hoạch, chưa thay đổi gì.")
+    elif result.get("purged"):
+        print(f"✓ Đã xóa quy trình, đơn, lịch sử của {args.name} trong Flowable")
+    else:
+        print(f"✓ Đã gỡ {args.name}: route, client, trigger, container không còn; dữ liệu giữ nguyên"
+              + ("; quy trình, đơn, lịch sử trong Flowable đã xóa" if args.purge_workflow else ""))
     return 0
 
 
@@ -1887,6 +1918,9 @@ def add_parser(groups: Any) -> None:
     r = a.add_parser("remove", help="gỡ route, client, trigger, container của ứng dụng; GIỮ dữ liệu")
     r.add_argument("name", metavar="TÊN")
     r.add_argument("--dry-run", action="store_true", help="chỉ in kế hoạch từng bước, không thay đổi gì")
+    r.add_argument("--purge-workflow", action="store_true",
+                   help="xóa hẳn quy trình, đơn (cả đơn đang dở), lịch sử của ứng dụng trong Flowable, không hoàn tác "
+                        "được; dùng được cả với ứng dụng đã gỡ")
     r.set_defaults(run=cmd_remove)
     s = a.add_parser("sync", help="dựng lại tệp chạy, áp lại migration/client/metadata còn thiếu theo bản ghi")
     s.add_argument("--files", action="store_true", help="chỉ dựng lại tệp (không cần Signet đang chạy)")

@@ -119,7 +119,8 @@ hệ thống đang chạy (cần make seed trước). Chỉ dùng thư viện ch
         BPMN, form của ứng dụng lên động cơ quy trình của lõi; bản có scriptTask bị từ chối trước khi đổi gì; nhân viên
         gửi đơn qua API chung bằng token app-nghi-phep (dữ liệu sai → 422 đúng mã từng trường); chỉ trưởng phòng cùng
         phòng thấy và duyệt được; token của client khác → 403; hộp việc Văn phòng điện tử không lẫn việc nghỉ phép;
-        duyệt → đơn kết thúc với quyết định đồng ý; cài lại không đổi gì; gỡ giữ lịch sử đơn. (make demo-quy-trinh)
+        duyệt → đơn kết thúc với quyết định đồng ý; cài lại không đổi gì; gỡ giữ lịch sử đơn, gỡ với --purge-workflow
+        xóa hẳn quy trình, đơn, lịch sử trong Flowable. (make demo-quy-trinh)
     python3 scripts/demo.py lich-giang
         Ứng dụng ngành (Tầng 3) Đổi, bù lịch giảng (apps/lich-giang), cùng cơ chế với quy-trinh, hai cấp duyệt: cài một
         lệnh; giảng viên gửi đề nghị (ngày dạy mới đã qua → 422 x-moc-date); trưởng Bộ môn KTPM thấy, phòng khác và
@@ -4583,6 +4584,21 @@ def qt_history() -> int:
     return int(flowable_sql(f"select count(*) from act_hi_procinst where proc_def_id_ like '{QT_PROCESS}:%'") or 0)
 
 
+def qt_left(pids: list[str]) -> dict[str, int]:
+    """Phần của nghi-phep còn trong CSDL Flowable (deployment, định nghĩa, phiên, việc, lịch sử, biến của các đơn pids):
+    bảng → số dòng, chỉ bảng còn dòng."""
+    ids = ",".join(f"'{p}'" for p in pids if re.fullmatch(r"[A-Za-z0-9.:-]{1,64}", p or "")) or "''"
+    # đơn đang dở lúc gỡ bị tạm dừng: timer của nó nằm ở act_ru_suspended_job
+    tables = ("act_ru_execution", "act_ru_task", "act_ru_timer_job", "act_ru_suspended_job", "act_hi_procinst",
+              "act_hi_taskinst", "act_hi_actinst")
+    where = {"act_re_deployment": f"name_ like 'app/{QT_NAME}@%'", "act_re_procdef": f"key_ like '{QT_NAME}.%'",
+             **{t: f"proc_def_id_ like '{QT_NAME}.%'" for t in tables},
+             **{t: f"proc_inst_id_ in ({ids})" for t in ("act_ru_variable", "act_hi_varinst")}}
+    out = flowable_sql(" union all ".join(f"select '{t}', count(*) from {t} where {w}" for t, w in where.items()))
+    counts = {t: int(n) for t, n in (line.split("|") for line in out.splitlines() if "|" in line)}
+    return {t: n for t, n in counts.items() if n}
+
+
 def quy_trinh() -> None:
     import tempfile
 
@@ -4726,7 +4742,10 @@ def quy_trinh() -> None:
         raise DemoFailed("cài lại phải giữ nguyên container, .moc-apps/, client và số phiên bản quy trình:\n" + out)
     ok(f"cùng container, .moc-apps/ không đổi một byte, client đã có, {QT_PROCESS} vẫn {versions} phiên bản")
 
-    say(9, f"moc app remove {QT_NAME}: trang, client, container mất; lịch sử đơn còn")
+    say(9, f"moc app remove {QT_NAME}: trang, client, container mất; lịch sử đơn còn; --purge-workflow xóa hẳn")
+    # một đơn còn chờ duyệt lúc gỡ: gỡ tạm dừng nó, --purge-workflow xóa cả nó (#325)
+    pid3 = (qt_ok(staff, "POST", f"/processes/{QT_PROCESS}", leave_request(today, f"{tag}-go"), want=201)
+            or {}).get("id")
     history = qt_history()
     print("\n".join(f"   {ln}" for ln in moc_app("remove", QT_NAME).strip().splitlines()))
     _, _, body = request("GET", f"{PUBLIC_URL}{QT_PATH}")
@@ -4740,6 +4759,13 @@ def quy_trinh() -> None:
         raise DemoFailed(f"gỡ ứng dụng không được xóa lịch sử đơn ({history} → {qt_history()})")
     ok(f"{QT_PATH} không còn là Đơn nghỉ phép, API trả {status}; không container, client; lịch sử Flowable còn "
        f"{history} đơn")
+    print("\n".join(f"   {ln}" for ln in moc_app("remove", QT_NAME, "--purge-workflow").strip().splitlines()))
+    left = qt_left([pid, pid2, pid3])
+    if left or qt_history():
+        raise DemoFailed(f"--purge-workflow phải xóa hết quy trình, đơn, lịch sử của {QT_NAME} trong Flowable: "
+                         f"còn {left}, {qt_history()} đơn")
+    ok(f"moc app remove {QT_NAME} --purge-workflow: {history} đơn (cả đơn {pid3} đang dở), việc, biến, lịch sử, "
+       "định nghĩa, deployment không còn trong Flowable")
 
     say(10, "Tệp của lõi không đổi: git status trước và sau giống hệt")
     git_after = git_state()
