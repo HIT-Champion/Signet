@@ -43,6 +43,12 @@ scrape_configs:
     static_configs:
       - targets: ["svc-files:8000"]
 
+  # Alertmanager (mạng alerts, #660): số lần gửi lỗi alertmanager_notifications_failed_total cho luật
+  # AlertDeliveryFailing, `up` cho AlertmanagerDown. /metrics không có cảnh báo hay token, chỉ số đếm
+  - job_name: alertmanager
+    static_configs:
+      - targets: ["alertmanager:9093"]
+
   - job_name: prometheus
     static_configs:
       - targets: ["localhost:9090"]

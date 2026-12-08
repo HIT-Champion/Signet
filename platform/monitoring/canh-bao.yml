@@ -22,7 +22,8 @@
 #     không ai gọi tới thì nhóm này không thấy dịch vụ chết;
 #   * thanh-phan: bảng trạng thái của svc-files (GET /metrics, cùng lần dò của trang /trang-thai), Prometheus thu 15
 #     giây một lần nên không cần ai gọi tới. Nhãn `component` là mã thành phần (status.py), `critical` là "true" khi
-#     thành phần gián đoạn làm cả Signet gián đoạn.
+#     thành phần gián đoạn làm cả Signet gián đoạn;
+#   * prometheus: chính đường cảnh báo — Prometheus tính luật lỗi, Alertmanager gửi lỗi hay dừng (#660).
 groups:
   - name: cong-api
     rules:
@@ -105,3 +106,21 @@ groups:
           severity: warning
         annotations:
           summary: Prometheus tính luật cảnh báo bị lỗi — cảnh báo có thể không bật khi cần
+
+      # #660: gửi cảnh báo lỗi (svc-workflow trả 401 vì token sai, 503 khi CSDL dừng, quá giờ…). Chính cảnh báo này đi
+      # cùng đường đó nên có thể không tới chuông: xem ở Grafana (hàng "Cảnh báo đang bật"), Prometheus /alerts
+      - alert: AlertDeliveryFailing
+        expr: sum(increase(alertmanager_notifications_failed_total[10m])) > 0
+        labels:
+          severity: critical
+        annotations:
+          summary: Alertmanager gửi cảnh báo bị lỗi — chuông, email có thể không nhận được cảnh báo
+
+      # Alertmanager dừng thì không có lần gửi nào để đếm lỗi: luật trên không bật, luật này bật
+      - alert: AlertmanagerDown
+        expr: up{job="alertmanager"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: Prometheus không thu được chỉ số của Alertmanager — cảnh báo có thể không được gửi đi
