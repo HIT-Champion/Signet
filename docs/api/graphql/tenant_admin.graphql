@@ -24,6 +24,22 @@ schema {
   subscription: subscription_root
 }
 
+type AlertMute {
+  alertname: String!
+  created_at: timestamptz!
+  "Người tắt (id trong danh bạ đơn vị)"
+  created_by: String!
+  ends_at: timestamptz!
+  reason: String!
+}
+
+type AlertMutes {
+  "Cảnh báo Alertmanager đang giữ mà đơn vị tắt được, mỗi tên luật một dòng; rỗng khi chưa gọi được Alertmanager"
+  alerts: [HeldAlert!]!
+  "Cảnh báo đơn vị đang tắt, hết sớm trước"
+  mutes: [AlertMute!]!
+}
+
 "Boolean expression to compare columns of type \"Boolean\". All fields are combined with logical 'AND'."
 input Boolean_comparison_exp {
   _eq: Boolean
@@ -35,6 +51,12 @@ input Boolean_comparison_exp {
   _lte: Boolean
   _neq: Boolean
   _nin: [Boolean!]
+}
+
+type HeldAlert {
+  alertname: String!
+  "Câu summary của luật"
+  summary: String!
 }
 
 "Boolean expression to compare columns of type \"Int\". All fields are combined with logical 'AND'."
@@ -125,6 +147,75 @@ input bytea_comparison_exp {
   _lte: bytea
   _neq: bytea
   _nin: [bytea!]
+}
+
+"Người nhận cảnh báo vận hành (ops.alert) quản trị đơn vị chọn; đơn vị chưa chọn ai thì mọi quản trị đơn vị nhận"
+type core_alert_recipients {
+  user_id: String!
+}
+
+"Boolean expression to filter rows from the table \"core.alert_recipients\". All fields are combined with a logical 'AND'."
+input core_alert_recipients_bool_exp {
+  _and: [core_alert_recipients_bool_exp!]
+  _not: core_alert_recipients_bool_exp
+  _or: [core_alert_recipients_bool_exp!]
+  user_id: String_comparison_exp
+}
+
+"unique or primary key constraints on table \"core.alert_recipients\""
+enum core_alert_recipients_constraint {
+  "unique or primary key constraint on columns \"user_id\", \"tenant_id\""
+  alert_recipients_pkey
+}
+
+"input type for inserting data into table \"core.alert_recipients\""
+input core_alert_recipients_insert_input {
+  user_id: String
+}
+
+"response of any mutation on the table \"core.alert_recipients\""
+type core_alert_recipients_mutation_response {
+  "number of rows affected by the mutation"
+  affected_rows: Int!
+  "data from the rows affected by the mutation"
+  returning: [core_alert_recipients!]!
+}
+
+"on_conflict condition type for table \"core.alert_recipients\""
+input core_alert_recipients_on_conflict {
+  constraint: core_alert_recipients_constraint!
+  update_columns: [core_alert_recipients_update_column!]! = []
+  where: core_alert_recipients_bool_exp
+}
+
+"Ordering options when selecting data from \"core.alert_recipients\"."
+input core_alert_recipients_order_by {
+  user_id: order_by
+}
+
+"select columns of table \"core.alert_recipients\""
+enum core_alert_recipients_select_column {
+  "column name"
+  user_id
+}
+
+"Streaming cursor of the table \"core_alert_recipients\""
+input core_alert_recipients_stream_cursor_input {
+  "Stream column input with initial value"
+  initial_value: core_alert_recipients_stream_cursor_value_input!
+  "cursor ordering"
+  ordering: cursor_ordering
+}
+
+"Initial value of the column from where the streaming should start"
+input core_alert_recipients_stream_cursor_value_input {
+  user_id: String
+}
+
+"placeholder for update columns of table \"core.alert_recipients\" (current role has no relevant permissions)"
+enum core_alert_recipients_update_column {
+  "placeholder (do not use)"
+  _PLACEHOLDER
 }
 
 "Danh mục ứng dụng cắm vào lõi bằng manifest: tên, mô tả, đường, phiên bản, lúc cài, lúc gỡ, SHA-256 tệp app.yaml lúc cài; không manifest, cổng, biến môi trường"
@@ -900,6 +991,25 @@ input jsonb_comparison_exp {
 
 "mutation root"
 type mutation_root {
+  "delete data from the table: \"core.alert_recipients\""
+  delete_core_alert_recipients(
+    "filter the rows which have to be deleted"
+    where: core_alert_recipients_bool_exp!
+  ): core_alert_recipients_mutation_response
+  "insert data into the table: \"core.alert_recipients\""
+  insert_core_alert_recipients(
+    "the rows to be inserted"
+    objects: [core_alert_recipients_insert_input!]!
+    "upsert condition"
+    on_conflict: core_alert_recipients_on_conflict
+  ): core_alert_recipients_mutation_response
+  "insert a single row into the table: \"core.alert_recipients\""
+  insert_core_alert_recipients_one(
+    "the row to be inserted"
+    object: core_alert_recipients_insert_input!
+    "upsert condition"
+    on_conflict: core_alert_recipients_on_conflict
+  ): core_alert_recipients
   "insert data into the table: \"office.departments\""
   insert_office_departments(
     "the rows to be inserted"
@@ -928,7 +1038,9 @@ type mutation_root {
     "upsert condition"
     on_conflict: office_feedback_on_conflict
   ): office_feedback
+  muteAlert(alertname: String!, hours: Int!, reason: String!): AlertMutes!
   setMyChannel(channel: String!, enabled: Boolean!): [MyChannel!]!
+  unmuteAlert(alertname: String!): AlertMutes!
   "update data of the table: \"core.notifications\""
   update_core_notifications(
     "sets the columns of the filtered rows to the given values"
@@ -1900,6 +2012,20 @@ enum order_by {
 }
 
 type query_root {
+  alertMutes: AlertMutes!
+  "fetch data from the table: \"core.alert_recipients\""
+  core_alert_recipients(
+    "distinct select on columns"
+    distinct_on: [core_alert_recipients_select_column!]
+    "limit the number of rows returned"
+    limit: Int
+    "skip the first n rows. Use only with order_by"
+    offset: Int
+    "sort the rows by one or more columns"
+    order_by: [core_alert_recipients_order_by!]
+    "filter the rows returned"
+    where: core_alert_recipients_bool_exp
+  ): [core_alert_recipients!]!
   "fetch data from the table: \"core.app_catalog\""
   core_app_catalog(
     "distinct select on columns"
@@ -2180,6 +2306,28 @@ type query_root {
 }
 
 type subscription_root {
+  "fetch data from the table: \"core.alert_recipients\""
+  core_alert_recipients(
+    "distinct select on columns"
+    distinct_on: [core_alert_recipients_select_column!]
+    "limit the number of rows returned"
+    limit: Int
+    "skip the first n rows. Use only with order_by"
+    offset: Int
+    "sort the rows by one or more columns"
+    order_by: [core_alert_recipients_order_by!]
+    "filter the rows returned"
+    where: core_alert_recipients_bool_exp
+  ): [core_alert_recipients!]!
+  "fetch data from the table in a streaming manner: \"core.alert_recipients\""
+  core_alert_recipients_stream(
+    "maximum number of rows returned in a single batch"
+    batch_size: Int!
+    "cursor to stream the results returned by the query"
+    cursor: [core_alert_recipients_stream_cursor_input]!
+    "filter the rows returned"
+    where: core_alert_recipients_bool_exp
+  ): [core_alert_recipients!]!
   "fetch data from the table: \"core.app_catalog\""
   core_app_catalog(
     "distinct select on columns"

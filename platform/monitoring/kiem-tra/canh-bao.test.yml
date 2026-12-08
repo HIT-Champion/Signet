@@ -203,3 +203,47 @@ tests:
       - eval_time: 14m
         alertname: AlertRulesFailing
         exp_alerts: []
+
+  # #660: một lần gửi tới svc-workflow lỗi ở phút 1 (vd 401 vì token sai): bật ngay, hết sau 10 phút không lỗi thêm.
+  # Kênh khác (email của Alertmanager, không dùng) giữ 0
+  - interval: 15s
+    input_series:
+      - series: 'alertmanager_notifications_failed_total{job="alertmanager", integration="webhook", reason="other"}'
+        values: "0x4 1x60"
+      - series: 'alertmanager_notifications_failed_total{job="alertmanager", integration="email", reason="other"}'
+        values: "0x64"
+    alert_rule_test:
+      - eval_time: 30s
+        alertname: AlertDeliveryFailing
+        exp_alerts: []
+      - eval_time: 2m
+        alertname: AlertDeliveryFailing
+        exp_alerts:
+          - exp_labels: {severity: critical}
+            exp_annotations:
+              summary: Alertmanager gửi cảnh báo bị lỗi — chuông, email có thể không nhận được cảnh báo
+      - eval_time: 14m
+        alertname: AlertDeliveryFailing
+        exp_alerts: []
+
+  # Alertmanager dừng từ phút 2: Prometheus không thu được (up = 0), không còn số đếm lỗi nào — chỉ AlertmanagerDown
+  # bật, sau 2 phút
+  - interval: 15s
+    input_series:
+      - series: 'up{job="alertmanager", instance="alertmanager:9093"}'
+        values: "1x8 0x20"
+      - series: 'alertmanager_notifications_failed_total{job="alertmanager", integration="webhook", reason="other"}'
+        values: "0x8 _x20"
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: AlertmanagerDown
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: AlertmanagerDown
+        exp_alerts:
+          - exp_labels: {severity: critical, job: alertmanager, instance: "alertmanager:9093"}
+            exp_annotations:
+              summary: Prometheus không thu được chỉ số của Alertmanager — cảnh báo có thể không được gửi đi
+      - eval_time: 5m
+        alertname: AlertDeliveryFailing
+        exp_alerts: []

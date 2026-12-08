@@ -32,7 +32,8 @@
     "feedback": "Feedback",
     "selfCheck": "Self-assessment",
     "sensors": "Sensor map",
-    "monitor": "Process monitor"
+    "monitor": "Process monitor",
+    "alerts": "Operational alerts"
   },
   "role": {
     "clerk": "Clerk",
@@ -974,6 +975,12 @@
       "import": {
         "created": "Import batch created",
         "finished": "Import batch finished"
+      },
+      "alert": {
+        "silenced": "Silence an operational alert",
+        "unsilenced": "Remove an alert silence",
+        "muted": "Mute an operational alert for the unit",
+        "unmuted": "Unmute an operational alert for the unit"
       }
     },
     "entity": {
@@ -996,10 +1003,15 @@
         "users": "User",
         "tenants": "Organisation",
         "notification_deliveries": "Notification delivery (email, webhook)",
-        "import_jobs": "Import batch"
+        "import_jobs": "Import batch",
+        "alert_recipients": "Operational alert recipients",
+        "alert_mutes": "Operational alerts muted by the unit"
       },
       "ai": {
         "questions": "Question to the assistant"
+      },
+      "ops": {
+        "silence": "Alert silence"
       }
     },
     "col": {
@@ -1103,7 +1115,11 @@
       "total": "Rows",
       "ok": "Rows done",
       "duplicate": "Duplicate rows",
-      "failed": "Failed rows"
+      "failed": "Failed rows",
+      "alertname": "Alert",
+      "hours": "Hours",
+      "ends_at": "Ends at",
+      "comment": "Reason"
     },
     "direction": {
       "in": "Incoming",
@@ -2102,6 +2118,42 @@
       "ky_tu_la": "The content contains unsupported characters. Remove control characters and validate again."
     },
     "resultUnknown": "Creation result unknown"
+  },
+  "sessionSync": {
+    "logoutFailedTitle": "SSO logout has not completed",
+    "logoutFailedDetail": "The session in this tab was cleared, but the SSO server has not confirmed logout. Retry when connected. Complete SSO logout before leaving a shared device.",
+    "retryLogout": "Retry sign-out",
+    "title": "Your session has changed",
+    "detail": "This tab was cleared following a sign-out request in another tab. This page will follow the next sign-in. Unsent drafts in this tab were cleared to prevent submitting as another account.",
+    "login": "Sign in"
+  },
+  "opsAlerts": {
+    "title": "Operational alerts",
+    "subtitle": "Who in your unit receives system alerts, and muting an alert for your unit once the issue is known",
+    "recipients": "Alert recipients",
+    "recipientsDefault": "Nobody chosen: every unit administrator gets alerts in the notification bell (and email, Zalo… if the installation has them on).",
+    "recipientsChosen": "Only the people below get alerts; remove them all and every unit administrator gets them again.",
+    "person": "Recipient",
+    "choosePerson": "Choose someone in your unit…",
+    "add": "Add recipient",
+    "remove": "Remove",
+    "removeLabel": "Remove {name} from alert recipients",
+    "mutes": "Muted alerts",
+    "mutesHint": "Only your unit stops getting notifications of that alert, until the time you pick; other units and the server operator still get them. The two alerts about alert delivery (AlertDeliveryFailing, AlertmanagerDown) cannot be muted.",
+    "alertname": "Alert (rule name)",
+    "duration": "Mute for",
+    "hours": "{n} hour | {n} hours",
+    "reason": "Reason",
+    "mute": "Mute",
+    "muted": "Alert muted for your unit",
+    "noMutes": "Your unit has no muted alert",
+    "until": "until {at}",
+    "unmute": "Unmute",
+    "unmuteLabel": "Unmute {name} for your unit",
+    "error": {
+      "not_found": "This alert is no longer muted (expired or unmuted): refresh the page",
+      "not_mutable": "Alerts about alert delivery cannot be muted"
+    }
   },
   "unitAi": {
     "title": "Organization AI model",

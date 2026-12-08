@@ -1,0 +1,44 @@
+# Copyright 2026 Signet Team
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+# SPDX-License-Identifier: Apache-2.0
+
+# Tắt tạm cảnh báo vận hành theo đơn vị (migration 1792281605500, F3.13, #660). Chỉ svc-workflow (service) đọc, ghi,
+# trong đơn vị của yêu cầu: Action alertMutes, muteAlert, unmuteAlert của quản trị đơn vị và lúc gửi ops.alert. Tắt lại
+# một cảnh báo đang tắt là ghi đè dòng (on_conflict) nên service có quyền update. Vai trò khác không thấy bảng.
+table:
+  name: alert_mutes
+  schema: core
+select_permissions:
+  - role: service
+    permission:
+      columns: [alertname, ends_at, reason, created_by, created_at]
+      filter: &tenant {tenant_id: {_eq: X-Hasura-Tenant-Id}}
+insert_permissions:
+  - role: service
+    permission:
+      columns: &fields [alertname, ends_at, reason, created_by, created_at]
+      set:
+        tenant_id: X-Hasura-Tenant-Id
+      check: {}
+update_permissions:
+  - role: service
+    permission:
+      columns: *fields
+      filter: *tenant
+      check: *tenant
+delete_permissions:
+  - role: service
+    permission:
+      filter: *tenant

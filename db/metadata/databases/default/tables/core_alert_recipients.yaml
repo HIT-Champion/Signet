@@ -1,0 +1,40 @@
+# Copyright 2026 Signet Team
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+# SPDX-License-Identifier: Apache-2.0
+
+# Người nhận cảnh báo vận hành (migration 1792281605000, F3.13, #660). Quản trị đơn vị đọc, thêm, bỏ người nhận của
+# đơn vị mình (trang Cảnh báo vận hành); tenant_id đặt từ token, khóa ngoại kèm tenant_id nên chỉ chọn được người trong
+# danh bạ của đơn vị. svc-workflow (service) đọc khi gửi cảnh báo. Vai trò khác không thấy bảng.
+table:
+  name: alert_recipients
+  schema: core
+select_permissions:
+  - role: tenant_admin
+    permission: &tenant_rows
+      columns: [user_id]
+      filter: {tenant_id: {_eq: X-Hasura-Tenant-Id}}
+  - role: service
+    permission: *tenant_rows
+insert_permissions:
+  - role: tenant_admin
+    permission:
+      columns: [user_id]
+      set:
+        tenant_id: X-Hasura-Tenant-Id
+      check: {}
+delete_permissions:
+  - role: tenant_admin
+    permission:
+      filter: {tenant_id: {_eq: X-Hasura-Tenant-Id}}
