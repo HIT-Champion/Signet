@@ -12,6 +12,8 @@ riêng cho mỗi vai trò. Cửa sổ ẩn danh chung một phiên có thể v�
 - Trang xác thực văn bản công khai và trạng thái hệ thống giữ nguyên, không bị chuyển vào SSO.
 - Đăng xuất: tab khác bỏ phiên và ở trang công khai `/phien-dang-nhap`. Trang này tiếp tục nghe
   sự kiện đăng nhập để theo tài khoản tiếp theo, tránh tự SSO lại khi logout server chưa xong.
+- Nếu gửi đăng xuất tới SSO thất bại, tab gửi báo chưa hoàn tất và cho thử đăng xuất lại,
+  không dùng nút đăng nhập để âm thầm phục hồi cookie SSO còn sống.
 - Trước khi đổi phiên, giao diện cũ bị vô hiệu hóa và ẩn; bản nháp trình duyệt `moc-draft:*` và
   lịch sử chat cục bộ được xóa theo chính sách đăng xuất. Nội dung chưa lưu sẽ mất, không tự
   chuyển sang tài khoản khác. Dữ liệu đã lưu phía máy chủ giữ nguyên theo quyền người dùng.
@@ -29,7 +31,9 @@ không đưa token, mật khẩu, subject thô, tên hoặc email vào thông đ
 Revision được kiểm trước khi khôi phục/lấy token và khi focus, pageshow, visibilitychange.
 Tab ngủ/đóng băng đồng bộ khi được trình duyệt chạy lại; không cam kết chạy ngay khi hệ điều hành
 đã đình chỉ tab. Sự kiện trùng/cũ bị bỏ, callback theo phiên từ tab khác không phát lại login,
-tránh vòng lặp. Silent renew không phát sự kiện login; lỗi mạng gia hạn không đăng xuất cả nhóm tab.
+tránh vòng lặp. Nếu SSO trả một tài khoản khác dấu đang chờ, callback phát sự kiện cho tài khoản
+thực tế; không bỏ sót đổi người trong lúc xác thực. Silent renew không phát sự kiện login;
+lỗi mạng gia hạn không đăng xuất cả nhóm tab.
 
 Khi cả BroadcastChannel và localStorage đều bị chặn, không thể đồng bộ liên tab; không chuyển
 token sang nơi khác để khắc phục. Khác origin/hồ sơ trình duyệt không nhận sự kiện này, nhưng

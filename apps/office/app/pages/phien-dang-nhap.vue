@@ -18,14 +18,28 @@ SPDX-License-Identifier: Apache-2.0
 -->
 <script setup lang="ts">
 definePageMeta({ layout: false })
+const auth = useAuth()
+const failed = ref(false)
+const retrying = ref(false)
+onMounted(() => { failed.value = sessionStorage.getItem('signet-session-return') === 'logout-failed' })
+async function retry() {
+  retrying.value = true
+  try { await auth.retryLogout() } catch { /* giữ thông báo chưa đăng xuất SSO, cho thử lại */ }
+  finally { retrying.value = false }
+}
 </script>
 
 <template>
   <main class="flex min-h-screen items-center justify-center px-5 py-10">
     <section class="card w-full max-w-md p-8" aria-labelledby="session-title">
-      <h1 id="session-title" class="text-2xl font-semibold">{{ $t('sessionSync.title') }}</h1>
-      <p class="mt-4">{{ $t('sessionSync.detail') }}</p>
-      <NuxtLink to="/" class="btn-primary mt-6 inline-flex">{{ $t('sessionSync.login') }}</NuxtLink>
+      <h1 id="session-title" class="text-2xl font-semibold">
+        {{ $t(failed ? 'sessionSync.logoutFailedTitle' : 'sessionSync.title') }}
+      </h1>
+      <p class="mt-4">{{ $t(failed ? 'sessionSync.logoutFailedDetail' : 'sessionSync.detail') }}</p>
+      <button v-if="failed" type="button" class="btn-primary mt-6" :disabled="retrying" @click="retry">
+        {{ $t('sessionSync.retryLogout') }}
+      </button>
+      <NuxtLink v-else to="/" class="btn-primary mt-6 inline-flex">{{ $t('sessionSync.login') }}</NuxtLink>
     </section>
   </main>
 </template>

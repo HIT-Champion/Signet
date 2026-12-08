@@ -55,6 +55,7 @@ let pending: Promise<void> = Promise.resolve()
 let noticeVersion = 0
 let latestNotice: SessionNotice | null = null
 const SYNC_RETURN = 'signet-session-return'
+const followFlag = (n: SessionNotice) => (n.kind === 'login' ? `login:${n.account}` : 'logout')
 
 async function stable() {
   sync?.check()
@@ -83,7 +84,7 @@ async function followSession(n: SessionNotice, version: number) {
     user.value = null
     dropDrafts()
     dropChatHistory()
-    sessionStorage.setItem(SYNC_RETURN, n.kind)
+    sessionStorage.setItem(SYNC_RETURN, followFlag(n))
     m.stopSilentRenew()
     await m.removeUser()
     return
@@ -101,7 +102,7 @@ async function followSession(n: SessionNotice, version: number) {
   dropDrafts()
   dropChatHistory()
   try {
-    sessionStorage.setItem(SYNC_RETURN, n.kind)
+    sessionStorage.setItem(SYNC_RETURN, followFlag(n))
   } catch {
     /* oidc vẫn dùng userStore riêng */
   }
@@ -116,7 +117,7 @@ async function followSession(n: SessionNotice, version: number) {
         : '/'
     const kind = latestNotice?.kind ?? n.kind
     try {
-      sessionStorage.setItem(SYNC_RETURN, kind)
+      sessionStorage.setItem(SYNC_RETURN, followFlag(latestNotice ?? n))
     } catch {
       /* giữ đường đi an toàn */
     }
@@ -232,18 +233,18 @@ export function useAuth() {
     const u = await (await getManager()).signinRedirectCallback()
     await stable()
     user.value = u
+    const m = await getManager()
+    const account = await accountFingerprint(m.settings.authority, u.profile.sub)
+    await stable()
     // Callback do tab khác yêu cầu chỉ nhận phiên SSO, không phát lại gây vòng lặp mọi tab.
     let following = false
     try {
-      following = sessionStorage.getItem(SYNC_RETURN) === 'login'
+      following = sessionStorage.getItem(SYNC_RETURN) === `login:${account}`
       sessionStorage.removeItem(SYNC_RETURN)
     } catch {
       /* nếu storage bị chặn, oidc userStore cũng không hoạt động */
     }
     if (!following) {
-      const m = await getManager()
-      const account = await accountFingerprint(m.settings.authority, u.profile.sub)
-      await stable()
       sync?.publish('login', account)
     }
     const state = u.state as { returnTo?: string } | undefined
@@ -267,7 +268,7 @@ export function useAuth() {
         await m.removeUser()
       } finally {
         try {
-          sessionStorage.setItem(SYNC_RETURN, 'logout')
+          sessionStorage.setItem(SYNC_RETURN, 'logout-failed')
         } catch {
           /* không chuyển nơi lưu token */
         }
@@ -288,5 +289,10 @@ export function useAuth() {
     return u.access_token
   }
 
-  return { user, claims, restore, login, finishLogin, logout, accessToken }
+  async function retryLogout(): Promise<void> {
+    const m = await getManager()
+    await m.signoutRedirect({ client_id: m.settings.client_id })
+  }
+
+  return { user, claims, restore, login, finishLogin, logout, retryLogout, accessToken }
 }

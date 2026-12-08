@@ -14,7 +14,7 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-import { test, type Browser, type Page } from '@playwright/test'
+import { expect, test, type Browser, type Page } from '@playwright/test'
 import assert from 'node:assert/strict'
 const jwt = (payload: Record<string, unknown>) =>
   Buffer.from('{}').toString('base64url') +
@@ -30,6 +30,7 @@ async function harness(browser: Browser, origin: string, fallback = false, logou
     })
   let account = 'alice',
     callbacks = 0
+  let nextAccount: { page: Page; account: string } | null = null
   const codes = new Map<string, { nonce: string | null; account: string }>()
 
   await c.route('**/config.json', (r) => r.fulfill({ json: { realm: 'moc', clientId: 'app-office' } }))
@@ -48,6 +49,10 @@ async function harness(browser: Browser, origin: string, fallback = false, logou
     })
   )
   await c.route('**/realms/moc/auth?*', async (r) => {
+    if (nextAccount?.page === r.request().frame().page()) {
+      account = nextAccount.account
+      nextAccount = null
+    }
     const u = new URL(r.request().url())
     const code = crypto.randomUUID()
     codes.set(code, { nonce: u.searchParams.get('nonce'), account })
@@ -102,8 +107,38 @@ async function harness(browser: Browser, origin: string, fallback = false, logou
     })
   )
   await c.route('**/api/**', (r) => r.fulfill({ json: { tasks: [], items: [], ok: true } }))
-  return { c, setAccount: (v: string) => (account = v), callbacks: () => callbacks }
+  return {
+    c,
+    setAccount: (v: string) => (account = v),
+    callbacks: () => callbacks,
+    nextAccount: (page: Page, account: string) => {
+      nextAccount = { page, account }
+    },
+  }
 }
+
+test('mock OIDC: an unexpected SSO account is propagated rather than suppressed as a following callback', async ({
+  browser,
+  baseURL,
+}) => {
+  const h = await harness(browser, baseURL!)
+  try {
+    const a = await h.c.newPage()
+    await a.goto(baseURL! + '/')
+    await waitIdentity(a, 'alice')
+    h.setAccount('bob')
+    h.nextAccount(a, 'charlie')
+    const b = await h.c.newPage()
+    await b.goto(baseURL! + '/')
+    await waitIdentity(a, 'charlie')
+    await waitIdentity(b, 'charlie')
+    const count = h.callbacks()
+    await a.waitForTimeout(500)
+    assert.equal(h.callbacks(), count)
+  } finally {
+    await h.c.close()
+  }
+})
 
 test('mock OIDC: logout discovery failure leaves a usable signed-out page', async ({ browser, baseURL }) => {
   const h = await harness(browser, baseURL!, false, false)
@@ -113,7 +148,14 @@ test('mock OIDC: logout discovery failure leaves a usable signed-out page', asyn
     await waitIdentity(page, 'alice')
     await page.getByRole('button', { name: 'Đăng xuất', exact: true }).click()
     await page.waitForURL('**/phien-dang-nhap')
-    await page.getByRole('link', { name: 'Đăng nhập', exact: true }).waitFor()
+    const retry = page.getByRole('button', { name: 'Thử đăng xuất lại', exact: true })
+    await retry.waitFor()
+    await page.getByRole('heading', { name: 'Chưa đăng xuất được khỏi SSO' }).waitFor()
+    const count = h.callbacks()
+    await retry.click()
+    await expect(retry).toBeEnabled()
+    assert.equal(new URL(page.url()).pathname, '/phien-dang-nhap')
+    assert.equal(h.callbacks(), count, 'retry must not silently log in again')
     assert.equal(await identity(page), null)
   } finally {
     await h.c.close()

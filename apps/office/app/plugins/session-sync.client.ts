@@ -17,4 +17,7 @@
 import { getManager } from '~/composables/useAuth'
 
 // Kể cả màn đã đăng xuất cũng nghe login mới, để không mắc lại ở trang Keycloak của tài khoản cũ.
-export default defineNuxtPlugin(async () => { await getManager() })
+export default defineNuxtPlugin(() => {
+  // Trang công khai vẫn xem được khi trình duyệt chặn bộ nhớ cần cho OIDC.
+  void getManager().catch(() => {})
+})

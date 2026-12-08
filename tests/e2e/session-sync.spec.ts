@@ -17,7 +17,9 @@
 import { expect, test } from '@playwright/test'
 import { PASSWORD, signIn } from './helpers'
 
-test('session: same-profile tabs follow logout and a different account without sharing tokens', async ({ browser }) => {
+test('session: same-profile tabs follow logout and a different account without sharing tokens', async ({
+  browser,
+}) => {
   test.skip(!PASSWORD, 'requires seeded demo credentials')
   const a = await signIn(browser, 'chuyenviendt')
   try {
@@ -27,7 +29,9 @@ test('session: same-profile tabs follow logout and a different account without s
     await b.goto('/')
     await expect(b.getByRole('button', { name: 'Đăng xuất', exact: true })).toBeVisible()
     // Login của b có thể đồng bộ lại a trước khi bước logout tiếp theo bắt đầu.
-    await expect.poll(() => a.evaluate(() => sessionStorage.getItem('moc-draft:same-account'))).toBe('keep this draft')
+    await expect
+      .poll(() => a.evaluate(() => sessionStorage.getItem('moc-draft:same-account')))
+      .toBe('keep this draft')
     await expect(a.getByRole('button', { name: 'Đăng xuất', exact: true })).toBeVisible()
     await a.evaluate(() => sessionStorage.setItem('moc-draft:test-old-user', 'old account draft'))
     await b.getByRole('button', { name: 'Đăng xuất', exact: true }).click()
@@ -46,9 +50,15 @@ test('session: same-profile tabs follow logout and a different account without s
         return key ? JSON.parse(sessionStorage.getItem(key)!).profile.preferred_username : null
       })
       expect(username).toBe('giamkhao')
-      const metadata = await page.evaluate(() => Object.keys(localStorage)
-        .filter((k) => k.startsWith('signet-session:')).map((k) => JSON.parse(localStorage.getItem(k)!)))
-      for (const n of metadata) expect(Object.keys(n).sort()).toEqual(['account', 'at', 'id', 'kind', 'sender', 'version'])
+      const metadata = await page.evaluate(() =>
+        Object.keys(localStorage)
+          .filter((k) => k.startsWith('signet-session:'))
+          .map((k) => JSON.parse(localStorage.getItem(k)!))
+      )
+      for (const n of metadata)
+        expect(Object.keys(n).sort()).toEqual(['account', 'at', 'id', 'kind', 'sender', 'version'])
     }
-  } finally { await a.context().close() }
+  } finally {
+    await a.context().close()
+  }
 })

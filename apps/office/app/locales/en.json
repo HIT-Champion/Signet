@@ -2101,8 +2101,11 @@
     "resultUnknown": "Creation result unknown"
   },
   "sessionSync": {
+    "logoutFailedTitle": "SSO logout has not completed",
+    "logoutFailedDetail": "The session in this tab was cleared, but the SSO server has not confirmed logout. Retry when connected. Complete SSO logout before leaving a shared device.",
+    "retryLogout": "Retry sign-out",
     "title": "Your session has changed",
-    "detail": "You signed out in another tab. This page will follow the next sign-in. Unsent drafts in this tab were cleared to prevent submitting as another account.",
+    "detail": "This tab was cleared following a sign-out request in another tab. This page will follow the next sign-in. Unsent drafts in this tab were cleared to prevent submitting as another account.",
     "login": "Sign in"
   }
 }
