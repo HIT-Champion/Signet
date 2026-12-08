@@ -18,10 +18,13 @@ Mỗi thay đổi một dòng, kèm số issue hoặc PR trên GitHub; chi tiế
   hết hạn các lệnh tắt có `createdBy` bắt đầu bằng `signet:` (`docs/van-hanh.md`, mục Cảnh báo) (#660).
 - Quản trị đơn vị tự đặt mô hình AI cho đơn vị mình (endpoint chuẩn OpenAI, khóa, mô hình chọn từ danh sách); công tắc
   `MOC_ASK_UNIT_API` mặc định tắt (#658).
+
 - Trang `/sinh`: xóa từng dòng (hỏi lại, luôn theo `id`), phân trang, lọc một cột theo giá trị, tìm trong các
   cột chữ; `make demo-sinh` chạy các thao tác đó qua cổng trong CI (#659).
 - `moc app remove <tên> --purge-workflow` xóa hẳn quy trình, đơn, lịch sử của ứng dụng trong Flowable, dùng được cả
   với ứng dụng đã gỡ; gỡ không cờ vẫn chỉ tạm dừng, giữ lịch sử (#325).
+- Trợ lý tạo ứng dụng hỏi từng bước như người tư vấn, tìm ứng dụng đã có và thư viện mẫu, tự xem trước đề xuất, kèm
+  thẻ tóm tắt, thay đổi, dữ liệu mẫu và nháp hội thoại lưu lại (#661).
 
 ## [1.6.0] - 2026-12-07
 
