@@ -26,6 +26,10 @@ Mỗi thay đổi một dòng, kèm số issue hoặc PR trên GitHub; chi tiế
   xem trước đề xuất kèm thẻ tóm tắt, thay đổi, danh sách và báo cáo với dữ liệu mẫu; nháp lưu ở máy chủ (#661).
 - `sinh_tao.tao` nhận luật cột: giá trị mặc định, giới hạn số, ngày sau một ngày khác, chọn nhiều, liên kết sang bảng
   khác của cùng đơn vị; CSDL chặn dữ liệu sai, chú thích cột có dòng `luat:` cho trang (#663).
+- Sửa, gỡ ứng dụng đã tạo từ mô tả qua `sinh_tao.sua`, `sinh_tao.xoa`, đọc lại đặc tả bằng `sinh_tao.dac_ta`; chỉ
+  thay đổi an toàn với dữ liệu đã có, tối đa 20 lần sửa mỗi đơn vị trong 24 giờ (#662).
+- Ứng dụng tạo từ mô tả có duyệt một, hai bước theo vai trong khung `sinh`: dòng mới chờ duyệt, người tạo không
+  tự duyệt, dòng đã có kết quả chỉ quản trị đơn vị sửa được (#664).
 
 ## [1.6.0] - 2026-12-07
 

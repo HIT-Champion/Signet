@@ -709,8 +709,8 @@ thì mọi đơn vị đều có, mỗi đơn vị chỉ thấy dòng của mìn
 Hai hàm gắn khung và ghi sổ chạy bằng `moc_harness` (không superuser, không đăng nhập); PostgREST nối bằng
 `authenticator`, chỉ chuyển được sang năm vai trò người dùng, không bao giờ sang `moc_studio`.
 
-Ngoại lệ duy nhất: quản trị đơn vị tạo được bảng mới qua hàm hẹp `sinh_tao.tao`, khi người vận hành đã bật công
-tắc (mục 8.8). Hàm không nhận SQL và chỉ thêm, không sửa, không xóa.
+Ngoại lệ duy nhất: quản trị đơn vị tạo được bảng mới qua hàm hẹp `sinh_tao.tao`, và sửa, gỡ bảng do chính đơn vị
+tạo qua `sinh_tao.sua`, `sinh_tao.xoa`, khi người vận hành đã bật công tắc (mục 8.8, 8.10). Các hàm không nhận SQL.
 
 ### 8.4. Chọn đường nào
 
@@ -723,10 +723,16 @@ tắc (mục 8.8). Hàm không nhận SQL và chỉ thêm, không sửa, không 
 
 ### 8.5. Giới hạn
 
+- `sinh_tao.sua` đổi bảng cho mọi đơn vị cùng lúc (bảng dùng chung); dữ liệu của đơn vị khác có thể làm lần sửa bị
+  từ chối (8.10). Không lấy lại được bảng đã gỡ bằng `sinh_tao.xoa`.
 - Bảng, cột tạo trong Studio không nằm trong git; sổ kiểm toán chỉ ghi lại các lệnh DDL. Chưa có lệnh xuất riêng
   schema `sinh`: dựng lại trên máy khác bằng `moc backup restore` cả CSDL ([`van-hanh.md`](van-hanh.md)).
-- Chưa nối quy trình duyệt, tệp đính kèm (`svc-files`), thông báo hay sự kiện của lõi (`core.app_events`) cho bảng
-  sinh.
+- Chưa nối quy trình Flowable, tệp đính kèm (`svc-files`), thông báo hay sự kiện của lõi (`core.app_events`) cho bảng
+  sinh. Bảng tạo bằng `tao` có duyệt một, hai bước trong khung (8.11).
+- Duyệt (8.11): chưa báo cho người duyệt, người duyệt tự lọc dòng Chờ duyệt. Mọi người có vai của bước trong đơn vị
+  duyệt được, chưa chia theo phòng ban. Dòng còn chờ thì mọi vai trò vẫn sửa được ô nghiệp vụ. Kết quả không hoàn
+  lại được, chỉ quản trị đơn vị sửa, xóa được dòng đã có kết quả. Phiên Studio, superuser không có claim cũng theo
+  đúng luật này. Bảng có cột `buoc_duyet` phải bật trigger `moc_duyet` (khung từ chối lệnh tắt, bỏ trigger).
 - Mọi vai trò người dùng có cùng quyền đọc, ghi trong đơn vị (khung cấp `select`, `insert`, `update`, `delete` cho
   cả năm vai trò). Muốn hẹp hơn (vd chỉ lãnh đạo sửa) thì người vận hành thêm trong Studio một policy dạng
   `RESTRICTIVE`: policy permissive thêm sau không thu hẹp được, vì `moc_mo` đã mở cả đơn vị.
@@ -964,3 +970,75 @@ luat: {"kieu": "nhieu_lua_chon", "lua_chon": ["Xe khách", "Máy bay", "Tàu h�
 Kiểm: `db/tests/test_sinh_luat.py` (từng khóa sai bị từ chối đúng `duong`, `ma`; dữ liệu vi phạm bị chặn ở vai người
 dùng; liên kết không ra khỏi đơn vị; chú thích có dòng `luat:`); `apps/sinh/tests/openapi.test.js` (`note()` bỏ dòng
 `luat:`, `duyet:`).
+
+### 8.10. Sửa, gỡ ứng dụng đã tạo
+
+Quản trị đơn vị sửa, gỡ được bảng do chính đơn vị mình tạo bằng `tao` (#662, migration `1792281605300_sinh_sua`).
+Ba hàm cùng mô hình tin cậy với `tao` (SECURITY DEFINER, chủ `moc_studio`, chỉ `tenant_admin` có EXECUTE, công tắc
+`tao_cai_dat` phải bật cho `sua`, `xoa`), gọi như `rpc/tao` với `Content-Profile: sinh_tao`:
+
+| Hàm | Trả | Làm gì |
+|---|---|---|
+| `rpc/dac_ta` `{"bang"}` | `{ok, dac_ta, loi}` | Đặc tả mới nhất của bảng trong `sinh_khung.tao_lan` |
+| `rpc/sua` `{"bang", "dac_ta", "mo_ta", "thu"}` | Như `tao`: `ok, bang, duong_dan, thao_tac, sql, xem_truoc, loi` | So đặc tả mới với bản mới nhất rồi đổi bảng; `thu: true` chạy thật trong giao dịch con rồi hủy |
+| `rpc/xoa` `{"bang", "xac_nhan"}` | `{ok, loi}` | Gỡ bảng, kiểu lựa chọn của bảng, báo cáo và mẫu in của bảng; không có `thu` |
+
+"Bảng của đơn vị" là bảng còn tồn tại mà dòng sổ mới nhất của tên đó trong `tao_lan` thuộc đơn vị trong token và
+không phải lần gỡ. Đơn vị khác gọi thì nhận `khong_co` như bảng không có. Mỗi lần `sua` (không `thu`), `xoa` ghi một
+dòng `tao_lan` với `loai` = `sua`, `xoa` (lần tạo là `tao`); hạn mức tạo chỉ đếm `loai = 'tao'`. Mỗi lệnh DDL vẫn qua
+khung và vào sổ kiểm toán như lệnh của Studio.
+
+Bảng trong `sinh` dùng chung cho mọi đơn vị, nên mọi kiểm "đã có dòng", "đã có dữ liệu" dưới đây tính cả dòng của đơn
+vị khác.
+
+`sua` cho phép:
+
+- Thêm cột. Cột mới bắt buộc thì cần `mac_dinh`, trừ khi bảng chưa có dòng nào. Cột mới luôn nằm cuối bảng (và cuối
+  `xem_truoc`), dù đặc tả đặt ở đâu; đổi thứ tự cột trong đặc tả không đổi thứ tự trong bảng.
+- Đổi nhãn, gợi ý, tên và giới thiệu của ứng dụng (chú thích).
+- Thêm lựa chọn, giữ thứ tự của đặc tả (`alter type … add value … before/after`). Lựa chọn vừa thêm chưa đặt làm
+  `mac_dinh` được trong cùng lần sửa: PostgreSQL chỉ cho dùng giá trị enum mới sau khi giao dịch commit.
+- Nới `do_dai_toi_da`; bật, tắt `bat_buoc` (bật chỉ khi không dòng nào để trống ô đó).
+- Sửa luật của mục 8.9 (mặc định, giới hạn, `sau_cot`, lựa chọn của ô chọn nhiều, bảng liên kết). Ràng buộc thêm lại
+  thì PostgreSQL kiểm mọi dòng đã có: dòng nào không thỏa thì cả lần sửa bị từ chối.
+- Thay báo cáo, mẫu in của đơn vị cho bảng: xóa những cái đặc tả cũ đã tạo (theo tên) rồi thêm theo đặc tả mới; báo
+  cáo, mẫu in người dùng tự thêm trên `/sinh` giữ nguyên.
+- Bỏ cột chưa có giá trị ở dòng nào và không còn báo cáo nào nhóm, tính theo nó; cột lựa chọn thì bỏ cả kiểu.
+
+Còn lại bị từ chối với mã `khong_sua_duoc` và lời giải thích: đổi `bang`, đổi kiểu cột, bỏ, đổi tên hay đổi thứ tự
+lựa chọn đã có, thu hẹp độ dài, đổi `khong_trung`, bỏ cột có dữ liệu, dữ liệu đã có không thỏa luật mới. Tối đa 20 lần
+sửa mỗi đơn vị trong 24 giờ (`qua_han_muc`).
+
+`xoa` cần `xac_nhan` đúng `nhan.vi` của đặc tả mới nhất (bỏ dấu cách ở hai đầu; sai thì `xac_nhan_sai`). Từ chối
+(`khong_xoa_duoc`) khi đơn vị khác đã có dòng trong bảng, hay một bảng khác đang liên kết tới (mục 8.9). Gỡ xong thì
+tên bảng trống lại: đơn vị nào tạo lại thì là chủ mới.
+
+Trang Tạo ứng dụng và trợ lý chưa có chế độ sửa, gỡ: hiện chỉ gọi được thẳng API.
+
+Kiểm: `db/tests/test_sinh_sua.py` (từng thay đổi được và bị từ chối, xem trước không để lại gì kể cả lựa chọn mới,
+đơn vị khác không đọc, sửa, gỡ được, hạn mức, sổ kiểm toán có lệnh DDL).
+
+### 8.11. Duyệt một, hai bước
+
+Đặc tả cho `tao` thêm khóa tùy chọn `duyet` (#664, migration `1792281605400_sinh_duyet`):
+
+```json
+"duyet": {"buoc": [{"vai": "manager", "nhan": {"vi": "Trưởng phòng duyệt", "en": "Manager"}},
+                   {"vai": "director", "nhan": {"vi": "Giám đốc duyệt"}}]}
+```
+
+- Một hoặc hai bước; vai là `manager`, `director` hay `tenant_admin`, hai bước không cùng vai (`vai_trung`).
+- Bảng có thêm cột `trang_thai` (enum Chờ duyệt, Đã duyệt, Từ chối), `buoc_duyet`, `y_kien_duyet`, `nguoi_duyet`,
+  `luc_duyet`. Năm tên này dành riêng: cột người dùng trùng tên bị từ chối (`ten_danh_rieng`). Chú thích bảng có
+  dòng `duyet: {...}` cho trang. Báo cáo nhóm theo `trang_thai` được.
+- Trigger `moc_duyet` (`sinh_khung.duyet`) đọc vai, người từ claim của token. Dòng mới luôn Chờ duyệt ở bước 1, máy
+  ghi `buoc_duyet`, `nguoi_duyet`, `luc_duyet`. Duyệt là đổi `trang_thai` (kèm `y_kien_duyet` nếu muốn): chỉ vai của
+  bước đang chờ, người tạo dòng không tự duyệt, người duyệt không sửa ô khác trong cùng lần. Đã duyệt ở bước 1 của
+  hai bước thì sang bước 2, vẫn Chờ duyệt; Từ chối kết thúc.
+- Dòng đã có kết quả chỉ quản trị đơn vị sửa, xóa được; kết quả không đổi lại được.
+- Duyệt nằm trong khung, không qua Flowable: bảng sinh đi qua PostgREST và RLS, không qua động cơ quy trình.
+- `sua` thêm duyệt được khi bảng chưa có dòng nào; đổi nhãn bước được; đổi vai, thêm bớt bước hay bỏ duyệt thì
+  `khong_sua_duoc`. `xoa` bỏ cả kiểu `<bang>_trang_thai`.
+
+Kiểm: `db/tests/test_sinh_duyet.py` (luồng hai bước, từng lần duyệt bị từ chối, đặc tả sai, khung giữ trigger, sửa
+thêm duyệt).

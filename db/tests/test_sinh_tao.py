@@ -169,8 +169,7 @@ def test_not_json_object_is_refused(world):
 
 
 def test_quota_per_tenant_per_day(world):
-    used = int(sql(f"select count(*) from sinh_khung.tao_lan where tenant_id = '{world.tenant_a}'"
-                   " and luc > now() - interval '24 hours'")[0][0])
+    used = int(sql(f"select sinh_khung.tao_dem('{world.tenant_a}')")[0][0])   # chỉ lần tạo, không lần sửa, gỡ
     sql(f"update sinh_khung.tao_cai_dat set toi_da_moi_ngay = {used + 1}")
     assert tao(world.admin_a, spec(fresh()), thu=False)["ok"] is True
     out = tao(world.admin_a, spec(fresh()), thu=False)
