@@ -173,3 +173,31 @@ def test_internal_endpoint_is_refused_before_any_request(unit_app):
     with TestClient(make(True)) as c:
         r = c.post("/api/ai/don-vi/mo-hinh", json={"endpoint": "https://127.0.0.1/v1", "khoa": "k"}, headers=auth)
     assert r.status_code == 400 and r.json()["detail"]["code"] == "endpoint_blocked"
+
+
+class SavingHasura(FakeHasura):
+    """Hasura giả chấp nhận các câu quản trị của cấu hình AI đơn vị."""
+
+    async def admin(self, query: str, variables: dict, headers: dict | None = None) -> dict:
+        self.admin_queries.append(query)
+        return {"core_users": [{"id": "lead"}]} if "Directors" in query else {}
+
+
+def test_save_and_drop_go_to_the_audit_log_without_the_key(settings, scanner, store, verifier, meili, vault,
+                                                           make_token, monkeypatch):
+    async def models(url, key, allowed):
+        return ["m1"]
+    monkeypatch.setattr(unit_ai, "list_models", models)
+    hasura = SavingHasura()
+    app = create_app(dataclasses.replace(settings, ask_unit_api=True), scanner=scanner, store=store,
+                     verifier=verifier, hasura=hasura, meili=meili, vault=vault)
+    auth = {"Authorization": f"Bearer {make_token(role='tenant_admin')}"}
+    with TestClient(app) as c:
+        saved = c.post("/api/ai/don-vi", json={"endpoint": "https://api.example.com/v1", "khoa": "khoa123",
+                                                "model": "m1"}, headers=auth)
+        dropped = c.post("/api/ai/don-vi/xoa", headers=auth)
+    assert saved.status_code == 200 and dropped.status_code == 200
+    assert [(e["action"], e["entity"], e["entity_id"]) for e in hasura.events] == \
+        [("ai.unit_changed", "core.tenant_ai", str(TENANT_A))] * 2
+    assert hasura.events[0]["details"] == {"host": "api.example.com", "model": "m1", "key_changed": True}
+    assert "khoa123" not in repr(hasura.events)
