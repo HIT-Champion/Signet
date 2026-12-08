@@ -642,18 +642,26 @@ Trạng thái hệ thống (system status).
   (`/canh-bao`, role `tenant_admin` only) among the users of their own unit (table `core.alert_recipients`, foreign key
   including the unit; adding and removing are audited). A unit that has picked no one, or whose picked users are all
   disabled, falls back to every unit administrator (role `tenant_admin`).
-- Silences (#660): on `/canh-bao` a unit administrator picks an alert name (suggested from the alerts Alertmanager
-  holds), a duration of 1 hour to 7 days and a reason (required, at most 300 characters). The browser calls the Hasura
-  Actions `silenceAlert`, `unsilenceAlert`, `alertSilences`; `svc-workflow` validates the input, calls Alertmanager's
-  API and writes `alert.silenced`, `alert.unsilenced` to the audit log (entity `ops.silence`, the silence id). If the
-  audit row cannot be written, a new silence is removed at once; a removal that cannot be audited returns an error and
-  logs a warning in svc-workflow.
-- Alertmanager is shared by the whole installation: a silence mutes that alert for the recipients of every unit. So
-  every unit administrator sees every active silence with the code of the unit that made it (the creator is shown only
-  to that unit), and only that unit can remove it. Silences made with `amtool` in the container (by the server
-  operator) show on the page but cannot be removed there:
-  `docker compose exec alertmanager amtool silence add alertname=<name> --comment=<reason>
-  --alertmanager.url=http://localhost:9093`, removed with `amtool silence expire <id>` (same `--alertmanager.url`).
+- Per-unit mutes (#660): on `/canh-bao` a unit administrator picks an alert name (suggested from the alerts
+  Alertmanager holds), a duration of 1 hour to 7 days and a reason (required, at most 300 characters). The browser calls
+  the Hasura Actions `muteAlert`, `unmuteAlert`, `alertMutes`; `svc-workflow` validates the input and writes the
+  `core.alert_mutes` row and the audit row `alert.muted`, `alert.unmuted` (entity `core.alert_mutes`) in one
+  transaction. Until it ends, `svc-workflow` does not send that alert to the unit that muted it; other units, the server
+  operator and Alertmanager are not affected, and each unit sees and unmutes only its own mutes. `AlertDeliveryFailing`
+  and `AlertmanagerDown` cannot be muted (refused by svc-workflow and by a CHECK on the table).
+- Silencing an alert for the whole installation (every unit, bell and email) is the server operator's job, with
+  `amtool` in the container: `docker compose exec alertmanager amtool silence add alertname=<name> --duration=2h
+  --comment=<reason> --alertmanager.url=http://localhost:9093`; list with `amtool silence query`, remove with
+  `amtool silence expire <id>` (same `--alertmanager.url`). Such silences do not show on `/canh-bao`.
+- The earlier test build of #660 let unit administrators create Alertmanager silences (`createdBy` =
+  `signet:<unit>:<user>`), which applied to the whole installation. On an installation that ran it, list and expire the
+  ones left, before or after upgrading (`silence query` prints only active silences by default):
+
+  ```bash
+  docker compose exec alertmanager amtool silence query -o extended --alertmanager.url=http://localhost:9093 \
+    | grep 'signet:'
+  docker compose exec alertmanager amtool silence expire <id> [<id>…] --alertmanager.url=http://localhost:9093
+  ```
 - A notification carries only the rule's `summary` sentence, the severity, and the `component` and `route` labels.
   When Alertmanager sends again (the 12-hour reminder, or a restart that lost its send log), no row is added: the
   de-duplication key is the fingerprint, the firing time and the state.

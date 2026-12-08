@@ -577,17 +577,26 @@ thống.
   tự thêm một chuỗi ngẫu nhiên. Để trống là tắt: Alertmanager chạy `alertmanager-khong-gui.yml` (nhận mà không gửi),
   `POST /ops/alerts` trả 404. Token là bí mật của svc-workflow trong két; đổi token: sửa `.env`, `docker compose up -d`
   (tạo lại `openbao`, `alertmanager`) rồi `docker compose restart svc-workflow`.
-- Tắt tạm (silence, #660): trên trang `/canh-bao`, quản trị đơn vị chọn tên cảnh báo (gợi ý từ các cảnh báo
+- Tắt tạm theo đơn vị (#660): trên trang `/canh-bao`, quản trị đơn vị chọn tên cảnh báo (gợi ý từ các cảnh báo
   Alertmanager đang giữ), thời hạn 1 giờ tới 7 ngày, lý do (bắt buộc, tối đa 300 ký tự). Trình duyệt gọi Hasura Action
-  `silenceAlert`, `unsilenceAlert`, `alertSilences`; `svc-workflow` kiểm đầu vào rồi gọi API của Alertmanager, ghi sổ
-  kiểm toán `alert.silenced`, `alert.unsilenced` (thực thể `ops.silence`, mã lệnh tắt). Chưa ghi được sổ thì lệnh tắt
-  vừa tạo bị gỡ ngay; gỡ mà chưa ghi được sổ thì báo lỗi, nhật ký svc-workflow có dòng cảnh báo.
-- Alertmanager dùng chung cho cả bản cài: tắt một cảnh báo là tắt cho người nhận của mọi đơn vị. Vì thế mọi quản trị
-  đơn vị thấy mọi lệnh tắt đang có hiệu lực kèm mã đơn vị tạo (người tạo chỉ hiện với đơn vị đó), chỉ đơn vị tạo gỡ
-  được. Lệnh tắt tạo bằng `amtool` trong container (người vận hành máy chủ) hiện trên trang nhưng không gỡ được ở đó:
-  `docker compose exec alertmanager amtool silence add alertname=<tên> --comment=<lý do>
-  --alertmanager.url=http://localhost:9093`, gỡ bằng `amtool silence expire <mã>` (cùng tham số
-  `--alertmanager.url`).
+  `muteAlert`, `unmuteAlert`, `alertMutes`; `svc-workflow` kiểm đầu vào rồi ghi bảng `core.alert_mutes` cùng dòng sổ
+  kiểm toán `alert.muted`, `alert.unmuted` (thực thể `core.alert_mutes`) trong một giao dịch. Trong thời hạn đó
+  `svc-workflow` không gửi thông báo của cảnh báo ấy tới đơn vị đã tắt; đơn vị khác, người vận hành và Alertmanager
+  không bị ảnh hưởng, mỗi đơn vị chỉ thấy, bật lại được cảnh báo của chính mình. `AlertDeliveryFailing`,
+  `AlertmanagerDown` không tắt được (svc-workflow và CHECK của bảng đều từ chối).
+- Tắt cho cả bản cài (mọi đơn vị, cả chuông, email) là việc của người vận hành máy chủ, bằng `amtool` trong container:
+  `docker compose exec alertmanager amtool silence add alertname=<tên> --duration=2h --comment=<lý do>
+  --alertmanager.url=http://localhost:9093`; xem bằng `amtool silence query`, gỡ bằng `amtool silence expire <mã>`
+  (cùng tham số `--alertmanager.url`). Lệnh tắt này không hiện trên trang `/canh-bao`.
+- Bản thử trước của #660 cho quản trị đơn vị tạo lệnh tắt của Alertmanager (`createdBy` = `signet:<đơn vị>:<người>`),
+  có hiệu lực với cả bản cài. Bản cài đã chạy bản đó: trước hoặc sau khi nâng cấp, liệt kê rồi hết hạn các lệnh còn lại
+  (`silence query` mặc định chỉ in lệnh đang có hiệu lực):
+
+  ```bash
+  docker compose exec alertmanager amtool silence query -o extended --alertmanager.url=http://localhost:9093 \
+    | grep 'signet:'
+  docker compose exec alertmanager amtool silence expire <mã> [<mã>…] --alertmanager.url=http://localhost:9093
+  ```
 - API 9093 của Alertmanager không đăng nhập (đẩy cảnh báo, tạo silence): Alertmanager chỉ ở mạng `alerts`
   (`internal`) cùng Prometheus, `svc-workflow`; dịch vụ khác của mạng `moc` không tới được. Trang `/canh-bao` đi qua
   Hasura (chỉ `tenant_admin`) rồi `svc-workflow`, không gọi thẳng Alertmanager.
