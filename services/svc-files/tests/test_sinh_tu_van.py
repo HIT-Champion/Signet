@@ -72,9 +72,15 @@ class FakeAi(NullAi):
         return self.replies.pop(0)
 
 
+KHONG_CO = {"duong": "bang", "ma": "khong_co", "thong_bao": "Không có ứng dụng này do đơn vị tạo"}
+
+
 class FakeRest:
-    def __init__(self, results: list[dict], tables: list[dict] | None = None) -> None:
-        self.results, self.tables, self.calls = results, tables or [], []
+    """PostgREST giả: da_tao trả tables, dac_ta trả specs (bảng không có trong specs thì khong_co như bảng của đơn vị
+    khác), tao và sua lần lượt trả results."""
+
+    def __init__(self, results: list[dict], tables: list[dict] | None = None, specs: dict | None = None) -> None:
+        self.results, self.tables, self.specs, self.calls = results, tables or [], specs or {}, []
 
     def __call__(self, request: httpx2.Request) -> httpx2.Response:
         self.calls.append(request)
@@ -82,7 +88,11 @@ class FakeRest:
             return httpx2.Response(404, json={"code": "PGRST202"})
         if request.url.path == "/rpc/da_tao":
             return httpx2.Response(200, json={"ok": True, "bang": self.tables, "loi": []})
-        if request.url.path != "/rpc/tao":
+        if request.url.path == "/rpc/dac_ta":
+            bang = json.loads(request.content)["bang"]
+            return httpx2.Response(200, json={"ok": True, "dac_ta": self.specs[bang], "loi": []}
+                                   if bang in self.specs else {"ok": False, "loi": [KHONG_CO]})
+        if request.url.path not in ("/rpc/tao", "/rpc/sua"):
             return httpx2.Response(404, json={"code": "PGRST202"})
         return httpx2.Response(200, json=self.results.pop(0))
 
@@ -107,8 +117,9 @@ BAD = {"ok": False, "loi": [{"duong": "bang", "ma": "ten_sai", "thong_bao": "Tê
 
 @pytest.fixture
 def consult(settings, scanner, store, verifier, meili, vault, make_token):
-    def make(replies: list[ChatResult], results: list[dict], *, tables=None, apps=None, tick: float = 0.0):
-        ai, rest = FakeAi(replies, tick), FakeRest(results, tables)
+    def make(replies: list[ChatResult], results: list[dict], *, tables=None, apps=None, tick: float = 0.0,
+             specs=None):
+        ai, rest = FakeAi(replies, tick), FakeRest(results, tables, specs)
         app = create_app(settings, scanner=scanner, store=store, verifier=verifier, hasura=FakeHasura(apps=apps or []),
                          meili=meili, vault=vault, ai=ai,
                          rest=httpx2.AsyncClient(base_url="http://rest:3000", transport=httpx2.MockTransport(rest)))
@@ -397,3 +408,107 @@ def test_prompt_knows_rules_and_real_approval():
     assert {"mac_dinh", "toi_thieu", "toi_da", "sau_cot", "bang_lien_ket"} <= set(column)
     step = sinh_tu_van.DAC_TA["properties"]["duyet"]["anyOf"][0]["properties"]["buoc"]["items"]
     assert step["required"] == ["vai", "nhan"]
+
+
+# Chế độ sửa (#662): bản đang chạy đọc bằng sinh_tao.dac_ta (CSDL bỏ khóa null), kiểm thử bằng sinh_tao.sua
+RUNNING = {"phien_ban": 1, "bang": "muon_phong", "nhan": {"vi": "Mượn phòng", "en": "Room loans"}, "gioi_thieu": "",
+           "cot": [{"ten": "phong", "nhan": {"vi": "Phòng", "en": "Room"}, "kieu": "chu_ngan", "bat_buoc": True,
+                    "khong_trung": False}], "bao_cao": [], "mau_in": []}
+SDT = {"ten": "sdt", "nhan": {"vi": "Số điện thoại", "en": "Phone"}, "kieu": "chu_ngan", "bat_buoc": False,
+       "khong_trung": False, "do_dai_toi_da": 20, "lua_chon": None, "goi_y": None}
+EDIT = {"lich_su": [{"vai": "nguoi", "noi_dung": "Thêm ô số điện thoại"}], "dac_ta": None, "bang": "muon_phong"}
+
+
+def test_edit_mode_reads_the_running_app_and_dry_runs_the_edit(consult):
+    make, token = consult
+    more = {**SPEC, "cot": [*SPEC["cot"], SDT]}
+    app, ai, rest = make([tool("kiem_thu", dac_ta=more), answer("bao_thay_doi", "Em đã thêm ô Số điện thoại",
+                                                                dac_ta=more)],
+                         [OK, OK], specs={"muon_phong": RUNNING})
+    t = token(role="tenant_admin")
+    r = post(app, t, EDIT)
+    assert r.status_code == 200, r.text
+    out = r.json()
+    assert set(out) == OLD_KEYS | NEW_KEYS
+    assert [c.url.path for c in rest.calls] == ["/rpc/dac_ta", "/rpc/sua", "/rpc/sua"]      # không tự tìm mẫu, đã có
+    assert json.loads(rest.calls[0].content) == {"bang": "muon_phong"}
+    for call in rest.calls:
+        assert call.headers["Authorization"] == f"Bearer {t}"
+    for call in rest.calls[1:]:
+        assert json.loads(call.content) == {"bang": "muon_phong", "dac_ta": more, "mo_ta": "", "thu": True}
+    assert out["ok"] is True and out["dac_ta"] == more
+    assert out["thay_doi"] == ["Đã thêm ô «Số điện thoại»"]                      # so với bản đang chạy
+    assert out["buoc"][0] == {"cong_cu": "doc_ung_dung", "tom_tat": "Đã đọc ứng dụng «Mượn phòng» đang chạy"}
+    messages, _ = ai.asked[0]
+    assert messages[0]["content"] == sinh_tu_van.TRO_LY and "CHẾ ĐỘ SỬA" in messages[1]["content"]
+    assert '"bang":"muon_phong"' in messages[1]["content"] and "khong_sua_duoc" in messages[1]["content"]
+    # chưa có bản nháp trên trang: bản đang chạy là đặc tả hiện tại
+    head, current = messages[2]["content"].split("\n", 1)
+    assert head.startswith("Đặc tả hiện tại") and json.loads(current) == RUNNING
+
+
+def test_edit_mode_lists_changes_against_the_running_app_not_the_draft(consult):
+    make, token = consult
+    draft = {**RUNNING, "cot": [*RUNNING["cot"], SDT]}                      # trang đã có một thay đổi chưa lưu
+    note = {**SDT, "ten": "ghi_chu", "nhan": {"vi": "Ghi chú", "en": "Note"}}
+    app, _, rest = make([answer("bao_thay_doi", "Em thêm ô Ghi chú", dac_ta={**draft, "cot": [*draft["cot"], note]})],
+                        [OK], specs={"muon_phong": RUNNING})
+    out = post(app, token(role="tenant_admin"), {**EDIT, "dac_ta": draft}).json()
+    assert out["thay_doi"] == ["Đã thêm ô «Số điện thoại»", "Đã thêm ô «Ghi chú»"]
+
+
+def test_edit_mode_refuses_an_app_of_another_unit_without_the_model(consult):
+    make, token = consult
+    app, ai, rest = make([], [], specs={})
+    r = post(app, token(role="tenant_admin"), {**EDIT, "bang": "cua_don_vi_khac"})
+    assert r.status_code == 200, r.text
+    out = r.json()
+    assert set(out) == OLD_KEYS | NEW_KEYS
+    assert out["ok"] is False and out["loi"] == [KHONG_CO] and out["dang"] == "hoi"
+    assert out["loi_nhan"] == out["giai_thich"] == "Không có ứng dụng này do đơn vị tạo"      # lời của hàm CSDL
+    assert ai.asked == [] and [c.url.path for c in rest.calls] == ["/rpc/dac_ta"]
+    assert out["buoc"] == [{"cong_cu": "doc_ung_dung", "tom_tat": "Không đọc được ứng dụng «cua_don_vi_khac»"}]
+
+
+def test_edit_mode_unsafe_change_gets_one_fix(consult):
+    make, token = consult
+    retyped = {**RUNNING, "cot": [{**RUNNING["cot"][0], "kieu": "so_nguyen"}]}
+    refused = {"ok": False, "loi": [{"duong": "cot[0].kieu", "ma": "khong_sua_duoc",
+                                     "thong_bao": "Không đổi kiểu của ô đã có; thêm ô mới nếu cần"}]}
+    safe = {**RUNNING, "cot": [*RUNNING["cot"], {**SDT, "ten": "so_phong", "kieu": "so_nguyen"}]}
+    app, ai, rest = make([answer("bao_thay_doi", "Em đổi ô Phòng thành số", dac_ta=retyped),
+                          answer("cach_tam", "Ô Phòng đã có dữ liệu nên em thêm ô Số phòng, được không?",
+                                 dac_ta=safe)], [refused, OK], specs={"muon_phong": RUNNING})
+    out = post(app, token(role="tenant_admin"), EDIT).json()
+    assert "khong_sua_duoc" in ai.asked[1][0][-1]["content"]
+    assert out["ok"] is True and out["dac_ta"] == safe and len(rest.paths("/rpc/sua")) == 2
+
+
+def test_edit_mode_fallback_also_uses_sua(consult):
+    make, token = consult
+    app, ai, rest = make([ChatResult("x", None), ChatResult("y", None), ChatResult(reply(SPEC), None)], [OK],
+                         specs={"muon_phong": RUNNING})
+    out = post(app, token(role="tenant_admin"), EDIT).json()
+    assert out["dang"] == "de_xuat" and [c.url.path for c in rest.calls] == ["/rpc/dac_ta", "/rpc/sua"]
+    messages, fmt = ai.asked[2]
+    assert fmt is sinh_tu_van.FORMAT and "CHẾ ĐỘ SỬA" in messages[1]["content"]
+
+
+def test_read_app_tool(consult):
+    make, token = consult
+    app, ai, rest = make([tool("doc_ung_dung", bang="muon_phong"), tool("doc_ung_dung", bang="Sai tên"),
+                          answer("hoi", "Liên kết tới ứng dụng Mượn phòng nhé?")], [], specs={"muon_phong": RUNNING})
+    out = post(app, token(role="tenant_admin"), LATER).json()
+    first = json.loads(ai.asked[1][0][-1]["content"].split("\n", 1)[1])
+    assert first == {"ok": True, "dac_ta": RUNNING, "loi": []}
+    assert "Tham số sai cho doc_ung_dung" in ai.asked[2][0][-1]["content"]
+    assert out["buoc"] == [{"cong_cu": "doc_ung_dung", "tom_tat": "Đã đọc ứng dụng «Mượn phòng» đang chạy"}]
+    assert [c.url.path for c in rest.calls] == ["/rpc/dac_ta"]
+
+
+@pytest.mark.parametrize("bang", ["Muon_phong", "a", "x" * 31, "muon phong", "rpc;drop"])
+def test_bad_table_name_is_422(consult, bang):
+    make, token = consult
+    app, ai, rest = make([], [])
+    r = post(app, token(role="tenant_admin"), {**EDIT, "bang": bang})
+    assert r.status_code == 422 and ai.asked == [] and rest.calls == []
