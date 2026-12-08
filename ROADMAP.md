@@ -231,9 +231,9 @@ Việc nào chưa xong trước 26/11 thì để sau `v1.5.0`.
 9. **Chat nội bộ** (#368): Matrix (Synapse, Matrix Authentication Service, Element Web), đăng nhập Keycloak, dữ liệu
    trong PostgreSQL chung, tắt liên kết liên máy chủ. Để sau khi nộp: cần thêm tên miền con `chat.<miền>`.
 10. **Quy trình của ứng dụng, phần còn lại** (#325): bước BPMN gọi API ra ngoài (phải chặn SSRF; tự động hóa ra ngoài
-    hiện qua Node-RED), quy trình con, trường nhiều giá trị, lệnh dọn lịch sử quy trình của ứng dụng đã gỡ, mỗi ứng
-    dụng một tên miền con. Đã xong: timer, điều kiện so số và ngày (#612), hủy đơn, phân trang (#613), tệp đính kèm
-    (#618).
+    hiện qua Node-RED), quy trình con, trường nhiều giá trị, mỗi ứng dụng một tên miền con. Đã xong: timer, điều kiện
+    so số và ngày (#612), hủy đơn, phân trang (#613), tệp đính kèm (#618), `moc app remove --purge-workflow` dọn lịch
+    sử quy trình của ứng dụng gỡ.
 11. **Hạn chế đã ghi của tính năng đã có**: gửi lại liên thông lỗi (F3.12), thời hạn từng bước của quy trình không
    trừ ngày nghỉ, ngày lễ (F2.3), lịch ngày lễ âm lịch tự có thay vì người vận hành thêm mỗi năm (F4.3), chữ OCR của cả
    bản scan chứ không chỉ 3 trang đầu (F2.7), két bí mật có TLS và xoay khóa (F3.2), tự chép kho sao lưu ra ngoài máy
