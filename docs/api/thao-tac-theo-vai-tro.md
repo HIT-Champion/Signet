@@ -13,12 +13,14 @@ Ngoài ra Hasura còn lọc theo dòng (cùng đơn vị, cùng phòng, văn b�
 | `staff` (chuyên viên) | `chuyenviendt` | 39 | 31 | [`graphql/staff.graphql`](graphql/staff.graphql) |
 | `manager` (lãnh đạo phòng) | `totruongdt` | 39 | 21 | [`graphql/manager.graphql`](graphql/manager.graphql) |
 | `director` (lãnh đạo đơn vị) | `truongkhoa` | 74 | 17 | [`graphql/director.graphql`](graphql/director.graphql) |
-| `tenant_admin` (quản trị đơn vị) | `quantri` | 29 | 14 | [`graphql/tenant_admin.graphql`](graphql/tenant_admin.graphql) |
+| `tenant_admin` (quản trị đơn vị) | `quantri` | 31 | 19 | [`graphql/tenant_admin.graphql`](graphql/tenant_admin.graphql) |
 
 ## Truy vấn (`query`)
 
 | Trường | `clerk` | `staff` | `manager` | `director` | `tenant_admin` |
 |---|:-:|:-:|:-:|:-:|:-:|
+| `alertMutes` |  |  |  |  | ✓ |
+| `core_alert_recipients` |  |  |  |  | ✓ |
 | `core_app_catalog` | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `core_audit_anchors` |  |  |  | ✓ | ✓ |
 | `core_audit_anchors_aggregate` |  |  |  | ✓ | ✓ |
@@ -99,10 +101,13 @@ Ngoài ra Hasura còn lọc theo dòng (cùng đơn vị, cùng phòng, văn b�
 | Trường | `clerk` | `staff` | `manager` | `director` | `tenant_admin` |
 |---|:-:|:-:|:-:|:-:|:-:|
 | `completeTask` | ✓ | ✓ | ✓ | ✓ |  |
+| `delete_core_alert_recipients` |  |  |  |  | ✓ |
 | `delete_office_case_file_documents` |  | ✓ | ✓ |  |  |
 | `delete_office_case_file_documents_by_pk` |  | ✓ | ✓ |  |  |
 | `delete_office_document_files` |  | ✓ |  |  |  |
 | `delete_office_document_files_by_pk` |  | ✓ |  |  |  |
+| `insert_core_alert_recipients` |  |  |  |  | ✓ |
+| `insert_core_alert_recipients_one` |  |  |  |  | ✓ |
 | `insert_office_case_file_documents` |  | ✓ | ✓ |  |  |
 | `insert_office_case_file_documents_one` |  | ✓ | ✓ |  |  |
 | `insert_office_case_files` |  | ✓ | ✓ |  |  |
@@ -119,6 +124,7 @@ Ngoài ra Hasura còn lọc theo dòng (cùng đơn vị, cùng phòng, văn b�
 | `insert_office_maturity_assessments_one` |  |  |  | ✓ |  |
 | `insert_personal_items` | ✓ | ✓ | ✓ | ✓ |  |
 | `insert_personal_items_one` | ✓ | ✓ | ✓ | ✓ |  |
+| `muteAlert` |  |  |  |  | ✓ |
 | `office_close_period` |  |  |  | ✓ |  |
 | `office_grant_document_access` | ✓ |  |  | ✓ |  |
 | `office_revoke_document_access` | ✓ |  |  | ✓ |  |
@@ -126,6 +132,7 @@ Ngoài ra Hasura còn lọc theo dòng (cùng đơn vị, cùng phòng, văn b�
 | `registerIncoming` | ✓ |  |  |  |  |
 | `setMyChannel` | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `submitOutgoing` |  | ✓ |  |  |  |
+| `unmuteAlert` |  |  |  |  | ✓ |
 | `update_core_notifications` | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `update_core_notifications_by_pk` | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `update_core_notifications_many` | ✓ | ✓ | ✓ | ✓ | ✓ |

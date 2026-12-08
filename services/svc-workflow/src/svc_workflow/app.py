@@ -116,8 +116,10 @@ def create_app(
     # liên kết Zalo chỉ khi có bot
     channels = Channels.build(settings, hasura, router)
     parts.append(channels)
-    # cảnh báo vận hành (#284): Alertmanager gọi POST /ops/alerts → thông báo ops.alert cho quản trị đơn vị
-    parts.append(OpsAlerts.build(settings, hasura, notifier))
+    # cảnh báo vận hành (#284): Alertmanager gọi POST /ops/alerts → thông báo ops.alert cho người nhận quản trị đơn vị
+    # chọn (mặc định mọi quản trị đơn vị), trừ cảnh báo đơn vị đang tắt; Action tắt tạm cảnh báo theo đơn vị (#660)
+    alerts = OpsAlerts.build(settings, hasura, notifier)
+    parts.append(alerts)
     # tự động hóa Node-RED (#366): robot của flow báo người trong đơn vị theo vai trò (Action notifyFromFlow)
     parts.append(FlowNotices.build(settings, hasura, notifier))
 
@@ -178,6 +180,7 @@ def create_app(
     app.state.router = router
     app.state.office = office
     app.state.channels = channels
+    app.state.alerts = alerts
 
     @app.get("/healthz", include_in_schema=False)
     async def healthz() -> dict[str, str]:

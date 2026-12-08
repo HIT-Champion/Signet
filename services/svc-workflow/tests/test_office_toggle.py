@@ -57,10 +57,10 @@ APP_ROUTES = [("/api/workflow/{app}/forms/{form_key}", {"GET"}),
               ("/api/workflow/{app}/processes/{process_id}/files/{file_id}", {"GET"}),
               ("/api/workflow/{app}/tasks", {"GET"}), ("/api/workflow/{app}/tasks/{task_id}", {"POST"})]
 APP_PATHS = [path for path, _ in APP_ROUTES]
-# kênh SMS, Zalo người dùng tự bật (#365, subscriptions.py), cảnh báo vận hành (#284, alerts.py) và robot của flow
-# tự động hóa (#366, tu_dong.py): phần chung, luôn gắn sau cùng
+# kênh SMS, Zalo người dùng tự bật (#365, subscriptions.py), cảnh báo vận hành và tắt tạm cảnh báo (#284, #660,
+# alerts.py), robot của flow tự động hóa (#366, tu_dong.py): phần chung, luôn gắn sau cùng
 CHANNEL_ROUTES = [("/actions/channels/{name}", {"POST"}), ("/ops/alerts", {"POST"}),
-                  ("/actions/tu-dong/{name}", {"POST"})]
+                  ("/actions/alerts/{name}", {"POST"}), ("/actions/tu-dong/{name}", {"POST"})]
 CHANNEL_PATHS = [path for path, _ in CHANNEL_ROUTES]
 
 
