@@ -282,8 +282,8 @@ python3 scripts/seed.py                 # dữ liệu mẫu, lần đầu
 
 **Bản online** <https://signet.htechcs.com> chạy bản phát hành mới nhất trên máy của đội, ra Internet qua Cloudflare
 Tunnel; `.github/workflows/ban-online.yml` kiểm hằng ngày bản đó đúng thẻ mới nhất. Tài khoản dùng thử gửi kèm hồ sơ dự
-thi; repo không công khai mật khẩu. Bản online chạy `v1.6.0` cộng thay đổi của #658, chưa phát hành (`/api/status` báo
-`1.6.0-658.8674cb1`, kiểm 08/12/2026). Các tính năng chưa phát hành khác (mục "Chưa phát hành" của
+thi; repo không công khai mật khẩu. Bản online chạy `v1.6.0` cộng các thay đổi chưa phát hành đang thử, trong đó có #658
+(`/api/status` báo `1.6.0-hot.649daf7`, kiểm 08/12/2026). Các tính năng chưa phát hành khác (mục "Chưa phát hành" của
 [`CHANGELOG.md`](CHANGELOG.md)) có khi tự cài từ mã nguồn. Máy chạy bản online không có mô hình AI tại chỗ
 (`/api/status` báo trợ lý AI tắt). Từ 07/12/2026 Trường Công nghệ thông tin và Truyền thông tự khai một mô hình ngoài
 chuẩn OpenAI (#658): ở đơn vị này, câu hỏi cùng đoạn căn cứ của Hỏi đáp và lời mô tả ở trang Tạo ứng dụng gửi tới máy

@@ -1221,8 +1221,8 @@ Câu nào của QĐ cũ đã lệch với hiện trạng thì ghi ở bảng dư
 
 ### QĐ-016: Quản trị đơn vị tự chọn mô hình viết câu trả lời cho đơn vị mình
 
-> **Trạng thái:** đề xuất (#658), chưa gộp vào `develop`; làm sau `v1.6.0`. Mở rộng #430: nơi nhận câu hỏi và đoạn căn
-> cứ không còn chỉ do người vận hành đặt cho cả máy.
+> **Trạng thái:** gộp ở #673 (#658), chưa phát hành; vận hành ở `docs/van-hanh.md`, mục Mô hình riêng của từng đơn
+> vị. Mở rộng #430: nơi nhận câu hỏi và đoạn căn cứ không còn chỉ do người vận hành đặt cho cả máy.
 
 - **Bối cảnh:** mô hình viết câu trả lời (Hỏi đáp; tư vấn tạo ứng dụng, QĐ-015) đặt một lần cho cả máy trong `.env`
   (`MOC_ASK_API`, `MOC_ASK_API_URL`, `MOC_ASK_MODEL`, khóa qua két, #430). Đổi mô hình phải sửa `.env` và khởi động lại
