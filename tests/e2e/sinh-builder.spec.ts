@@ -51,8 +51,11 @@ const proposal = { ...plan, dang: 'de_xuat', loi_nhan: 'Em đề xuất ứng d�
   du_lieu_mau: ['Hội trường', 'Phòng học', 'Phòng học', 'Hội trường', 'Phòng học']
     .map((loai, i) => ({ phong: `Ví dụ ${i + 1}`, loai })) }
 
-// Nháp rpc/nhap_*: danh sách cho trước, ghi lại thân các lần lưu, xóa; failSave cho lưu lỗi 503
-async function mockDrafts(page: Page, list: unknown[], log: { saves: any[]; deletes: any[] }, failSave = false) {
+// Nháp rpc/nhap_*: danh sách cho trước, ghi lại thân các lần lưu, xóa; failSave cho lưu lỗi 503. rpc/da_tao (ứng
+// dụng đơn vị đã tạo, #662) trả apps
+async function mockDrafts(page: Page, list: unknown[], log: { saves: any[]; deletes: any[] }, failSave = false,
+  apps: unknown[] = []) {
+  await page.route('**/rest/v1/rpc/da_tao', (route) => route.fulfill({ json: { ok: true, bang: apps, loi: [] } }))
   await page.route('**/rest/v1/rpc/nhap_*', async (route) => {
     expect(route.request().method()).toBe('POST')
     expect(route.request().headers()['content-profile']).toBe('sinh_tao')
@@ -230,5 +233,73 @@ test('sinh builder: saved conversations resume with a fresh preview; deleting as
     await expect(page.getByTestId('sinh-form-preview').getByLabel('Phòng', { exact: true })).toBeVisible()
     expect(checks).toEqual([{ dac_ta: spec, mo_ta: 'Mượn phòng hội trường', thu: true }])
     await expect(page.getByTestId('sinh-accept')).toBeEnabled()
+  } finally { await page.context().close() }
+})
+
+test('sinh builder: edit a created app through rpc/sua, then remove it after typing its name', async ({ browser }) => {
+  test.skip(!PASSWORD || !TOTP_SECRET, 'requires seeded demo credentials')
+  const page = await signIn(browser, 'quantri', { otp: true })
+  try {
+    const log = { saves: [] as any[], deletes: [] as any[] }
+    const edits: any[] = []
+    const asked: any[] = []
+    const removals: any[] = []
+    await mockDrafts(page, [{ id: 'n2', tieu_de: 'Mượn phòng hội trường', cap_nhat: '2026-12-07T09:00:00Z',
+      bang: 'muon_phong' }], log, false, [{ bang: 'muon_phong', nhan: 'Mượn phòng', gioi_thieu: '', luc: '' }])
+    await page.route('**/rest/v1/rpc/dac_ta', (route) => route.fulfill({ json: { ok: true, dac_ta: spec, loi: [] } }))
+    const creates: unknown[] = []
+    await page.route('**/rest/v1/rpc/tao', (route) => {
+      creates.push(route.request().postDataJSON())
+      return route.abort()
+    })
+    await page.route('**/rest/v1/rpc/sua', (route) => {
+      expect(route.request().headers()['content-profile']).toBe('sinh_tao')
+      edits.push(route.request().postDataJSON())
+      return route.fulfill({ json: plan })
+    })
+    await page.route('**/api/sinh/tu-van', (route) => {
+      asked.push(route.request().postDataJSON())
+      return route.fulfill({ json: { ...proposal, dang: 'bao_thay_doi', thay_doi: ['Đã thêm ô «Loại phòng»'] } })
+    })
+    await page.route('**/rest/v1/rpc/xoa', (route) => {
+      removals.push(route.request().postDataJSON())
+      return route.fulfill({ json: removals.length === 1
+        ? { ok: false, loi: [{ duong: 'bang', ma: 'khong_xoa_duoc', thong_bao: 'x' }] } : { ok: true, loi: [] } })
+    })
+    await expect(page.getByRole('link', { name: 'Ứng dụng', exact: true })).toBeVisible()
+    await page.goto('/ung-dung/tao-tu-mo-ta')
+    await expect(page.getByTestId('sinh-drafts').getByTestId('sinh-edit')).toHaveCount(1)
+    await page.getByTestId('sinh-apps').getByRole('button', { name: 'Sửa ứng dụng «Mượn phòng»', exact: true }).click()
+
+    // Bản đang chạy hiện ngay, xem trước bằng rpc/sua (thu true); trợ lý nhận bang
+    await expect(page.getByTestId('sinh-editing')).toContainText('Đang sửa ứng dụng «Mượn phòng»')
+    await expect(page.getByTestId('sinh-form-preview').getByLabel('Phòng', { exact: true })).toBeVisible()
+    expect(edits[0]).toEqual({ bang: 'muon_phong', dac_ta: spec, mo_ta: '', thu: true })
+    await page.getByTestId('sinh-message').fill('Thêm ô loại phòng')
+    await page.getByTestId('sinh-consult').click()
+    await expect(page.getByTestId('sinh-changes')).toContainText('Đã thêm ô «Loại phòng»')
+    expect(asked[0]).toMatchObject({ bang: 'muon_phong', dac_ta: spec })
+    await page.getByRole('button', { name: 'Lưu thay đổi', exact: true }).click()
+    await expect(page.getByTestId('sinh-confirm')).toContainText('Lưu thay đổi cho «Mượn phòng»')
+    await page.getByRole('button', { name: 'Đồng ý, lưu ngay', exact: true }).click()
+    await expect(page.getByTestId('sinh-builder-success')).toContainText('Đã lưu thay đổi')
+    expect(edits.at(-1)).toEqual({ bang: 'muon_phong', dac_ta: spec, mo_ta: 'Thêm ô loại phòng', thu: false })
+    expect(log.saves).toHaveLength(0)                                   // trao đổi sửa không lưu nháp
+    expect(creates).toHaveLength(0)
+
+    // Gỡ: nút chỉ bật khi gõ đúng tên; lỗi của hàm hiện lời thường; gỡ xong khóa trang
+    await page.goto('/ung-dung/tao-tu-mo-ta')
+    await page.getByTestId('sinh-apps').getByTestId('sinh-edit').click()
+    await expect(page.getByTestId('sinh-editing')).toBeVisible()
+    await page.getByText('Gỡ ứng dụng', { exact: true }).click()
+    const confirm = page.getByTestId('sinh-remove-confirm')
+    await page.getByTestId('sinh-remove-name').fill('Mượn')
+    await expect(confirm).toBeDisabled()
+    await page.getByTestId('sinh-remove-name').fill('Mượn phòng')
+    await confirm.click()
+    await expect(page.getByTestId('sinh-remove-error')).toContainText('đơn vị khác đã nhập dữ liệu')
+    await confirm.click()
+    await expect(page.getByTestId('sinh-removed')).toContainText('Đã gỡ ứng dụng «Mượn phòng»')
+    expect(removals).toEqual(Array(2).fill({ bang: 'muon_phong', xac_nhan: 'Mượn phòng' }))
   } finally { await page.context().close() }
 })

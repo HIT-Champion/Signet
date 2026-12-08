@@ -2072,7 +2072,7 @@
     "recheck": "Kiểm tra và xem trước lại",
     "accept": "Tạo ứng dụng",
     "beforeCreate": "Các thao tác sẽ chạy",
-    "shared": "Cấu trúc ứng dụng dùng chung cho các đơn vị; mỗi đơn vị chỉ xem và nhập dữ liệu của mình. Hiện chưa hỗ trợ sửa ứng dụng sau khi tạo.",
+    "shared": "Cấu trúc ứng dụng dùng chung cho các đơn vị; mỗi đơn vị chỉ xem và nhập dữ liệu của mình. Sau khi tạo, anh/chị sửa được ứng dụng qua nút «Sửa ứng dụng này» ở đầu trang.",
     "sql": "Xem lệnh dự kiến (chỉ đọc)",
     "create": "Đồng ý, tạo ngay",
     "success": "Đã tạo ứng dụng",
@@ -2095,7 +2095,10 @@
       "cancelled": "Đã dừng chờ. Phản hồi đến sau sẽ không thay đổi bản hiện tại.",
       "timeout": "Chờ phản hồi quá lâu. Nội dung được giữ lại; anh/chị có thể thử lại.",
       "create_unknown": "Chưa xác định được ứng dụng đã tạo hay chưa. Hãy kiểm tra danh sách ứng dụng trước khi tạo lại; trang sẽ không tự gửi lại.",
-      "invalid_request": "Yêu cầu chưa hợp lệ. Kiểm tra nội dung và giới hạn rồi thử lại."
+      "invalid_request": "Yêu cầu chưa hợp lệ. Kiểm tra nội dung và giới hạn rồi thử lại.",
+      "app_missing": "Không mở được ứng dụng này để sửa: ứng dụng có thể đã bị gỡ hoặc không do đơn vị tạo.",
+      "save_unknown": "Chưa xác định được thay đổi đã lưu hay chưa. Hãy mở ứng dụng kiểm tra trước khi lưu lại; trang sẽ không tự gửi lại.",
+      "remove_unknown": "Chưa xác định được ứng dụng đã gỡ hay chưa. Hãy kiểm tra danh sách ứng dụng; trang sẽ không tự gửi lại."
     },
     "planError": {
       "tat": "Tính năng tạo ứng dụng đang tắt. Người vận hành cần bật trước khi sử dụng.",
@@ -2112,7 +2115,15 @@
       "csdl_tu_choi": "Cơ sở dữ liệu chưa chấp nhận yêu cầu. Liên hệ người vận hành.",
       "ten_trung": "Có hai ô trùng tên kỹ thuật. Hãy đổi một tên.",
       "other": "Đặc tả chưa được chấp nhận. Hãy điều chỉnh rồi kiểm tra lại.",
-      "ky_tu_la": "Nội dung chứa ký tự không được chấp nhận. Hãy bỏ ký tự điều khiển rồi kiểm tra lại."
+      "ky_tu_la": "Nội dung chứa ký tự không được chấp nhận. Hãy bỏ ký tự điều khiển rồi kiểm tra lại.",
+      "khong_sua_duoc": "Thay đổi này sẽ làm sai dữ liệu đã nhập (ví dụ đổi loại ô, bỏ hay đổi tên lựa chọn, bỏ ô đã có dữ liệu). Hãy nhờ trợ lý chọn cách khác, như thêm ô mới.",
+      "khong_xoa_duoc": "Chưa gỡ được: đơn vị khác đã nhập dữ liệu vào ứng dụng này, hoặc một ứng dụng khác đang liên kết tới nó.",
+      "khong_ap_dung": "Một điều kiện nhập không dùng được cho loại ô này (ví dụ giới hạn số cho ô chữ).",
+      "ngoai_khoang": "Giới hạn nhỏ nhất lớn hơn giới hạn lớn nhất, hoặc giá trị điền sẵn nằm ngoài giới hạn.",
+      "bang_khong_co": "Ứng dụng được liên kết tới không có hoặc không do đơn vị tạo.",
+      "vai_trung": "Hai bước duyệt không được giao cho cùng một vai trò.",
+      "xac_nhan_sai": "Tên gõ lại chưa đúng tên ứng dụng.",
+      "khong_co": "Không tìm thấy ứng dụng này trong các ứng dụng đơn vị đã tạo."
     },
     "resultUnknown": "Chưa rõ kết quả tạo",
     "acceptHint": "Nút này bật khi trợ lý đã đề xuất xong và biểu mẫu thử hiện ra.",
@@ -2149,6 +2160,29 @@
       "full": "Đã đủ 20 bản nháp nên cuộc trao đổi này chưa được lưu. Lần sau mở trang, hãy xóa bớt bản cũ.",
       "list": "Chưa tải được các cuộc trao đổi đã lưu.",
       "delete": "Chưa xóa được bản nháp. Thử lại sau."
+    },
+    "apps": "Ứng dụng đơn vị đã tạo",
+    "edit": "Sửa ứng dụng này",
+    "editNamed": "Sửa ứng dụng «{name}»",
+    "editing": "Đang sửa ứng dụng «{name}»",
+    "editHint": "Nói với trợ lý điều cần đổi, ví dụ thêm một ô, thêm một lựa chọn hay thêm bước duyệt. Dữ liệu đã nhập được giữ nguyên; điều gì không đổi được trợ lý sẽ nói rõ và gợi ý cách khác.",
+    "leaveEdit": "Thôi sửa",
+    "save": "Lưu thay đổi",
+    "confirmSave": "Lưu thay đổi cho «{name}»: {fields} ô thông tin, {reports} báo cáo và {prints} mẫu in?",
+    "saveNow": "Đồng ý, lưu ngay",
+    "sharedEdit": "Thay đổi áp dụng cho mọi đơn vị dùng ứng dụng này; dữ liệu đã nhập được giữ nguyên.",
+    "saving": "Đang lưu thay đổi. Vui lòng chờ kết quả và không gửi lại yêu cầu.",
+    "removing": "Đang gỡ ứng dụng. Vui lòng chờ kết quả.",
+    "saved": "Đã lưu thay đổi",
+    "savedHint": "Mở ứng dụng để dùng biểu mẫu mới. Nội dung thử trong khung xem trước không được chuyển sang.",
+    "notSaved": "Chưa lưu thay đổi",
+    "remove": {
+      "title": "Gỡ ứng dụng",
+      "hint": "Gỡ là xóa hẳn ứng dụng cùng mọi dữ liệu đơn vị đã nhập, báo cáo và mẫu in của nó; không lấy lại được. Chỉ gỡ được khi đơn vị khác chưa nhập dữ liệu và không ứng dụng nào khác liên kết tới.",
+      "label": "Gõ đúng tên «{name}» để xác nhận",
+      "button": "Gỡ hẳn ứng dụng",
+      "done": "Đã gỡ ứng dụng «{name}»",
+      "doneHint": "Ứng dụng và dữ liệu của nó không còn. Có thể tạo ứng dụng mới bất cứ lúc nào."
     }
   },
   "sessionSync": {

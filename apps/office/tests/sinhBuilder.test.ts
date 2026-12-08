@@ -19,7 +19,8 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import {
   MAX_TURNS, SINH_ERRORS, canCreateSinh, createSinhBuilder, createSummary, draftTitle, newSinhBuilder, parseSpec,
-  readAdvice, readDraft, readDrafts, readPlan, sampleReports, sinhHttpError, sinhPath, specColumns, trimHistory,
+  readAdvice, readApps, readDraft, readDrafts, readPlan, sampleReports, sinhHttpError, sinhPath, specColumns,
+  trimHistory,
 } from '../app/utils/sinhBuilder.ts'
 import { formSchema } from '../app/lib/sinh-openapi.js'
 import type { BuilderTransport, Turn } from '../app/utils/sinhBuilder.ts'
@@ -231,12 +232,17 @@ test('only a matching internal app link is accepted; model output is never used 
 })
 test('all transport and plan errors have translations in both languages', () => {
   const codes = ['tat', 'qua_han_muc', 'bang_da_co', 'thieu_don_vi', 'ten_sai', 'ten_danh_rieng',
-    'kieu_sai', 'thieu', 'qua_dai', 'lua_chon_sai', 'cot_khong_co', 'csdl_tu_choi', 'ten_trung', 'ky_tu_la', 'other']
+    'kieu_sai', 'thieu', 'qua_dai', 'lua_chon_sai', 'cot_khong_co', 'csdl_tu_choi', 'ten_trung', 'ky_tu_la', 'other',
+    'khong_sua_duoc', 'khong_xoa_duoc', 'khong_ap_dung', 'ngoai_khoang', 'bang_khong_co', 'vai_trung',
+    'xac_nhan_sai', 'khong_co']
   for (const lang of ['vi', 'en']) {
     const dict = JSON.parse(read(`../app/locales/${lang}.json`)).sinhBuilder
     for (const code of SINH_ERRORS) assert.equal(typeof dict.error[code], 'string')
     for (const code of codes) assert.equal(typeof dict.planError[code], 'string')
     for (const code of ['save', 'full', 'list', 'delete']) assert.equal(typeof dict.draftError[code], 'string')
+    for (const key of ['title', 'hint', 'label', 'button', 'done', 'doneHint']) {
+      assert.equal(typeof dict.remove[key], 'string')
+    }
     for (const key of ['title', 'purpose', 'enters', 'views', 'fields', 'reports', 'prints']) {
       assert.equal(typeof dict.card[key], 'string')
     }
@@ -482,4 +488,92 @@ test('switching account drops pending draft work of the previous account', async
   assert.equal(saves.length, 1)
   assert.equal(state.draftId, null)
   assert.deepEqual(state.history, [])
+})
+
+// #662: chế độ sửa ứng dụng đã tạo — rpc/dac_ta, rpc/sua (thu true rồi false), rpc/xoa với tên gõ lại
+const running = { phien_ban: 1, bang: 'muon_phong', nhan: { vi: 'Mượn phòng', en: 'Room loans' }, cot: [] }
+const editing: BuilderTransport = async (path, body: any) => path.endsWith('dac_ta')
+  ? (body.bang === 'muon_phong' ? { ok: true, dac_ta: running, loi: [] }
+    : { ok: false, loi: [{ duong: 'bang', ma: 'khong_co', thong_bao: 'x' }] })
+  : path.endsWith('xoa') ? (body.xac_nhan === 'Mượn phòng' ? { ok: true, loi: [] }
+    : { ok: false, loi: [{ duong: 'bang', ma: 'khong_xoa_duoc', thong_bao: 'x' }] })
+  : path.includes('tu-van') ? { ...advice(), dac_ta: running } : plan()
+
+test('created apps are listed from rpc/da_tao; bad table names are dropped', async () => {
+  assert.deepEqual(readApps({ ok: true, bang: [{ bang: 'muon_phong', nhan: 'Mượn phòng' }, { bang: 'Bad name' },
+    { bang: 'xe', nhan: '' }] }), [{ bang: 'muon_phong', nhan: 'Mượn phòng' }, { bang: 'xe', nhan: 'xe' }])
+  assert.throws(() => readApps({ ok: false }), /invalid_response/)
+  const { builder, state, calls } = setup(async () => ({ ok: true, bang: [{ bang: 'xe', nhan: 'Xe' }] }))
+  await builder.listApps()
+  assert.deepEqual(calls, [{ path: '/rest/v1/rpc/da_tao', body: {} }])
+  assert.deepEqual(state.apps, [{ bang: 'xe', nhan: 'Xe' }])
+})
+test('editing reads the running app, dry-runs and saves through rpc/sua only, and saves no draft', async () => {
+  const { builder, state, calls, saves } = setup(editing)
+  await builder.editApp('muon_phong')
+  assert.equal(state.editing, 'muon_phong')
+  assert.equal(state.editName, 'Mượn phòng')
+  assert.deepEqual(JSON.parse(state.draft), running)
+  assert.deepEqual(calls.map((c) => c.path), ['/rest/v1/rpc/dac_ta', '/rest/v1/rpc/sua'])
+  assert.deepEqual(calls[1]!.body, { bang: 'muon_phong', dac_ta: running, mo_ta: '', thu: true })
+  await builder.consult('Add a phone field')
+  assert.deepEqual(calls[2]!.body, { lich_su: state.history.slice(0, 1), dac_ta: running, bang: 'muon_phong' })
+  builder.accept()
+  await builder.create()
+  assert.deepEqual(calls.at(-1), { path: '/rest/v1/rpc/sua', body: {
+    bang: 'muon_phong', dac_ta: running, mo_ta: 'Add a phone field', thu: false } })
+  assert.equal(state.created, '/sinh/#/muon_phong')
+  assert.equal(calls.some((c) => c.path.endsWith('/rpc/tao')), false)
+  await builder.saved()
+  assert.equal(saves.length, 0)
+})
+test('an app that is not the unit\'s cannot be opened for editing', async () => {
+  const { builder, state } = setup(editing)
+  await builder.editApp('cua_khac')
+  assert.equal(state.error, 'app_missing')
+  assert.equal(state.editing, null)
+  assert.equal(state.draft, '')
+})
+test('removing needs the exact name; database refusals stay on the page; success locks the page', async () => {
+  const { builder, state, calls } = setup(async (path, body: any) => path.endsWith('xoa')
+    && body.xac_nhan === 'Mượn phòng' && calls.filter((c) => c.path.endsWith('xoa')).length === 1
+    ? { ok: false, loi: [{ duong: 'bang', ma: 'khong_xoa_duoc', thong_bao: 'x' }] } : editing(path, body,
+      AbortSignal.timeout(1000)))
+  await builder.editApp('muon_phong')
+  const before = calls.length
+  await builder.remove('Mượn')
+  assert.equal(calls.length, before) // tên chưa đúng: không gửi
+  await builder.remove(' Mượn phòng ')
+  assert.deepEqual(calls.at(-1), { path: '/rest/v1/rpc/xoa', body: { bang: 'muon_phong', xac_nhan: 'Mượn phòng' } })
+  assert.equal(state.removeError, 'khong_xoa_duoc')
+  assert.equal(state.removed, '')
+  await builder.remove('Mượn phòng')
+  assert.equal(state.removed, 'Mượn phòng')
+  assert.equal(state.removeError, '')
+  await builder.consult('More')
+  assert.equal(calls.at(-1)!.path, '/rest/v1/rpc/xoa')
+})
+test('a lost removal or save response is uncertain and never retried', async () => {
+  for (const kind of ['remove', 'save'] as const) {
+    const { builder, state, calls } = setup(async (path, body, signal) => path.endsWith('xoa')
+      || (path.endsWith('sua') && (body as any).thu === false) ? Promise.reject(new Error('network'))
+      : editing(path, body, signal))
+    await builder.editApp('muon_phong')
+    if (kind === 'remove') await builder.remove('Mượn phòng')
+    else { builder.accept(); await builder.create() }
+    assert.equal(state.error, kind === 'remove' ? 'remove_unknown' : 'save_unknown')
+    assert.equal(state.uncertain, true)
+    const sent = calls.length
+    await builder.remove('Mượn phòng')
+    await builder.create()
+    assert.equal(calls.length, sent)
+  }
+})
+test('opening a draft leaves edit mode', async () => {
+  const { builder, state, calls } = setup(editing, async (path, body: any) => path.endsWith('nhap_doc')
+    ? { ok: true, nhap: { id: body.id, lich_su: [{ vai: 'nguoi', noi_dung: 'Rooms' }], dac_ta: spec } } : { ok: true })
+  await builder.editApp('muon_phong')
+  await builder.openDraft('d1')
+  assert.equal(state.editing, null)
+  assert.equal(calls.at(-1)!.path, '/rest/v1/rpc/tao')
 })

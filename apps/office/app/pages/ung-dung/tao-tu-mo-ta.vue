@@ -38,6 +38,7 @@ const tried = ref(false)
 const conversation = ref<HTMLElement | null>(null)
 const composer = ref<HTMLTextAreaElement | null>(null)
 const confirmText = ref<HTMLElement | null>(null)
+const removeName = ref('')
 const crumb = useState<string>('sg-crumb', () => '')
 
 const builder = createSinhBuilder(state, async (path, body, signal) => {
@@ -65,7 +66,8 @@ const builder = createSinhBuilder(state, async (path, body, signal) => {
   if (!json) throw new Error('network')
   return data
 })
-const locked = computed(() => !!state.busy || !!state.created || state.uncertain)
+const locked = computed(() => !!state.busy || !!state.created || state.uncertain || !!state.removed)
+const editing = computed(() => !!state.editing)
 const hasPreview = computed(() => !!state.plan?.ok && !!state.plan.xem_truoc)
 const canAccept = computed(() => hasPreview.value && !previewFailed.value && !locked.value)
 // Phần thêm (lựa chọn, bước, ứng dụng đã có) chỉ gắn với lời trợ lý mới nhất
@@ -82,10 +84,11 @@ const card = computed(() => {
 })
 const planError = (code: string) => t(`sinhBuilder.planError.${[
   'tat', 'qua_han_muc', 'bang_da_co', 'thieu_don_vi', 'ten_sai', 'ten_danh_rieng', 'kieu_sai', 'thieu',
-  'qua_dai', 'lua_chon_sai', 'cot_khong_co', 'csdl_tu_choi', 'ten_trung', 'ky_tu_la',
+  'qua_dai', 'lua_chon_sai', 'cot_khong_co', 'csdl_tu_choi', 'ten_trung', 'ky_tu_la', 'khong_sua_duoc',
+  'khong_xoa_duoc', 'khong_ap_dung', 'ngoai_khoang', 'bang_khong_co', 'vai_trung', 'xac_nhan_sai', 'khong_co',
 ].includes(code) ? code : 'other'}`)
 const cell = (value: unknown) => typeof value === 'boolean' ? t(value ? 'sinhBuilder.yes' : 'sinhBuilder.no')
-  : value === null || value === undefined ? '' : String(value)
+  : value === null || value === undefined ? '' : Array.isArray(value) ? value.join(', ') : String(value)
 const createdLink = (item: DraftItem) => item.bang ? sinhPath(`/sinh/#/${item.bang}`, item.bang) : ''
 
 async function send() {
@@ -102,6 +105,12 @@ async function accept() {
   builder.accept()
   await nextTick()
   confirmText.value?.focus()
+}
+function startOver() {
+  builder.reset()
+  removeName.value = ''
+  void builder.listDrafts()
+  void builder.listApps()
 }
 function remove(item: DraftItem) {
   if (confirm(t('sinhBuilder.deleteConfirm', { title: item.tieu_de }))) void builder.deleteDraft(item.id)
@@ -132,7 +141,11 @@ watch(() => state.history.length, async () => {
 watch(() => `${auth.claims.value?.userId}:${auth.claims.value?.tenantId}:${auth.claims.value?.role}`, () => {
   builder.reset()
   message.value = ''
-  if (allowed.value) void builder.listDrafts()
+  removeName.value = ''
+  if (allowed.value) {
+    void builder.listDrafts()
+    void builder.listApps()
+  }
 }, { immediate: true })
 onMounted(() => { crumb.value = t('sinhBuilder.title') })
 onBeforeUnmount(() => builder.cancel(true))
@@ -147,15 +160,24 @@ onBeforeUnmount(() => builder.cancel(true))
     </p>
     <template v-else>
       <div v-if="state.created" class="sb-success" role="status" data-testid="sinh-builder-success">
-        <h2>{{ t('sinhBuilder.success') }}</h2>
-        <p>{{ t('sinhBuilder.successHint') }}</p>
+        <h2>{{ t(editing ? 'sinhBuilder.saved' : 'sinhBuilder.success') }}</h2>
+        <p>{{ t(editing ? 'sinhBuilder.savedHint' : 'sinhBuilder.successHint') }}</p>
         <a :href="state.created" class="btn-primary">{{ t('sinhBuilder.open') }}</a>
+      </div>
+      <div v-else-if="state.removed" class="sb-success" role="status" data-testid="sinh-removed">
+        <h2>{{ t('sinhBuilder.remove.done', { name: state.removed }) }}</h2>
+        <p>{{ t('sinhBuilder.remove.doneHint') }}</p>
+        <NuxtLink to="/ung-dung" class="btn-primary">{{ t('sinhBuilder.back') }}</NuxtLink>
       </div>
       <div v-else class="sb-workspace">
         <section class="sb-conversation" :aria-label="t('sinhBuilder.conversation')">
           <div ref="conversation" class="sb-messages" role="log" aria-live="polite" tabindex="0"
                :aria-label="t('sinhBuilder.conversation')">
-            <div v-if="!state.history.length" class="sb-start">
+            <div v-if="!state.history.length && editing" class="sb-start" data-testid="sinh-editing">
+              <h2>{{ t('sinhBuilder.editing', { name: state.editName || state.editing }) }}</h2>
+              <p>{{ t('sinhBuilder.editHint') }}</p>
+            </div>
+            <div v-else-if="!state.history.length" class="sb-start">
               <h2>{{ t('sinhBuilder.start') }}</h2>
               <p>{{ t('sinhBuilder.startHint') }}</p>
               <p class="sb-example">{{ t('sinhBuilder.example') }}</p>
@@ -163,9 +185,12 @@ onBeforeUnmount(() => builder.cancel(true))
                 <h3>{{ t('sinhBuilder.drafts') }}</h3>
                 <ul>
                   <li v-for="item in state.drafts" :key="item.id">
-                    <a v-if="createdLink(item)" :href="createdLink(item)">
-                      {{ t('sinhBuilder.openCreated', { title: item.tieu_de }) }}
-                    </a>
+                    <span v-if="createdLink(item)" class="sb-app-links">
+                      <a :href="createdLink(item)">{{ t('sinhBuilder.openCreated', { title: item.tieu_de }) }}</a>
+                      <button type="button" class="sb-link" :disabled="locked" data-testid="sinh-edit"
+                              :aria-label="t('sinhBuilder.editNamed', { name: item.tieu_de })"
+                              @click="builder.editApp(item.bang!)">{{ t('sinhBuilder.edit') }}</button>
+                    </span>
                     <button v-else type="button" class="sb-link" :disabled="locked" data-testid="sinh-resume"
                             @click="builder.openDraft(item.id)">
                       {{ t('sinhBuilder.resume', { title: item.tieu_de }) }}
@@ -175,6 +200,17 @@ onBeforeUnmount(() => builder.cancel(true))
                             data-testid="sinh-draft-delete" @click="remove(item)">
                       {{ t('sinhBuilder.delete') }}
                     </button>
+                  </li>
+                </ul>
+              </div>
+              <div v-if="state.apps.length" class="sb-drafts" data-testid="sinh-apps">
+                <h3>{{ t('sinhBuilder.apps') }}</h3>
+                <ul>
+                  <li v-for="item in state.apps" :key="item.bang">
+                    <a :href="`/sinh/#/${item.bang}`">{{ t('sinhBuilder.openExisting', { name: item.nhan }) }}</a>
+                    <button type="button" class="sb-link" :disabled="locked" data-testid="sinh-edit"
+                            :aria-label="t('sinhBuilder.editNamed', { name: item.nhan })"
+                            @click="builder.editApp(item.bang)">{{ t('sinhBuilder.edit') }}</button>
                   </li>
                 </ul>
               </div>
@@ -226,15 +262,18 @@ onBeforeUnmount(() => builder.cancel(true))
                       :disabled="locked" :placeholder="t('sinhBuilder.placeholder')" data-testid="sinh-message" />
             <p class="sb-privacy">{{ t('sinhBuilder.privacy') }}</p>
             <div class="sb-actions">
-              <button v-if="state.busy && state.busy !== 'create'" type="button" class="btn-secondary"
-                      @click="builder.cancel()">{{ t('sinhBuilder.cancel') }}</button>
+              <button v-if="editing" type="button" class="btn-secondary" :disabled="!!state.busy"
+                      data-testid="sinh-leave-edit" @click="startOver">{{ t('sinhBuilder.leaveEdit') }}</button>
+              <button v-if="state.busy && state.busy !== 'create' && state.busy !== 'remove'" type="button"
+                      class="btn-secondary" @click="builder.cancel()">{{ t('sinhBuilder.cancel') }}</button>
               <button type="submit" class="btn-primary" :disabled="locked || !message.trim()"
                       data-testid="sinh-consult">{{ t('sinhBuilder.send') }}</button>
             </div>
           </form>
           <p v-if="state.busy" class="sb-status" role="status" aria-live="polite" data-testid="sinh-busy">
             <WaitMark class="h-5 w-5" />
-            {{ t(state.busy === 'create' ? 'sinhBuilder.creating' : 'sinhBuilder.waiting') }}
+            {{ t(state.busy === 'remove' ? 'sinhBuilder.removing' : state.busy !== 'create' ? 'sinhBuilder.waiting'
+              : editing ? 'sinhBuilder.saving' : 'sinhBuilder.creating') }}
           </p>
           <div v-if="state.error" class="moc-state" role="alert" data-testid="sinh-error">
             {{ t(`sinhBuilder.error.${state.error}`) }}
@@ -251,7 +290,10 @@ onBeforeUnmount(() => builder.cancel(true))
         <section class="sb-preview" :aria-label="t('sinhBuilder.preview')" :aria-busy="!!state.busy">
           <div class="sb-preview-heading">
             <h2>{{ t('sinhBuilder.preview') }}</h2>
-            <span class="sb-muted">{{ t(state.uncertain ? 'sinhBuilder.resultUnknown' : 'sinhBuilder.notCreated') }}</span>
+            <span class="sb-muted">
+              {{ t(state.uncertain ? 'sinhBuilder.resultUnknown' : editing ? 'sinhBuilder.notSaved'
+                : 'sinhBuilder.notCreated') }}
+            </span>
           </div>
           <p v-if="!state.draft" class="sb-empty">{{ t('sinhBuilder.empty') }}</p>
           <template v-else>
@@ -345,23 +387,40 @@ onBeforeUnmount(() => builder.cancel(true))
             <div class="sb-confirm">
               <template v-if="!state.accepted">
                 <button type="button" class="btn-primary" :disabled="!canAccept" data-testid="sinh-accept"
-                        @click="accept">{{ t('sinhBuilder.accept') }}</button>
+                        @click="accept">{{ t(editing ? 'sinhBuilder.save' : 'sinhBuilder.accept') }}</button>
                 <p v-if="!canAccept && !locked" class="sb-muted">{{ t('sinhBuilder.acceptHint') }}</p>
               </template>
               <template v-else>
                 <p ref="confirmText" tabindex="-1" class="sb-question" data-testid="sinh-confirm">
-                  {{ t('sinhBuilder.confirmCreate', createSummary(spec, locale)) }}
+                  {{ t(editing ? 'sinhBuilder.confirmSave' : 'sinhBuilder.confirmCreate',
+                       createSummary(spec, locale)) }}
                 </p>
-                <p class="sb-muted">{{ t('sinhBuilder.shared') }}</p>
+                <p class="sb-muted">{{ t(editing ? 'sinhBuilder.sharedEdit' : 'sinhBuilder.shared') }}</p>
                 <div class="sb-actions">
                   <button type="button" class="btn-secondary" :disabled="locked" @click="state.accepted = false">
                     {{ t('sinhBuilder.notYet') }}
                   </button>
                   <button type="button" class="btn-primary" :disabled="locked" data-testid="sinh-create"
-                          @click="builder.create()">{{ t('sinhBuilder.create') }}</button>
+                          @click="builder.create()">
+                    {{ t(editing ? 'sinhBuilder.saveNow' : 'sinhBuilder.create') }}
+                  </button>
                 </div>
               </template>
             </div>
+            <details v-if="editing" class="sb-advanced sb-remove" data-testid="sinh-remove">
+              <summary>{{ t('sinhBuilder.remove.title') }}</summary>
+              <p class="sb-muted">{{ t('sinhBuilder.remove.hint') }}</p>
+              <label for="sb-remove-name">{{ t('sinhBuilder.remove.label', { name: state.editName }) }}</label>
+              <input id="sb-remove-name" v-model="removeName" class="input" autocomplete="off" :disabled="locked"
+                     data-testid="sinh-remove-name">
+              <p v-if="state.removeError" class="moc-state" role="alert" data-testid="sinh-remove-error">
+                {{ planError(state.removeError) }}
+              </p>
+              <button type="button" class="btn-secondary" data-testid="sinh-remove-confirm"
+                      :disabled="locked || removeName.trim() !== state.editName" @click="builder.remove(removeName)">
+                {{ t('sinhBuilder.remove.button') }}
+              </button>
+            </details>
           </template>
         </section>
       </div>
@@ -383,6 +442,7 @@ onBeforeUnmount(() => builder.cancel(true))
 .sb-drafts li { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding-block: 8px;
   border-bottom: 1px solid var(--rule); }
 .sb-link { text-align: left; text-decoration: underline; text-underline-offset: 3px; }
+.sb-app-links { display: flex; flex-wrap: wrap; gap: 16px; }
 .sb-message { margin-top: 16px; max-width: 92%; padding: 14px 16px; border: 1px solid var(--edge); border-radius: 12px;
   overflow-wrap: anywhere; }
 .sb-message-user { margin-left: auto; background: var(--paper); border-color: transparent; }
