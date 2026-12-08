@@ -1210,11 +1210,11 @@ Câu nào của QĐ cũ đã lệch với hiện trạng thì ghi ở bảng dư
     - sổ ghi đơn vị, người duyệt, giờ, bảng, lời mô tả, đặc tả; mỗi lệnh DDL vẫn vào `core.audit_log` qua khung.
   - **Chỉ thêm.** Bản này không sửa, không xóa ứng dụng đã tạo; việc đó vẫn của người vận hành qua Studio.
   - Chưa làm (tư vấn nói rõ trong "chưa hỗ trợ"): chọn nhiều giá trị, giá trị mặc định, min/max, luật ngày, liên kết
-    bảng, quyền theo vai, quy trình duyệt, thông báo, tệp đính kèm, trường tính toán. Chưa có trang: người dùng gọi
-    hai API trên ([`them-ung-dung.md`](them-ung-dung.md) mục 8.8).
+    bảng, quyền theo vai, quy trình duyệt, thông báo, tệp đính kèm, trường tính toán. Trang `/ung-dung/tao-tu-mo-ta`
+    (#648) gọi hai API trên; gọi thẳng thì xem [`them-ung-dung.md`](them-ung-dung.md) mục 8.8.
   - Lời mô tả đi tới mô hình qua cùng máy khách với Hỏi đáp, có che số giấy tờ, số điện thoại, email, số tài khoản;
-    **tên người và địa chỉ không được che**. Dùng API ngoài thì lời mô tả rời máy chủ; trang, khi có, phải ghi "Không
-    nhập thông tin cá nhân".
+    **tên người và địa chỉ không được che**. Dùng API ngoài thì lời mô tả rời máy chủ; trang ghi "Không nhập thông
+    tin cá nhân" và nói bộ che không che họ tên, địa chỉ.
   - Không thêm ngoại lệ WAF: e2e qua cổng thật gửi đặc tả có mẫu in 13 650 ký tự kèm dấu nháy và `--`, CRS không
     chặn (`scripts/kiem_sinh.py`).
 
