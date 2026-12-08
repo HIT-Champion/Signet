@@ -32,8 +32,9 @@ import { buocCuaToi, coTheDuyet, dongLichSu, suaDuoc, thanDuyet, trangThai } fro
 import { apps, cotNhan, filterColumns, formSchema, ganLienKet, loiSau, textColumns } from './openapi.js'
 import {
   LOI, PAGE, daSua, docThan, docTraLoi, duong, duongIn, loiIn, ngayGio, tenNguoi, toi, tongSo, trang, yeuCau,
-  yeuCauDuyet,
+  yeuCauDuyet, yeuCauSoDo,
 } from './rest.js'
+import { veSoDo } from './so-do.js'
 import { fields, mountForm, summary } from './schema-form.js'
 
 const el = (id) => document.getElementById(id)
@@ -294,14 +295,20 @@ function veDuyet(row) {
   return box
 }
 
-/** Lịch sử duyệt của một dòng, tải khi mở (GET của svc-workflow, từ lịch sử Flowable): mỗi bước một dòng. */
+/** Lịch sử duyệt của một dòng, tải khi mở (GET của svc-workflow, từ lịch sử Flowable): sơ đồ quy trình của dòng
+ *  (bước đã qua, nhánh đã đi, bước đang chờ) rồi mỗi bước một dòng. */
 function veLichSu(id) {
   const box = make('details', { className: 'lich-su' })
+  const soDo = make('div')
   const list = make('ul')
-  box.append(make('summary', { textContent: t('approval.history') }), list)
+  box.append(make('summary', { textContent: t('approval.history') }), soDo, list)
   box.addEventListener('toggle', async () => {
     if (!box.open) return
-    const kq = await gui((token) => yeuCauDuyet(token, view.bang, id))
+    const [hinh, kq] = await Promise.all([gui((token) => yeuCauSoDo(token, view.bang, id)),
+      gui((token) => yeuCauDuyet(token, view.bang, id))])
+    soDo.replaceChildren(hinh.ok && hinh.data?.diagram ? veSoDo(hinh.data.diagram, t)
+      : make('p', { className: 'ghi-chu', textContent: hinh.ok ? t('diagram.none')
+        : t('diagram.failed', { error: hinh.message }) }))
     const buoc = kq.ok && Array.isArray(kq.data) ? kq.data : []
     const chu = !kq.ok ? [t('approval.historyFailed', { error: kq.message })]
       : buoc.length ? buoc.map((b) => dongLichSu(view.form.duyet, b, ngayGio, locale()))

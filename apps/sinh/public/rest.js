@@ -147,6 +147,13 @@ export function yeuCauDuyet(token, table, id, data) {
   return [`/api/workflow/sinh/duyet/${encodeURIComponent(table)}/${encodeURIComponent(String(id))}`, init]
 }
 
+/** Sơ đồ quy trình duyệt của một dòng (#664): GET của svc-workflow → {diagram} (null khi phiên chưa chạy). */
+export function yeuCauSoDo(token, table, id) {
+  const headers = { Authorization: `Bearer ${token}`, Accept: 'application/json' }
+  return [`/api/workflow/sinh/so-do/${encodeURIComponent(table)}/${encodeURIComponent(String(id))}`,
+    { method: 'GET', headers, cache: 'no-store' }]
+}
+
 /** Trả lời → {ok: true, data} hoặc {ok: false, status, code, message} (code: mã lỗi trong JSON của PostgREST, vd
  *  57014). 403 không kèm JSON của PostgREST là WAF ở cổng chặn nội dung gửi lên, không phải thiếu quyền. */
 export function docTraLoi(status, body) {
