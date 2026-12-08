@@ -727,8 +727,12 @@ tạo qua `sinh_tao.sua`, `sinh_tao.xoa`, khi người vận hành đã bật c�
   từ chối (8.10). Không lấy lại được bảng đã gỡ bằng `sinh_tao.xoa`.
 - Bảng, cột tạo trong Studio không nằm trong git; sổ kiểm toán chỉ ghi lại các lệnh DDL. Chưa có lệnh xuất riêng
   schema `sinh`: dựng lại trên máy khác bằng `moc backup restore` cả CSDL ([`van-hanh.md`](van-hanh.md)).
-- Chưa nối quy trình duyệt, tệp đính kèm (`svc-files`), thông báo hay sự kiện của lõi (`core.app_events`) cho bảng
-  sinh.
+- Chưa nối quy trình Flowable, tệp đính kèm (`svc-files`), thông báo hay sự kiện của lõi (`core.app_events`) cho bảng
+  sinh. Bảng tạo bằng `tao` có duyệt một, hai bước trong khung (8.11).
+- Duyệt (8.11): chưa báo cho người duyệt, người duyệt tự lọc dòng Chờ duyệt. Mọi người có vai của bước trong đơn vị
+  duyệt được, chưa chia theo phòng ban. Dòng còn chờ thì mọi vai trò vẫn sửa được ô nghiệp vụ. Kết quả không hoàn
+  lại được, chỉ quản trị đơn vị sửa, xóa được dòng đã có kết quả. Phiên Studio, superuser không có claim cũng theo
+  đúng luật này. Bảng có cột `buoc_duyet` phải bật trigger `moc_duyet` (khung từ chối lệnh tắt, bỏ trigger).
 - Mọi vai trò người dùng có cùng quyền đọc, ghi trong đơn vị (khung cấp `select`, `insert`, `update`, `delete` cho
   cả năm vai trò). Muốn hẹp hơn (vd chỉ lãnh đạo sửa) thì người vận hành thêm trong Studio một policy dạng
   `RESTRICTIVE`: policy permissive thêm sau không thu hẹp được, vì `moc_mo` đã mở cả đơn vị.
@@ -1013,3 +1017,28 @@ Trang Tạo ứng dụng và trợ lý chưa có chế độ sửa, gỡ: hiện
 
 Kiểm: `db/tests/test_sinh_sua.py` (từng thay đổi được và bị từ chối, xem trước không để lại gì kể cả lựa chọn mới,
 đơn vị khác không đọc, sửa, gỡ được, hạn mức, sổ kiểm toán có lệnh DDL).
+
+### 8.11. Duyệt một, hai bước
+
+Đặc tả cho `tao` thêm khóa tùy chọn `duyet` (#664, migration `1792281605400_sinh_duyet`):
+
+```json
+"duyet": {"buoc": [{"vai": "manager", "nhan": {"vi": "Trưởng phòng duyệt", "en": "Manager"}},
+                   {"vai": "director", "nhan": {"vi": "Giám đốc duyệt"}}]}
+```
+
+- Một hoặc hai bước; vai là `manager`, `director` hay `tenant_admin`, hai bước không cùng vai (`vai_trung`).
+- Bảng có thêm cột `trang_thai` (enum Chờ duyệt, Đã duyệt, Từ chối), `buoc_duyet`, `y_kien_duyet`, `nguoi_duyet`,
+  `luc_duyet`. Năm tên này dành riêng: cột người dùng trùng tên bị từ chối (`ten_danh_rieng`). Chú thích bảng có
+  dòng `duyet: {...}` cho trang. Báo cáo nhóm theo `trang_thai` được.
+- Trigger `moc_duyet` (`sinh_khung.duyet`) đọc vai, người từ claim của token. Dòng mới luôn Chờ duyệt ở bước 1, máy
+  ghi `buoc_duyet`, `nguoi_duyet`, `luc_duyet`. Duyệt là đổi `trang_thai` (kèm `y_kien_duyet` nếu muốn): chỉ vai của
+  bước đang chờ, người tạo dòng không tự duyệt, người duyệt không sửa ô khác trong cùng lần. Đã duyệt ở bước 1 của
+  hai bước thì sang bước 2, vẫn Chờ duyệt; Từ chối kết thúc.
+- Dòng đã có kết quả chỉ quản trị đơn vị sửa, xóa được; kết quả không đổi lại được.
+- Duyệt nằm trong khung, không qua Flowable: bảng sinh đi qua PostgREST và RLS, không qua động cơ quy trình.
+- `sua` thêm duyệt được khi bảng chưa có dòng nào; đổi nhãn bước được; đổi vai, thêm bớt bước hay bỏ duyệt thì
+  `khong_sua_duoc`. `xoa` bỏ cả kiểu `<bang>_trang_thai`.
+
+Kiểm: `db/tests/test_sinh_duyet.py` (luồng hai bước, từng lần duyệt bị từ chối, đặc tả sai, khung giữ trigger, sửa
+thêm duyệt).
