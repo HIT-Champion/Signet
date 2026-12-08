@@ -7,7 +7,7 @@ Hasura Actions của Văn phòng điện tử: API nội bộ, chỉ Hasura gọ
 bằng GraphQL. Riêng /api/workflow/{app}/… (quy trình của ứng dụng cắm bằng manifest) đi qua cổng, cần token của client
 app-<tên> (docs/api/README.md).
 
-OpenAPI 3.1.0, 15 thao tác:
+OpenAPI 3.1.0, 16 thao tác:
 
 | Thao tác | Tóm tắt |
 |---|---|
@@ -22,6 +22,7 @@ OpenAPI 3.1.0, 15 thao tác:
 | `POST /api/workflow/{app}/tasks/{task_id}` | Hoàn thành một việc với dữ liệu form của việc |
 | `GET /api/workflow/sinh/duyet/{bang}/{dong}` | Lịch sử duyệt của một dòng: bước, vai, người, kết quả, ý kiến, lúc nhận, lúc xong |
 | `POST /api/workflow/sinh/duyet/{bang}/{dong}` | Duyệt hay từ chối bước đang chờ của một dòng; việc trong Flowable xong cùng lượt |
+| `GET /api/workflow/sinh/so-do/{bang}/{dong}` | Sơ đồ quy trình duyệt của một dòng: bước đã qua, nhánh đã đi, bước đang chờ |
 | `POST /actions/channels/{name}` | Kênh thông báo của chính người gọi (SMS, Zalo): myChannels, setMyChannel |
 | `POST /ops/alerts` | Nhận cảnh báo của Alertmanager → thông báo ops.alert cho quản trị đơn vị (F3.13) |
 | `POST /actions/alerts/{name}` | Tắt tạm cảnh báo vận hành cho riêng đơn vị (quản trị đơn vị, #660): alertMutes, muteAlert, unmuteAlert |
@@ -304,6 +305,27 @@ Trả về:
 | 503 | Chưa gọi được CSDL hay động cơ quy trình |  |
 | 400 | Trigger moc_duyet từ chối (vd dòng đã có kết quả) |  |
 | 403 | Không phải vai của bước đang chờ, hoặc là người tạo dòng |  |
+| 422 | Dữ liệu gửi lên sai kiểu, thiếu trường | `application/json` `HTTPValidationError` |
+
+## `GET /api/workflow/sinh/so-do/{bang}/{dong}`
+
+Sơ đồ quy trình duyệt của một dòng: bước đã qua, nhánh đã đi, bước đang chờ
+
+Tham số:
+
+| Tên | Ở | Bắt buộc | Kiểu | Mô tả |
+|---|---|:-:|---|---|
+| `bang` | đường dẫn | ✓ | `string` |  |
+| `dong` | đường dẫn | ✓ | `string` |  |
+
+Trả về:
+
+| Mã | Nghĩa | Nội dung |
+|---|---|---|
+| 200 | Thành công | `application/json` `object` |
+| 401 | Thiếu hoặc sai token, hoặc token không phải của client app-sinh |  |
+| 404 | Không có dòng này, hoặc dòng không thuộc đơn vị của người gọi |  |
+| 503 | Chưa gọi được CSDL hay động cơ quy trình |  |
 | 422 | Dữ liệu gửi lên sai kiểu, thiếu trường | `application/json` `HTTPValidationError` |
 
 ## `POST /actions/channels/{name}`
