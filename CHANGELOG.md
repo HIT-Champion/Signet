@@ -45,6 +45,8 @@ Mỗi thay đổi một dòng, kèm số issue hoặc PR trên GitHub; chi tiế
   duyệt, hộp xác nhận khi tạo, lưu, gỡ (#661).
 - Giám sát quy trình liệt kê quy trình của đơn vị kèm số phiên đang chạy, mỗi quy trình một sơ đồ; bấm phiên
   thì tô nhánh đã rẽ và bước đang chờ; quản trị đơn vị được xem (#603).
+- Mô hình riêng của đơn vị: sổ kiểm toán ghi cùng giao dịch với cấu hình, client cũ đóng sau khi lượt đang chạy
+  xong, chặn IPv4 nội bộ qua NAT64, màn Sổ kiểm toán hiện `model_host` của câu trả lời (#658).
 
 ## [1.6.0] - 2026-12-07
 

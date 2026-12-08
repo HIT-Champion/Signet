@@ -744,11 +744,15 @@ hình của đơn vị.
 - **Khóa:** chỉ ghi, không bao giờ trả về trình duyệt (trang chỉ hiện "Đã lưu khóa"). Két cấp một khóa dữ liệu, khóa
   API mã hóa AES-256-GCM với AAD gắn đơn vị, như tệp của văn bản hạn chế; bảng `core.tenant_ai` chỉ giữ khóa dữ liệu đã
   bọc và bản mã. Két không chạy thì lượt hỏi của đơn vị có mô hình riêng chạy không mô hình.
-- **Chặn SSRF:** chỉ `https://`. Mỗi lần nối, `svc-files` phân giải tên rồi nối thẳng tới IP vừa kiểm; IP phải là
-  địa chỉ công khai, trừ host ghi trong `MOC_ASK_UNIT_HOSTS` (máy chủ mô hình trong mạng của đơn vị). Không theo chuyển
-  hướng, không dùng proxy của biến môi trường; `/models` tối đa 256 KiB trong 8 giây, lượt thử tối đa 30 giây.
+- **Chặn SSRF:** chỉ `https://`. Mỗi yêu cầu, `svc-files` phân giải tên rồi gửi thẳng tới IP vừa kiểm (Host và SNI
+  giữ tên gốc, TLS kiểm chứng chỉ theo tên); IP phải là địa chỉ công khai, IPv4 nhúng trong IPv6 (kể cả NAT64
+  `64:ff9b::/96`) kiểm theo IPv4, trừ host ghi trong `MOC_ASK_UNIT_HOSTS` (máy chủ mô hình trong mạng của đơn vị).
+  Không theo chuyển hướng, không dùng proxy của biến môi trường; `/models` tối đa 256 KiB trong 8 giây, lượt thử tối
+  đa 30 giây.
 - **Dấu vết:** mỗi lần lưu hay bỏ, sổ kiểm toán ghi `ai.unit_changed` (host, mô hình, có đổi khóa không; không có
-  khóa) và lãnh đạo đơn vị nhận chuông. Dòng `assistant.answered` ghi thêm `model_host`, host đã nhận chữ. Nhật ký
+  khóa) trong cùng giao dịch với cấu hình (sổ ghi lỗi thì thay đổi không vào), lãnh đạo đơn vị nhận chuông. Dòng
+  `assistant.answered` ghi thêm `model_host`, host đã nhận chữ, hiện cả trên màn Sổ kiểm toán. Đổi cấu hình thì client
+  cũ đóng sau 5 phút, lượt đang chạy trên nó vẫn xong. Nhật ký
   `office.assist.unit_ai_failed` chỉ có đơn vị và loại lỗi, không có thân phản hồi của endpoint.
 
 ## Trang trạng thái hệ thống
