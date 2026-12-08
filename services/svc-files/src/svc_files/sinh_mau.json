@@ -1,62 +1,62 @@
 [
   {"ma": "muon_phong", "ten": "Mượn phòng, hội trường",
    "tu_khoa": ["mượn phòng", "đặt phòng", "đăng ký phòng", "hội trường", "phòng họp", "phòng học", "giảng đường"],
-   "mo_ta": "Đơn vị, lớp đăng ký mượn phòng họp, hội trường, phòng học; người phụ trách ghi kết quả.",
+   "mo_ta": "Đơn vị, lớp đăng ký mượn phòng họp, hội trường, phòng học; lãnh đạo phòng duyệt.",
    "dac_ta": {"phien_ban": 1, "bang": "muon_phong", "nhan": {"vi": "Mượn phòng", "en": "Room bookings"}, "gioi_thieu": "Mỗi dòng là một lượt đăng ký mượn phòng",
     "cot": [
-     {"ten": "phong", "nhan": {"vi": "Phòng", "en": "Room"}, "kieu": "mot_lua_chon", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": ["Hội trường", "Phòng họp", "Phòng học", "Phòng máy tính"], "goi_y": null},
-     {"ten": "don_vi_muon", "nhan": {"vi": "Đơn vị mượn", "en": "Borrowing unit"}, "kieu": "chu_ngan", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": 120, "lua_chon": null, "goi_y": "Khoa, phòng, lớp hay câu lạc bộ"},
-     {"ten": "ngay_muon", "nhan": {"vi": "Ngày mượn", "en": "Date"}, "kieu": "ngay", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": null, "goi_y": null},
-     {"ten": "buoi", "nhan": {"vi": "Buổi", "en": "Session"}, "kieu": "mot_lua_chon", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": ["Sáng", "Chiều", "Tối", "Cả ngày"], "goi_y": null},
-     {"ten": "so_nguoi", "nhan": {"vi": "Số người dự kiến", "en": "Expected attendees"}, "kieu": "so_nguyen", "bat_buoc": false, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": null, "goi_y": null},
-     {"ten": "muc_dich", "nhan": {"vi": "Mục đích", "en": "Purpose"}, "kieu": "chu_dai", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": null, "goi_y": null},
-     {"ten": "can_may_chieu", "nhan": {"vi": "Cần máy chiếu, âm thanh", "en": "Needs projector, sound"}, "kieu": "dung_sai", "bat_buoc": false, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": null, "goi_y": null},
-     {"ten": "ket_qua", "nhan": {"vi": "Kết quả xử lý", "en": "Outcome"}, "kieu": "mot_lua_chon", "bat_buoc": false, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": ["Chờ xử lý", "Đồng ý", "Không đồng ý"], "goi_y": null}
+     {"ten": "phong", "nhan": {"vi": "Phòng", "en": "Room"}, "kieu": "mot_lua_chon", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": ["Hội trường", "Phòng họp", "Phòng học", "Phòng máy tính"], "goi_y": null, "mac_dinh": null, "toi_thieu": null, "toi_da": null, "sau_cot": null, "bang_lien_ket": null},
+     {"ten": "don_vi_muon", "nhan": {"vi": "Đơn vị mượn", "en": "Borrowing unit"}, "kieu": "chu_ngan", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": 120, "lua_chon": null, "goi_y": "Khoa, phòng, lớp hay câu lạc bộ", "mac_dinh": null, "toi_thieu": null, "toi_da": null, "sau_cot": null, "bang_lien_ket": null},
+     {"ten": "ngay_muon", "nhan": {"vi": "Ngày mượn", "en": "Date"}, "kieu": "ngay", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": null, "goi_y": null, "mac_dinh": null, "toi_thieu": null, "toi_da": null, "sau_cot": null, "bang_lien_ket": null},
+     {"ten": "buoi", "nhan": {"vi": "Buổi", "en": "Session"}, "kieu": "mot_lua_chon", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": ["Sáng", "Chiều", "Tối", "Cả ngày"], "goi_y": null, "mac_dinh": null, "toi_thieu": null, "toi_da": null, "sau_cot": null, "bang_lien_ket": null},
+     {"ten": "so_nguoi", "nhan": {"vi": "Số người dự kiến", "en": "Expected attendees"}, "kieu": "so_nguyen", "bat_buoc": false, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": null, "goi_y": null, "mac_dinh": null, "toi_thieu": 1, "toi_da": null, "sau_cot": null, "bang_lien_ket": null},
+     {"ten": "muc_dich", "nhan": {"vi": "Mục đích", "en": "Purpose"}, "kieu": "chu_dai", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": null, "goi_y": null, "mac_dinh": null, "toi_thieu": null, "toi_da": null, "sau_cot": null, "bang_lien_ket": null},
+     {"ten": "thiet_bi_can", "nhan": {"vi": "Thiết bị cần", "en": "Equipment needed"}, "kieu": "nhieu_lua_chon", "bat_buoc": false, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": ["Máy chiếu", "Âm thanh", "Micro không dây", "Bảng trắng"], "goi_y": null, "mac_dinh": null, "toi_thieu": null, "toi_da": null, "sau_cot": null, "bang_lien_ket": null}
     ],
     "bao_cao": [
      {"ten": "Lượt mượn theo phòng", "nhom": "phong", "phep_tinh": "đếm", "cot_so": null, "kieu_hien": "cột"},
      {"ten": "Lượt mượn theo tháng", "nhom": "ngay_muon", "phep_tinh": "đếm", "cot_so": null, "kieu_hien": "cột"}
     ],
     "mau_in": [
-     {"ten": "Phiếu mượn phòng", "noi_dung": "# PHIẾU ĐĂNG KÝ MƯỢN PHÒNG\nĐơn vị mượn: {{don_vi_muon}}\nPhòng: {{phong}}\nNgày: {{ngay_muon}}, buổi: {{buoi}}\nSố người dự kiến: {{so_nguoi}}\nMục đích: {{muc_dich}}\nKết quả: {{ket_qua}}"}
-    ]}},
+     {"ten": "Phiếu mượn phòng", "noi_dung": "# PHIẾU ĐĂNG KÝ MƯỢN PHÒNG\nĐơn vị mượn: {{don_vi_muon}}\nPhòng: {{phong}}\nNgày: {{ngay_muon}}, buổi: {{buoi}}\nSố người dự kiến: {{so_nguoi}}\nMục đích: {{muc_dich}}\nKết quả duyệt: {{trang_thai}}"}
+    ],
+    "duyet": {"buoc": [{"vai": "manager", "nhan": {"vi": "Lãnh đạo phòng duyệt", "en": "Department head approval"}}]}}},
   {"ma": "cong_tac", "ten": "Đi công tác",
    "tu_khoa": ["công tác", "đi công tác", "công tác phí", "chuyến công tác", "hội nghị", "hội thảo", "cử đi"],
-   "mo_ta": "Giảng viên, cán bộ đăng ký đi công tác; lãnh đạo ghi ý kiến; cuối tháng tổng kinh phí.",
+   "mo_ta": "Giảng viên, cán bộ đăng ký đi công tác; trưởng bộ môn rồi trưởng khoa duyệt; cuối tháng tổng kinh phí.",
    "dac_ta": {"phien_ban": 1, "bang": "cong_tac", "nhan": {"vi": "Đi công tác", "en": "Business trips"}, "gioi_thieu": "Mỗi dòng là một chuyến công tác",
     "cot": [
-     {"ten": "nguoi_di", "nhan": {"vi": "Người đi công tác", "en": "Traveller"}, "kieu": "chu_ngan", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": 120, "lua_chon": null, "goi_y": null},
-     {"ten": "bo_mon", "nhan": {"vi": "Bộ môn, phòng", "en": "Department"}, "kieu": "chu_ngan", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": 120, "lua_chon": null, "goi_y": null},
-     {"ten": "noi_den", "nhan": {"vi": "Nơi đến", "en": "Destination"}, "kieu": "chu_ngan", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": 200, "lua_chon": null, "goi_y": null},
-     {"ten": "tu_ngay", "nhan": {"vi": "Từ ngày", "en": "From"}, "kieu": "ngay", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": null, "goi_y": null},
-     {"ten": "den_ngay", "nhan": {"vi": "Đến ngày", "en": "To"}, "kieu": "ngay", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": null, "goi_y": null},
-     {"ten": "noi_dung", "nhan": {"vi": "Nội dung công việc", "en": "Work content"}, "kieu": "chu_dai", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": null, "goi_y": null},
-     {"ten": "phuong_tien", "nhan": {"vi": "Phương tiện", "en": "Transport"}, "kieu": "mot_lua_chon", "bat_buoc": false, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": ["Xe của trường", "Ô tô thuê", "Tàu, máy bay", "Tự túc"], "goi_y": null},
-     {"ten": "kinh_phi", "nhan": {"vi": "Kinh phí dự kiến (đồng)", "en": "Estimated cost (VND)"}, "kieu": "so_thuc", "bat_buoc": false, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": null, "goi_y": null},
-     {"ten": "y_kien", "nhan": {"vi": "Ý kiến lãnh đạo", "en": "Manager's decision"}, "kieu": "mot_lua_chon", "bat_buoc": false, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": ["Chờ ý kiến", "Đồng ý", "Không đồng ý"], "goi_y": null}
+     {"ten": "nguoi_di", "nhan": {"vi": "Người đi công tác", "en": "Traveller"}, "kieu": "chu_ngan", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": 120, "lua_chon": null, "goi_y": null, "mac_dinh": null, "toi_thieu": null, "toi_da": null, "sau_cot": null, "bang_lien_ket": null},
+     {"ten": "bo_mon", "nhan": {"vi": "Bộ môn, phòng", "en": "Department"}, "kieu": "chu_ngan", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": 120, "lua_chon": null, "goi_y": null, "mac_dinh": null, "toi_thieu": null, "toi_da": null, "sau_cot": null, "bang_lien_ket": null},
+     {"ten": "noi_den", "nhan": {"vi": "Nơi đến", "en": "Destination"}, "kieu": "chu_ngan", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": 200, "lua_chon": null, "goi_y": null, "mac_dinh": null, "toi_thieu": null, "toi_da": null, "sau_cot": null, "bang_lien_ket": null},
+     {"ten": "tu_ngay", "nhan": {"vi": "Từ ngày", "en": "From"}, "kieu": "ngay", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": null, "goi_y": null, "mac_dinh": null, "toi_thieu": null, "toi_da": null, "sau_cot": null, "bang_lien_ket": null},
+     {"ten": "den_ngay", "nhan": {"vi": "Đến ngày", "en": "To"}, "kieu": "ngay", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": null, "goi_y": null, "mac_dinh": null, "toi_thieu": null, "toi_da": null, "sau_cot": "tu_ngay", "bang_lien_ket": null},
+     {"ten": "noi_dung", "nhan": {"vi": "Nội dung công việc", "en": "Work content"}, "kieu": "chu_dai", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": null, "goi_y": null, "mac_dinh": null, "toi_thieu": null, "toi_da": null, "sau_cot": null, "bang_lien_ket": null},
+     {"ten": "phuong_tien", "nhan": {"vi": "Phương tiện", "en": "Transport"}, "kieu": "mot_lua_chon", "bat_buoc": false, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": ["Xe của trường", "Ô tô thuê", "Tàu, máy bay", "Tự túc"], "goi_y": null, "mac_dinh": null, "toi_thieu": null, "toi_da": null, "sau_cot": null, "bang_lien_ket": null},
+     {"ten": "kinh_phi", "nhan": {"vi": "Kinh phí dự kiến (đồng)", "en": "Estimated cost (VND)"}, "kieu": "so_thuc", "bat_buoc": false, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": null, "goi_y": null, "mac_dinh": null, "toi_thieu": 0, "toi_da": null, "sau_cot": null, "bang_lien_ket": null}
     ],
     "bao_cao": [
      {"ten": "Kinh phí theo tháng", "nhom": "tu_ngay", "phep_tinh": "tổng", "cot_so": "kinh_phi", "kieu_hien": "cột"},
-     {"ten": "Chuyến đi theo phương tiện", "nhom": "phuong_tien", "phep_tinh": "đếm", "cot_so": null, "kieu_hien": "tròn"}
+     {"ten": "Chuyến đi theo phương tiện", "nhom": "phuong_tien", "phep_tinh": "đếm", "cot_so": null, "kieu_hien": "tròn"},
+     {"ten": "Chuyến đi theo kết quả duyệt", "nhom": "trang_thai", "phep_tinh": "đếm", "cot_so": null, "kieu_hien": "tròn"}
     ],
     "mau_in": [
-     {"ten": "Giấy đề nghị đi công tác", "noi_dung": "# GIẤY ĐỀ NGHỊ ĐI CÔNG TÁC\nNgười đi: {{nguoi_di}}\nBộ môn, phòng: {{bo_mon}}\nNơi đến: {{noi_den}}\nThời gian: từ {{tu_ngay}} đến {{den_ngay}}\nNội dung: {{noi_dung}}\nPhương tiện: {{phuong_tien}}\nKinh phí dự kiến: {{kinh_phi}} đồng\nÝ kiến lãnh đạo: {{y_kien}}"}
-    ]}},
+     {"ten": "Giấy đề nghị đi công tác", "noi_dung": "# GIẤY ĐỀ NGHỊ ĐI CÔNG TÁC\nNgười đi: {{nguoi_di}}\nBộ môn, phòng: {{bo_mon}}\nNơi đến: {{noi_den}}\nThời gian: từ {{tu_ngay}} đến {{den_ngay}}\nNội dung: {{noi_dung}}\nPhương tiện: {{phuong_tien}}\nKinh phí dự kiến: {{kinh_phi}} đồng\nKết quả duyệt: {{trang_thai}}"}
+    ],
+    "duyet": {"buoc": [{"vai": "manager", "nhan": {"vi": "Trưởng bộ môn duyệt", "en": "Head of department approval"}}, {"vai": "director", "nhan": {"vi": "Trưởng khoa duyệt", "en": "Dean approval"}}]}}},
   {"ma": "de_tai_nckh", "ten": "Đăng ký đề tài nghiên cứu khoa học",
    "tu_khoa": ["đề tài", "nghiên cứu khoa học", "nckh", "đăng ký đề tài", "đề tài sinh viên", "đề tài cấp cơ sở", "nghiên cứu"],
-   "mo_ta": "Giảng viên, sinh viên đăng ký đề tài; hội đồng ghi kết quả xét chọn; thống kê theo cấp, lĩnh vực.",
+   "mo_ta": "Giảng viên, sinh viên đăng ký đề tài; bộ môn rồi lãnh đạo khoa duyệt; thống kê theo cấp, lĩnh vực.",
    "dac_ta": {"phien_ban": 1, "bang": "de_tai_nckh", "nhan": {"vi": "Đề tài nghiên cứu", "en": "Research projects"}, "gioi_thieu": "Mỗi dòng là một đề tài đăng ký",
     "cot": [
-     {"ten": "ten_de_tai", "nhan": {"vi": "Tên đề tài", "en": "Title"}, "kieu": "chu_ngan", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": 200, "lua_chon": null, "goi_y": null},
-     {"ten": "chu_nhiem", "nhan": {"vi": "Chủ nhiệm đề tài", "en": "Principal investigator"}, "kieu": "chu_ngan", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": 120, "lua_chon": null, "goi_y": null},
-     {"ten": "cap_de_tai", "nhan": {"vi": "Cấp đề tài", "en": "Level"}, "kieu": "mot_lua_chon", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": ["Sinh viên", "Cấp khoa", "Cấp trường"], "goi_y": null},
-     {"ten": "linh_vuc", "nhan": {"vi": "Lĩnh vực", "en": "Field"}, "kieu": "mot_lua_chon", "bat_buoc": false, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": ["Kỹ thuật, công nghệ", "Kinh tế", "Khoa học xã hội", "Khoa học tự nhiên", "Ngoại ngữ"], "goi_y": null},
-     {"ten": "so_thanh_vien", "nhan": {"vi": "Số thành viên", "en": "Team size"}, "kieu": "so_nguyen", "bat_buoc": false, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": null, "goi_y": null},
-     {"ten": "thoi_gian_thang", "nhan": {"vi": "Thời gian thực hiện (tháng)", "en": "Duration (months)"}, "kieu": "so_nguyen", "bat_buoc": false, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": null, "goi_y": null},
-     {"ten": "kinh_phi", "nhan": {"vi": "Kinh phí đề xuất (đồng)", "en": "Requested budget (VND)"}, "kieu": "so_thuc", "bat_buoc": false, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": null, "goi_y": null},
-     {"ten": "tom_tat", "nhan": {"vi": "Mục tiêu, nội dung chính", "en": "Aims and content"}, "kieu": "chu_dai", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": null, "goi_y": null},
-     {"ten": "ngay_dang_ky", "nhan": {"vi": "Ngày đăng ký", "en": "Registered on"}, "kieu": "ngay", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": null, "goi_y": null},
-     {"ten": "ket_qua_xet", "nhan": {"vi": "Kết quả xét chọn", "en": "Selection result"}, "kieu": "mot_lua_chon", "bat_buoc": false, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": ["Chờ xét", "Được duyệt", "Không được duyệt"], "goi_y": null}
+     {"ten": "ten_de_tai", "nhan": {"vi": "Tên đề tài", "en": "Title"}, "kieu": "chu_ngan", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": 200, "lua_chon": null, "goi_y": null, "mac_dinh": null, "toi_thieu": null, "toi_da": null, "sau_cot": null, "bang_lien_ket": null},
+     {"ten": "chu_nhiem", "nhan": {"vi": "Chủ nhiệm đề tài", "en": "Principal investigator"}, "kieu": "chu_ngan", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": 120, "lua_chon": null, "goi_y": null, "mac_dinh": null, "toi_thieu": null, "toi_da": null, "sau_cot": null, "bang_lien_ket": null},
+     {"ten": "cap_de_tai", "nhan": {"vi": "Cấp đề tài", "en": "Level"}, "kieu": "mot_lua_chon", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": ["Sinh viên", "Cấp khoa", "Cấp trường"], "goi_y": null, "mac_dinh": null, "toi_thieu": null, "toi_da": null, "sau_cot": null, "bang_lien_ket": null},
+     {"ten": "linh_vuc", "nhan": {"vi": "Lĩnh vực", "en": "Field"}, "kieu": "mot_lua_chon", "bat_buoc": false, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": ["Kỹ thuật, công nghệ", "Kinh tế", "Khoa học xã hội", "Khoa học tự nhiên", "Ngoại ngữ"], "goi_y": null, "mac_dinh": null, "toi_thieu": null, "toi_da": null, "sau_cot": null, "bang_lien_ket": null},
+     {"ten": "so_thanh_vien", "nhan": {"vi": "Số thành viên", "en": "Team size"}, "kieu": "so_nguyen", "bat_buoc": false, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": null, "goi_y": null, "mac_dinh": null, "toi_thieu": 1, "toi_da": 20, "sau_cot": null, "bang_lien_ket": null},
+     {"ten": "thoi_gian_thang", "nhan": {"vi": "Thời gian thực hiện (tháng)", "en": "Duration (months)"}, "kieu": "so_nguyen", "bat_buoc": false, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": null, "goi_y": null, "mac_dinh": null, "toi_thieu": 1, "toi_da": 36, "sau_cot": null, "bang_lien_ket": null},
+     {"ten": "kinh_phi", "nhan": {"vi": "Kinh phí đề xuất (đồng)", "en": "Requested budget (VND)"}, "kieu": "so_thuc", "bat_buoc": false, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": null, "goi_y": null, "mac_dinh": null, "toi_thieu": 0, "toi_da": null, "sau_cot": null, "bang_lien_ket": null},
+     {"ten": "tom_tat", "nhan": {"vi": "Mục tiêu, nội dung chính", "en": "Aims and content"}, "kieu": "chu_dai", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": null, "goi_y": null, "mac_dinh": null, "toi_thieu": null, "toi_da": null, "sau_cot": null, "bang_lien_ket": null},
+     {"ten": "ngay_dang_ky", "nhan": {"vi": "Ngày đăng ký", "en": "Registered on"}, "kieu": "ngay", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": null, "goi_y": null, "mac_dinh": "hom_nay", "toi_thieu": null, "toi_da": null, "sau_cot": null, "bang_lien_ket": null}
     ],
     "bao_cao": [
      {"ten": "Số đề tài theo cấp", "nhom": "cap_de_tai", "phep_tinh": "đếm", "cot_so": null, "kieu_hien": "cột"},
@@ -64,20 +64,21 @@
     ],
     "mau_in": [
      {"ten": "Phiếu đăng ký đề tài", "noi_dung": "# PHIẾU ĐĂNG KÝ ĐỀ TÀI NGHIÊN CỨU KHOA HỌC\nTên đề tài: {{ten_de_tai}}\nChủ nhiệm: {{chu_nhiem}}\nCấp: {{cap_de_tai}}\nLĩnh vực: {{linh_vuc}}\nSố thành viên: {{so_thanh_vien}}\nThời gian: {{thoi_gian_thang}} tháng\nKinh phí đề xuất: {{kinh_phi}} đồng\n\n# Mục tiêu, nội dung\n{{tom_tat}}"}
-    ]}},
+    ],
+    "duyet": {"buoc": [{"vai": "manager", "nhan": {"vi": "Trưởng bộ môn duyệt", "en": "Head of department approval"}}, {"vai": "director", "nhan": {"vi": "Lãnh đạo khoa duyệt", "en": "Faculty approval"}}]}}},
   {"ma": "thiet_bi", "ten": "Theo dõi thiết bị, tài sản",
    "tu_khoa": ["thiết bị", "tài sản", "máy móc", "kiểm kê", "phòng thí nghiệm", "sổ thiết bị", "thanh lý"],
    "mo_ta": "Sổ thiết bị của khoa, phòng thí nghiệm: mã, vị trí, tình trạng; thống kê theo tình trạng, loại.",
    "dac_ta": {"phien_ban": 1, "bang": "thiet_bi", "nhan": {"vi": "Thiết bị", "en": "Equipment"}, "gioi_thieu": "Mỗi dòng là một thiết bị",
     "cot": [
-     {"ten": "ma_thiet_bi", "nhan": {"vi": "Mã thiết bị", "en": "Asset code"}, "kieu": "chu_ngan", "bat_buoc": true, "khong_trung": true, "do_dai_toi_da": 30, "lua_chon": null, "goi_y": null},
-     {"ten": "ten_thiet_bi", "nhan": {"vi": "Tên thiết bị", "en": "Name"}, "kieu": "chu_ngan", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": 200, "lua_chon": null, "goi_y": null},
-     {"ten": "loai", "nhan": {"vi": "Loại", "en": "Category"}, "kieu": "mot_lua_chon", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": ["Máy tính", "Máy chiếu", "Thiết bị thí nghiệm", "Bàn ghế", "Khác"], "goi_y": null},
-     {"ten": "vi_tri", "nhan": {"vi": "Vị trí đặt", "en": "Location"}, "kieu": "chu_ngan", "bat_buoc": false, "khong_trung": false, "do_dai_toi_da": 120, "lua_chon": null, "goi_y": null},
-     {"ten": "ngay_dua_vao", "nhan": {"vi": "Ngày đưa vào sử dụng", "en": "In use since"}, "kieu": "ngay", "bat_buoc": false, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": null, "goi_y": null},
-     {"ten": "nguyen_gia", "nhan": {"vi": "Nguyên giá (đồng)", "en": "Original cost (VND)"}, "kieu": "so_thuc", "bat_buoc": false, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": null, "goi_y": null},
-     {"ten": "tinh_trang", "nhan": {"vi": "Tình trạng", "en": "Condition"}, "kieu": "mot_lua_chon", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": ["Đang dùng tốt", "Hỏng, chờ sửa", "Đã thanh lý"], "goi_y": null},
-     {"ten": "ghi_chu", "nhan": {"vi": "Ghi chú", "en": "Notes"}, "kieu": "chu_dai", "bat_buoc": false, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": null, "goi_y": null}
+     {"ten": "ma_thiet_bi", "nhan": {"vi": "Mã thiết bị", "en": "Asset code"}, "kieu": "chu_ngan", "bat_buoc": true, "khong_trung": true, "do_dai_toi_da": 30, "lua_chon": null, "goi_y": null, "mac_dinh": null, "toi_thieu": null, "toi_da": null, "sau_cot": null, "bang_lien_ket": null},
+     {"ten": "ten_thiet_bi", "nhan": {"vi": "Tên thiết bị", "en": "Name"}, "kieu": "chu_ngan", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": 200, "lua_chon": null, "goi_y": null, "mac_dinh": null, "toi_thieu": null, "toi_da": null, "sau_cot": null, "bang_lien_ket": null},
+     {"ten": "loai", "nhan": {"vi": "Loại", "en": "Category"}, "kieu": "mot_lua_chon", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": ["Máy tính", "Máy chiếu", "Thiết bị thí nghiệm", "Bàn ghế", "Khác"], "goi_y": null, "mac_dinh": null, "toi_thieu": null, "toi_da": null, "sau_cot": null, "bang_lien_ket": null},
+     {"ten": "vi_tri", "nhan": {"vi": "Vị trí đặt", "en": "Location"}, "kieu": "chu_ngan", "bat_buoc": false, "khong_trung": false, "do_dai_toi_da": 120, "lua_chon": null, "goi_y": null, "mac_dinh": null, "toi_thieu": null, "toi_da": null, "sau_cot": null, "bang_lien_ket": null},
+     {"ten": "ngay_dua_vao", "nhan": {"vi": "Ngày đưa vào sử dụng", "en": "In use since"}, "kieu": "ngay", "bat_buoc": false, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": null, "goi_y": null, "mac_dinh": null, "toi_thieu": null, "toi_da": null, "sau_cot": null, "bang_lien_ket": null},
+     {"ten": "nguyen_gia", "nhan": {"vi": "Nguyên giá (đồng)", "en": "Original cost (VND)"}, "kieu": "so_thuc", "bat_buoc": false, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": null, "goi_y": null, "mac_dinh": null, "toi_thieu": 0, "toi_da": null, "sau_cot": null, "bang_lien_ket": null},
+     {"ten": "tinh_trang", "nhan": {"vi": "Tình trạng", "en": "Condition"}, "kieu": "mot_lua_chon", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": ["Đang dùng tốt", "Hỏng, chờ sửa", "Đã thanh lý"], "goi_y": null, "mac_dinh": null, "toi_thieu": null, "toi_da": null, "sau_cot": null, "bang_lien_ket": null},
+     {"ten": "ghi_chu", "nhan": {"vi": "Ghi chú", "en": "Notes"}, "kieu": "chu_dai", "bat_buoc": false, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": null, "goi_y": null, "mac_dinh": null, "toi_thieu": null, "toi_da": null, "sau_cot": null, "bang_lien_ket": null}
     ],
     "bao_cao": [
      {"ten": "Thiết bị theo tình trạng", "nhom": "tinh_trang", "phep_tinh": "đếm", "cot_so": null, "kieu_hien": "tròn"},
@@ -85,41 +86,43 @@
     ],
     "mau_in": [
      {"ten": "Lý lịch thiết bị", "noi_dung": "# LÝ LỊCH THIẾT BỊ\nMã: {{ma_thiet_bi}}\nTên: {{ten_thiet_bi}}\nLoại: {{loai}}\nVị trí: {{vi_tri}}\nNgày đưa vào sử dụng: {{ngay_dua_vao}}\nNguyên giá: {{nguyen_gia}} đồng\nTình trạng: {{tinh_trang}}\nGhi chú: {{ghi_chu}}"}
-    ]}},
+    ],
+    "duyet": null}},
   {"ma": "minh_chung", "ten": "Minh chứng kiểm định chất lượng",
    "tu_khoa": ["minh chứng", "kiểm định", "đảm bảo chất lượng", "tiêu chuẩn", "tiêu chí", "tự đánh giá", "đánh giá ngoài"],
    "mo_ta": "Danh mục minh chứng cho tự đánh giá, kiểm định: mã, tiêu chuẩn, tiêu chí, nơi lưu, tình trạng thu thập.",
    "dac_ta": {"phien_ban": 1, "bang": "minh_chung", "nhan": {"vi": "Minh chứng kiểm định", "en": "Accreditation evidence"}, "gioi_thieu": "Mỗi dòng là một minh chứng",
     "cot": [
-     {"ten": "ma_minh_chung", "nhan": {"vi": "Mã minh chứng", "en": "Evidence code"}, "kieu": "chu_ngan", "bat_buoc": true, "khong_trung": true, "do_dai_toi_da": 30, "lua_chon": null, "goi_y": "Theo cách đánh mã của hội đồng tự đánh giá"},
-     {"ten": "ten_minh_chung", "nhan": {"vi": "Tên minh chứng", "en": "Title"}, "kieu": "chu_ngan", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": 200, "lua_chon": null, "goi_y": null},
-     {"ten": "tieu_chuan", "nhan": {"vi": "Tiêu chuẩn", "en": "Standard"}, "kieu": "chu_ngan", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": 30, "lua_chon": null, "goi_y": null},
-     {"ten": "tieu_chi", "nhan": {"vi": "Tiêu chí", "en": "Criterion"}, "kieu": "chu_ngan", "bat_buoc": false, "khong_trung": false, "do_dai_toi_da": 30, "lua_chon": null, "goi_y": null},
-     {"ten": "loai_minh_chung", "nhan": {"vi": "Loại minh chứng", "en": "Kind"}, "kieu": "mot_lua_chon", "bat_buoc": false, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": ["Văn bản", "Báo cáo", "Biên bản", "Ảnh, video", "Khác"], "goi_y": null},
-     {"ten": "so_ky_hieu", "nhan": {"vi": "Số, ký hiệu", "en": "Reference number"}, "kieu": "chu_ngan", "bat_buoc": false, "khong_trung": false, "do_dai_toi_da": 60, "lua_chon": null, "goi_y": null},
-     {"ten": "ngay_ban_hanh", "nhan": {"vi": "Ngày ban hành", "en": "Issued on"}, "kieu": "ngay", "bat_buoc": false, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": null, "goi_y": null},
-     {"ten": "noi_luu", "nhan": {"vi": "Nơi lưu", "en": "Stored at"}, "kieu": "chu_ngan", "bat_buoc": false, "khong_trung": false, "do_dai_toi_da": 200, "lua_chon": null, "goi_y": null},
-     {"ten": "tinh_trang", "nhan": {"vi": "Tình trạng", "en": "Status"}, "kieu": "mot_lua_chon", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": ["Đã có", "Đang thu thập", "Còn thiếu"], "goi_y": null}
+     {"ten": "ma_minh_chung", "nhan": {"vi": "Mã minh chứng", "en": "Evidence code"}, "kieu": "chu_ngan", "bat_buoc": true, "khong_trung": true, "do_dai_toi_da": 30, "lua_chon": null, "goi_y": "Theo cách đánh mã của hội đồng tự đánh giá", "mac_dinh": null, "toi_thieu": null, "toi_da": null, "sau_cot": null, "bang_lien_ket": null},
+     {"ten": "ten_minh_chung", "nhan": {"vi": "Tên minh chứng", "en": "Title"}, "kieu": "chu_ngan", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": 200, "lua_chon": null, "goi_y": null, "mac_dinh": null, "toi_thieu": null, "toi_da": null, "sau_cot": null, "bang_lien_ket": null},
+     {"ten": "tieu_chuan", "nhan": {"vi": "Tiêu chuẩn", "en": "Standard"}, "kieu": "chu_ngan", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": 30, "lua_chon": null, "goi_y": null, "mac_dinh": null, "toi_thieu": null, "toi_da": null, "sau_cot": null, "bang_lien_ket": null},
+     {"ten": "tieu_chi", "nhan": {"vi": "Tiêu chí", "en": "Criterion"}, "kieu": "chu_ngan", "bat_buoc": false, "khong_trung": false, "do_dai_toi_da": 30, "lua_chon": null, "goi_y": null, "mac_dinh": null, "toi_thieu": null, "toi_da": null, "sau_cot": null, "bang_lien_ket": null},
+     {"ten": "loai_minh_chung", "nhan": {"vi": "Loại minh chứng", "en": "Kind"}, "kieu": "mot_lua_chon", "bat_buoc": false, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": ["Văn bản", "Báo cáo", "Biên bản", "Ảnh, video", "Khác"], "goi_y": null, "mac_dinh": null, "toi_thieu": null, "toi_da": null, "sau_cot": null, "bang_lien_ket": null},
+     {"ten": "so_ky_hieu", "nhan": {"vi": "Số, ký hiệu", "en": "Reference number"}, "kieu": "chu_ngan", "bat_buoc": false, "khong_trung": false, "do_dai_toi_da": 60, "lua_chon": null, "goi_y": null, "mac_dinh": null, "toi_thieu": null, "toi_da": null, "sau_cot": null, "bang_lien_ket": null},
+     {"ten": "ngay_ban_hanh", "nhan": {"vi": "Ngày ban hành", "en": "Issued on"}, "kieu": "ngay", "bat_buoc": false, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": null, "goi_y": null, "mac_dinh": null, "toi_thieu": null, "toi_da": null, "sau_cot": null, "bang_lien_ket": null},
+     {"ten": "noi_luu", "nhan": {"vi": "Nơi lưu", "en": "Stored at"}, "kieu": "chu_ngan", "bat_buoc": false, "khong_trung": false, "do_dai_toi_da": 200, "lua_chon": null, "goi_y": null, "mac_dinh": null, "toi_thieu": null, "toi_da": null, "sau_cot": null, "bang_lien_ket": null},
+     {"ten": "tinh_trang", "nhan": {"vi": "Tình trạng", "en": "Status"}, "kieu": "mot_lua_chon", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": ["Đã có", "Đang thu thập", "Còn thiếu"], "goi_y": null, "mac_dinh": null, "toi_thieu": null, "toi_da": null, "sau_cot": null, "bang_lien_ket": null}
     ],
     "bao_cao": [
      {"ten": "Minh chứng theo tình trạng", "nhom": "tinh_trang", "phep_tinh": "đếm", "cot_so": null, "kieu_hien": "tròn"},
      {"ten": "Minh chứng theo loại", "nhom": "loai_minh_chung", "phep_tinh": "đếm", "cot_so": null, "kieu_hien": "cột"}
     ],
     "mau_in": [
-    ]}},
+    ],
+    "duyet": null}},
   {"ma": "coi_thi", "ten": "Đăng ký coi thi",
    "tu_khoa": ["coi thi", "lịch thi", "cán bộ coi thi", "phân công coi thi", "ca thi", "kỳ thi", "giám sát thi"],
    "mo_ta": "Cán bộ đăng ký coi thi theo ngày, ca; giáo vụ xếp nhiệm vụ; thống kê lượt coi thi.",
    "dac_ta": {"phien_ban": 1, "bang": "coi_thi", "nhan": {"vi": "Đăng ký coi thi", "en": "Exam invigilation"}, "gioi_thieu": "Mỗi dòng là một lượt đăng ký coi thi",
     "cot": [
-     {"ten": "can_bo", "nhan": {"vi": "Cán bộ đăng ký", "en": "Staff member"}, "kieu": "chu_ngan", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": 120, "lua_chon": null, "goi_y": null},
-     {"ten": "bo_mon", "nhan": {"vi": "Bộ môn", "en": "Department"}, "kieu": "chu_ngan", "bat_buoc": false, "khong_trung": false, "do_dai_toi_da": 120, "lua_chon": null, "goi_y": null},
-     {"ten": "ngay_thi", "nhan": {"vi": "Ngày thi", "en": "Exam date"}, "kieu": "ngay", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": null, "goi_y": null},
-     {"ten": "ca_thi", "nhan": {"vi": "Ca thi", "en": "Session"}, "kieu": "mot_lua_chon", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": ["Ca 1", "Ca 2", "Ca 3", "Ca 4"], "goi_y": null},
-     {"ten": "hoc_phan", "nhan": {"vi": "Học phần", "en": "Course"}, "kieu": "chu_ngan", "bat_buoc": false, "khong_trung": false, "do_dai_toi_da": 200, "lua_chon": null, "goi_y": null},
-     {"ten": "phong_thi", "nhan": {"vi": "Phòng thi", "en": "Room"}, "kieu": "chu_ngan", "bat_buoc": false, "khong_trung": false, "do_dai_toi_da": 30, "lua_chon": null, "goi_y": null},
-     {"ten": "nhiem_vu", "nhan": {"vi": "Nhiệm vụ", "en": "Duty"}, "kieu": "mot_lua_chon", "bat_buoc": false, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": ["Cán bộ coi thi 1", "Cán bộ coi thi 2", "Giám sát"], "goi_y": null},
-     {"ten": "ghi_chu", "nhan": {"vi": "Ghi chú", "en": "Notes"}, "kieu": "chu_dai", "bat_buoc": false, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": null, "goi_y": null}
+     {"ten": "can_bo", "nhan": {"vi": "Cán bộ đăng ký", "en": "Staff member"}, "kieu": "chu_ngan", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": 120, "lua_chon": null, "goi_y": null, "mac_dinh": null, "toi_thieu": null, "toi_da": null, "sau_cot": null, "bang_lien_ket": null},
+     {"ten": "bo_mon", "nhan": {"vi": "Bộ môn", "en": "Department"}, "kieu": "chu_ngan", "bat_buoc": false, "khong_trung": false, "do_dai_toi_da": 120, "lua_chon": null, "goi_y": null, "mac_dinh": null, "toi_thieu": null, "toi_da": null, "sau_cot": null, "bang_lien_ket": null},
+     {"ten": "ngay_thi", "nhan": {"vi": "Ngày thi", "en": "Exam date"}, "kieu": "ngay", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": null, "goi_y": null, "mac_dinh": null, "toi_thieu": null, "toi_da": null, "sau_cot": null, "bang_lien_ket": null},
+     {"ten": "ca_thi", "nhan": {"vi": "Ca thi", "en": "Session"}, "kieu": "mot_lua_chon", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": ["Ca 1", "Ca 2", "Ca 3", "Ca 4"], "goi_y": null, "mac_dinh": null, "toi_thieu": null, "toi_da": null, "sau_cot": null, "bang_lien_ket": null},
+     {"ten": "hoc_phan", "nhan": {"vi": "Học phần", "en": "Course"}, "kieu": "chu_ngan", "bat_buoc": false, "khong_trung": false, "do_dai_toi_da": 200, "lua_chon": null, "goi_y": null, "mac_dinh": null, "toi_thieu": null, "toi_da": null, "sau_cot": null, "bang_lien_ket": null},
+     {"ten": "phong_thi", "nhan": {"vi": "Phòng thi", "en": "Room"}, "kieu": "chu_ngan", "bat_buoc": false, "khong_trung": false, "do_dai_toi_da": 30, "lua_chon": null, "goi_y": null, "mac_dinh": null, "toi_thieu": null, "toi_da": null, "sau_cot": null, "bang_lien_ket": null},
+     {"ten": "nhiem_vu", "nhan": {"vi": "Nhiệm vụ", "en": "Duty"}, "kieu": "mot_lua_chon", "bat_buoc": false, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": ["Cán bộ coi thi 1", "Cán bộ coi thi 2", "Giám sát"], "goi_y": null, "mac_dinh": null, "toi_thieu": null, "toi_da": null, "sau_cot": null, "bang_lien_ket": null},
+     {"ten": "ghi_chu", "nhan": {"vi": "Ghi chú", "en": "Notes"}, "kieu": "chu_dai", "bat_buoc": false, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": null, "goi_y": null, "mac_dinh": null, "toi_thieu": null, "toi_da": null, "sau_cot": null, "bang_lien_ket": null}
     ],
     "bao_cao": [
      {"ten": "Lượt coi thi theo ca", "nhom": "ca_thi", "phep_tinh": "đếm", "cot_so": null, "kieu_hien": "cột"},
@@ -127,38 +130,40 @@
     ],
     "mau_in": [
      {"ten": "Giấy phân công coi thi", "noi_dung": "# GIẤY PHÂN CÔNG COI THI\nCán bộ: {{can_bo}}\nBộ môn: {{bo_mon}}\nNgày thi: {{ngay_thi}}, {{ca_thi}}\nHọc phần: {{hoc_phan}}\nPhòng thi: {{phong_thi}}\nNhiệm vụ: {{nhiem_vu}}"}
-    ]}},
+    ],
+    "duyet": null}},
   {"ma": "gop_y", "ten": "Góp ý, phản hồi",
    "tu_khoa": ["góp ý", "phản hồi", "kiến nghị", "ý kiến", "hòm thư góp ý", "khiếu nại", "đề xuất"],
    "mo_ta": "Người học, cán bộ gửi góp ý theo chủ đề; đơn vị ghi tình hình xử lý và trả lời.",
    "dac_ta": {"phien_ban": 1, "bang": "gop_y", "nhan": {"vi": "Góp ý", "en": "Feedback"}, "gioi_thieu": "Mỗi dòng là một góp ý",
     "cot": [
-     {"ten": "chu_de", "nhan": {"vi": "Chủ đề", "en": "Topic"}, "kieu": "mot_lua_chon", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": ["Đào tạo", "Cơ sở vật chất", "Thủ tục hành chính", "Hoạt động sinh viên", "Khác"], "goi_y": null},
-     {"ten": "noi_dung", "nhan": {"vi": "Nội dung góp ý", "en": "Feedback"}, "kieu": "chu_dai", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": null, "goi_y": null},
-     {"ten": "muc_do", "nhan": {"vi": "Mức độ", "en": "Urgency"}, "kieu": "mot_lua_chon", "bat_buoc": false, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": ["Bình thường", "Cần xử lý sớm"], "goi_y": null},
-     {"ten": "ngay_gop_y", "nhan": {"vi": "Ngày góp ý", "en": "Date"}, "kieu": "ngay", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": null, "goi_y": null},
-     {"ten": "lien_he", "nhan": {"vi": "Cách liên hệ lại (nếu muốn)", "en": "Contact (optional)"}, "kieu": "chu_ngan", "bat_buoc": false, "khong_trung": false, "do_dai_toi_da": 200, "lua_chon": null, "goi_y": null},
-     {"ten": "xu_ly", "nhan": {"vi": "Tình hình xử lý", "en": "Handling"}, "kieu": "mot_lua_chon", "bat_buoc": false, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": ["Chưa xử lý", "Đang xử lý", "Đã trả lời"], "goi_y": null},
-     {"ten": "tra_loi", "nhan": {"vi": "Trả lời", "en": "Reply"}, "kieu": "chu_dai", "bat_buoc": false, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": null, "goi_y": null}
+     {"ten": "chu_de", "nhan": {"vi": "Chủ đề", "en": "Topic"}, "kieu": "mot_lua_chon", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": ["Đào tạo", "Cơ sở vật chất", "Thủ tục hành chính", "Hoạt động sinh viên", "Khác"], "goi_y": null, "mac_dinh": null, "toi_thieu": null, "toi_da": null, "sau_cot": null, "bang_lien_ket": null},
+     {"ten": "noi_dung", "nhan": {"vi": "Nội dung góp ý", "en": "Feedback"}, "kieu": "chu_dai", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": null, "goi_y": null, "mac_dinh": null, "toi_thieu": null, "toi_da": null, "sau_cot": null, "bang_lien_ket": null},
+     {"ten": "muc_do", "nhan": {"vi": "Mức độ", "en": "Urgency"}, "kieu": "mot_lua_chon", "bat_buoc": false, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": ["Bình thường", "Cần xử lý sớm"], "goi_y": null, "mac_dinh": null, "toi_thieu": null, "toi_da": null, "sau_cot": null, "bang_lien_ket": null},
+     {"ten": "ngay_gop_y", "nhan": {"vi": "Ngày góp ý", "en": "Date"}, "kieu": "ngay", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": null, "goi_y": null, "mac_dinh": "hom_nay", "toi_thieu": null, "toi_da": null, "sau_cot": null, "bang_lien_ket": null},
+     {"ten": "lien_he", "nhan": {"vi": "Cách liên hệ lại (nếu muốn)", "en": "Contact (optional)"}, "kieu": "chu_ngan", "bat_buoc": false, "khong_trung": false, "do_dai_toi_da": 200, "lua_chon": null, "goi_y": null, "mac_dinh": null, "toi_thieu": null, "toi_da": null, "sau_cot": null, "bang_lien_ket": null},
+     {"ten": "xu_ly", "nhan": {"vi": "Tình hình xử lý", "en": "Handling"}, "kieu": "mot_lua_chon", "bat_buoc": false, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": ["Chưa xử lý", "Đang xử lý", "Đã trả lời"], "goi_y": null, "mac_dinh": null, "toi_thieu": null, "toi_da": null, "sau_cot": null, "bang_lien_ket": null},
+     {"ten": "tra_loi", "nhan": {"vi": "Trả lời", "en": "Reply"}, "kieu": "chu_dai", "bat_buoc": false, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": null, "goi_y": null, "mac_dinh": null, "toi_thieu": null, "toi_da": null, "sau_cot": null, "bang_lien_ket": null}
     ],
     "bao_cao": [
      {"ten": "Góp ý theo chủ đề", "nhom": "chu_de", "phep_tinh": "đếm", "cot_so": null, "kieu_hien": "tròn"},
      {"ten": "Góp ý theo tháng", "nhom": "ngay_gop_y", "phep_tinh": "đếm", "cot_so": null, "kieu_hien": "cột"}
     ],
     "mau_in": [
-    ]}},
+    ],
+    "duyet": null}},
   {"ma": "bao_hong", "ten": "Báo hỏng cơ sở vật chất",
    "tu_khoa": ["báo hỏng", "sửa chữa", "hư hỏng", "cơ sở vật chất", "bảo trì", "sự cố", "hỏng máy", "máy hỏng"],
    "mo_ta": "Báo hỏng điện, nước, máy chiếu, bàn ghế theo vị trí; tổ quản trị ghi tình trạng, chi phí sửa.",
    "dac_ta": {"phien_ban": 1, "bang": "bao_hong", "nhan": {"vi": "Báo hỏng", "en": "Repair requests"}, "gioi_thieu": "Mỗi dòng là một lần báo hỏng",
     "cot": [
-     {"ten": "vi_tri", "nhan": {"vi": "Vị trí (nhà, phòng)", "en": "Location"}, "kieu": "chu_ngan", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": 120, "lua_chon": null, "goi_y": null},
-     {"ten": "hang_muc", "nhan": {"vi": "Hạng mục", "en": "Category"}, "kieu": "mot_lua_chon", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": ["Điện", "Nước", "Máy chiếu, âm thanh", "Máy tính, mạng", "Bàn ghế, cửa", "Khác"], "goi_y": null},
-     {"ten": "mo_ta_hong", "nhan": {"vi": "Mô tả hư hỏng", "en": "Description"}, "kieu": "chu_dai", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": null, "goi_y": null},
-     {"ten": "muc_do", "nhan": {"vi": "Mức độ", "en": "Urgency"}, "kieu": "mot_lua_chon", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": ["Bình thường", "Khẩn cấp"], "goi_y": null},
-     {"ten": "ngay_bao", "nhan": {"vi": "Ngày báo", "en": "Reported on"}, "kieu": "ngay", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": null, "goi_y": null},
-     {"ten": "tinh_trang", "nhan": {"vi": "Tình trạng xử lý", "en": "Status"}, "kieu": "mot_lua_chon", "bat_buoc": false, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": ["Mới báo", "Đang sửa", "Đã sửa xong", "Không sửa được"], "goi_y": null},
-     {"ten": "chi_phi", "nhan": {"vi": "Chi phí sửa (đồng)", "en": "Repair cost (VND)"}, "kieu": "so_thuc", "bat_buoc": false, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": null, "goi_y": null}
+     {"ten": "vi_tri", "nhan": {"vi": "Vị trí (nhà, phòng)", "en": "Location"}, "kieu": "chu_ngan", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": 120, "lua_chon": null, "goi_y": null, "mac_dinh": null, "toi_thieu": null, "toi_da": null, "sau_cot": null, "bang_lien_ket": null},
+     {"ten": "hang_muc", "nhan": {"vi": "Hạng mục", "en": "Category"}, "kieu": "mot_lua_chon", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": ["Điện", "Nước", "Máy chiếu, âm thanh", "Máy tính, mạng", "Bàn ghế, cửa", "Khác"], "goi_y": null, "mac_dinh": null, "toi_thieu": null, "toi_da": null, "sau_cot": null, "bang_lien_ket": null},
+     {"ten": "mo_ta_hong", "nhan": {"vi": "Mô tả hư hỏng", "en": "Description"}, "kieu": "chu_dai", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": null, "goi_y": null, "mac_dinh": null, "toi_thieu": null, "toi_da": null, "sau_cot": null, "bang_lien_ket": null},
+     {"ten": "muc_do", "nhan": {"vi": "Mức độ", "en": "Urgency"}, "kieu": "mot_lua_chon", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": ["Bình thường", "Khẩn cấp"], "goi_y": null, "mac_dinh": "Bình thường", "toi_thieu": null, "toi_da": null, "sau_cot": null, "bang_lien_ket": null},
+     {"ten": "ngay_bao", "nhan": {"vi": "Ngày báo", "en": "Reported on"}, "kieu": "ngay", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": null, "goi_y": null, "mac_dinh": "hom_nay", "toi_thieu": null, "toi_da": null, "sau_cot": null, "bang_lien_ket": null},
+     {"ten": "tinh_trang", "nhan": {"vi": "Tình trạng xử lý", "en": "Status"}, "kieu": "mot_lua_chon", "bat_buoc": false, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": ["Mới báo", "Đang sửa", "Đã sửa xong", "Không sửa được"], "goi_y": null, "mac_dinh": null, "toi_thieu": null, "toi_da": null, "sau_cot": null, "bang_lien_ket": null},
+     {"ten": "chi_phi", "nhan": {"vi": "Chi phí sửa (đồng)", "en": "Repair cost (VND)"}, "kieu": "so_thuc", "bat_buoc": false, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": null, "goi_y": null, "mac_dinh": null, "toi_thieu": 0, "toi_da": null, "sau_cot": null, "bang_lien_ket": null}
     ],
     "bao_cao": [
      {"ten": "Sự cố theo hạng mục", "nhom": "hang_muc", "phep_tinh": "đếm", "cot_so": null, "kieu_hien": "cột"},
@@ -167,21 +172,22 @@
     ],
     "mau_in": [
      {"ten": "Phiếu báo hỏng", "noi_dung": "# PHIẾU BÁO HỎNG\nVị trí: {{vi_tri}}\nHạng mục: {{hang_muc}}\nMức độ: {{muc_do}}\nNgày báo: {{ngay_bao}}\n\n# Mô tả\n{{mo_ta_hong}}\n\nTình trạng: {{tinh_trang}}"}
-    ]}},
+    ],
+    "duyet": null}},
   {"ma": "dang_ky_xe", "ten": "Đăng ký sử dụng xe",
    "tu_khoa": ["đăng ký xe", "xe ô tô", "điều xe", "xe công", "mượn xe", "xe đưa đón", "sử dụng xe"],
    "mo_ta": "Đơn vị đăng ký xe của trường cho chuyến đi; tổ xe ghi kết quả bố trí; thống kê theo tháng, loại xe.",
    "dac_ta": {"phien_ban": 1, "bang": "dang_ky_xe", "nhan": {"vi": "Đăng ký xe", "en": "Vehicle requests"}, "gioi_thieu": "Mỗi dòng là một lượt đăng ký xe",
     "cot": [
-     {"ten": "don_vi", "nhan": {"vi": "Đơn vị đăng ký", "en": "Requesting unit"}, "kieu": "chu_ngan", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": 120, "lua_chon": null, "goi_y": null},
-     {"ten": "ngay_di", "nhan": {"vi": "Ngày đi", "en": "Date"}, "kieu": "ngay", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": null, "goi_y": null},
-     {"ten": "gio_xuat_phat", "nhan": {"vi": "Giờ xuất phát", "en": "Departure time"}, "kieu": "chu_ngan", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": 20, "lua_chon": null, "goi_y": "Ví dụ 7 giờ 30"},
-     {"ten": "diem_don", "nhan": {"vi": "Điểm đón", "en": "Pick-up point"}, "kieu": "chu_ngan", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": 200, "lua_chon": null, "goi_y": null},
-     {"ten": "noi_den", "nhan": {"vi": "Nơi đến", "en": "Destination"}, "kieu": "chu_ngan", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": 200, "lua_chon": null, "goi_y": null},
-     {"ten": "so_nguoi", "nhan": {"vi": "Số người đi", "en": "Passengers"}, "kieu": "so_nguyen", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": null, "goi_y": null},
-     {"ten": "muc_dich", "nhan": {"vi": "Mục đích chuyến đi", "en": "Purpose"}, "kieu": "chu_dai", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": null, "goi_y": null},
-     {"ten": "loai_xe", "nhan": {"vi": "Loại xe", "en": "Vehicle"}, "kieu": "mot_lua_chon", "bat_buoc": false, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": ["Xe 4 chỗ", "Xe 7 chỗ", "Xe 16 chỗ", "Xe 29 chỗ trở lên"], "goi_y": null},
-     {"ten": "ket_qua", "nhan": {"vi": "Kết quả bố trí", "en": "Outcome"}, "kieu": "mot_lua_chon", "bat_buoc": false, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": ["Chờ bố trí", "Đã bố trí xe", "Không bố trí được"], "goi_y": null}
+     {"ten": "don_vi", "nhan": {"vi": "Đơn vị đăng ký", "en": "Requesting unit"}, "kieu": "chu_ngan", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": 120, "lua_chon": null, "goi_y": null, "mac_dinh": null, "toi_thieu": null, "toi_da": null, "sau_cot": null, "bang_lien_ket": null},
+     {"ten": "ngay_di", "nhan": {"vi": "Ngày đi", "en": "Date"}, "kieu": "ngay", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": null, "goi_y": null, "mac_dinh": null, "toi_thieu": null, "toi_da": null, "sau_cot": null, "bang_lien_ket": null},
+     {"ten": "gio_xuat_phat", "nhan": {"vi": "Giờ xuất phát", "en": "Departure time"}, "kieu": "chu_ngan", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": 20, "lua_chon": null, "goi_y": "Ví dụ 7 giờ 30", "mac_dinh": null, "toi_thieu": null, "toi_da": null, "sau_cot": null, "bang_lien_ket": null},
+     {"ten": "diem_don", "nhan": {"vi": "Điểm đón", "en": "Pick-up point"}, "kieu": "chu_ngan", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": 200, "lua_chon": null, "goi_y": null, "mac_dinh": null, "toi_thieu": null, "toi_da": null, "sau_cot": null, "bang_lien_ket": null},
+     {"ten": "noi_den", "nhan": {"vi": "Nơi đến", "en": "Destination"}, "kieu": "chu_ngan", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": 200, "lua_chon": null, "goi_y": null, "mac_dinh": null, "toi_thieu": null, "toi_da": null, "sau_cot": null, "bang_lien_ket": null},
+     {"ten": "so_nguoi", "nhan": {"vi": "Số người đi", "en": "Passengers"}, "kieu": "so_nguyen", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": null, "goi_y": null, "mac_dinh": null, "toi_thieu": 1, "toi_da": 60, "sau_cot": null, "bang_lien_ket": null},
+     {"ten": "muc_dich", "nhan": {"vi": "Mục đích chuyến đi", "en": "Purpose"}, "kieu": "chu_dai", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": null, "goi_y": null, "mac_dinh": null, "toi_thieu": null, "toi_da": null, "sau_cot": null, "bang_lien_ket": null},
+     {"ten": "loai_xe", "nhan": {"vi": "Loại xe", "en": "Vehicle"}, "kieu": "mot_lua_chon", "bat_buoc": false, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": ["Xe 4 chỗ", "Xe 7 chỗ", "Xe 16 chỗ", "Xe 29 chỗ trở lên"], "goi_y": null, "mac_dinh": null, "toi_thieu": null, "toi_da": null, "sau_cot": null, "bang_lien_ket": null},
+     {"ten": "ket_qua", "nhan": {"vi": "Kết quả bố trí", "en": "Outcome"}, "kieu": "mot_lua_chon", "bat_buoc": false, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": ["Chờ bố trí", "Đã bố trí xe", "Không bố trí được"], "goi_y": null, "mac_dinh": null, "toi_thieu": null, "toi_da": null, "sau_cot": null, "bang_lien_ket": null}
     ],
     "bao_cao": [
      {"ten": "Chuyến xe theo tháng", "nhom": "ngay_di", "phep_tinh": "đếm", "cot_so": null, "kieu_hien": "cột"},
@@ -189,19 +195,20 @@
     ],
     "mau_in": [
      {"ten": "Phiếu đăng ký xe", "noi_dung": "# PHIẾU ĐĂNG KÝ SỬ DỤNG XE\nĐơn vị: {{don_vi}}\nNgày đi: {{ngay_di}}, xuất phát {{gio_xuat_phat}}\nĐiểm đón: {{diem_don}}\nNơi đến: {{noi_den}}\nSố người: {{so_nguoi}}\nLoại xe: {{loai_xe}}\nMục đích: {{muc_dich}}"}
-    ]}},
+    ],
+    "duyet": null}},
   {"ma": "khen_thuong", "ten": "Đề nghị khen thưởng",
    "tu_khoa": ["khen thưởng", "thi đua", "danh hiệu", "bằng khen", "giấy khen", "chiến sĩ thi đua", "lao động tiên tiến"],
    "mo_ta": "Đơn vị lập danh sách đề nghị khen thưởng cuối năm học; hội đồng thi đua ghi kết quả xét.",
    "dac_ta": {"phien_ban": 1, "bang": "khen_thuong", "nhan": {"vi": "Đề nghị khen thưởng", "en": "Award nominations"}, "gioi_thieu": "Mỗi dòng là một đề nghị khen thưởng",
     "cot": [
-     {"ten": "doi_tuong", "nhan": {"vi": "Cá nhân hay tập thể", "en": "Individual or team"}, "kieu": "mot_lua_chon", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": ["Cá nhân", "Tập thể"], "goi_y": null},
-     {"ten": "duoc_de_nghi", "nhan": {"vi": "Cá nhân, tập thể được đề nghị", "en": "Nominee"}, "kieu": "chu_ngan", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": 200, "lua_chon": null, "goi_y": null},
-     {"ten": "hinh_thuc", "nhan": {"vi": "Hình thức, danh hiệu", "en": "Award"}, "kieu": "mot_lua_chon", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": ["Giấy khen", "Bằng khen", "Lao động tiên tiến", "Chiến sĩ thi đua cơ sở", "Tập thể lao động xuất sắc"], "goi_y": null},
-     {"ten": "nam_hoc", "nhan": {"vi": "Năm học", "en": "School year"}, "kieu": "chu_ngan", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": 20, "lua_chon": null, "goi_y": "Ví dụ 2025-2026"},
-     {"ten": "thanh_tich", "nhan": {"vi": "Tóm tắt thành tích", "en": "Achievements"}, "kieu": "chu_dai", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": null, "goi_y": null},
-     {"ten": "ngay_de_nghi", "nhan": {"vi": "Ngày đề nghị", "en": "Nominated on"}, "kieu": "ngay", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": null, "goi_y": null},
-     {"ten": "ket_qua", "nhan": {"vi": "Kết quả xét", "en": "Result"}, "kieu": "mot_lua_chon", "bat_buoc": false, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": ["Chờ xét", "Được công nhận", "Không được công nhận"], "goi_y": null}
+     {"ten": "doi_tuong", "nhan": {"vi": "Cá nhân hay tập thể", "en": "Individual or team"}, "kieu": "mot_lua_chon", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": ["Cá nhân", "Tập thể"], "goi_y": null, "mac_dinh": null, "toi_thieu": null, "toi_da": null, "sau_cot": null, "bang_lien_ket": null},
+     {"ten": "duoc_de_nghi", "nhan": {"vi": "Cá nhân, tập thể được đề nghị", "en": "Nominee"}, "kieu": "chu_ngan", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": 200, "lua_chon": null, "goi_y": null, "mac_dinh": null, "toi_thieu": null, "toi_da": null, "sau_cot": null, "bang_lien_ket": null},
+     {"ten": "hinh_thuc", "nhan": {"vi": "Hình thức, danh hiệu", "en": "Award"}, "kieu": "mot_lua_chon", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": ["Giấy khen", "Bằng khen", "Lao động tiên tiến", "Chiến sĩ thi đua cơ sở", "Tập thể lao động xuất sắc"], "goi_y": null, "mac_dinh": null, "toi_thieu": null, "toi_da": null, "sau_cot": null, "bang_lien_ket": null},
+     {"ten": "nam_hoc", "nhan": {"vi": "Năm học", "en": "School year"}, "kieu": "chu_ngan", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": 20, "lua_chon": null, "goi_y": "Ví dụ 2025-2026", "mac_dinh": null, "toi_thieu": null, "toi_da": null, "sau_cot": null, "bang_lien_ket": null},
+     {"ten": "thanh_tich", "nhan": {"vi": "Tóm tắt thành tích", "en": "Achievements"}, "kieu": "chu_dai", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": null, "goi_y": null, "mac_dinh": null, "toi_thieu": null, "toi_da": null, "sau_cot": null, "bang_lien_ket": null},
+     {"ten": "ngay_de_nghi", "nhan": {"vi": "Ngày đề nghị", "en": "Nominated on"}, "kieu": "ngay", "bat_buoc": true, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": null, "goi_y": null, "mac_dinh": "hom_nay", "toi_thieu": null, "toi_da": null, "sau_cot": null, "bang_lien_ket": null},
+     {"ten": "ket_qua", "nhan": {"vi": "Kết quả xét", "en": "Result"}, "kieu": "mot_lua_chon", "bat_buoc": false, "khong_trung": false, "do_dai_toi_da": null, "lua_chon": ["Chờ xét", "Được công nhận", "Không được công nhận"], "goi_y": null, "mac_dinh": null, "toi_thieu": null, "toi_da": null, "sau_cot": null, "bang_lien_ket": null}
     ],
     "bao_cao": [
      {"ten": "Đề nghị theo hình thức", "nhom": "hinh_thuc", "phep_tinh": "đếm", "cot_so": null, "kieu_hien": "cột"},
@@ -209,5 +216,6 @@
     ],
     "mau_in": [
      {"ten": "Phiếu đề nghị khen thưởng", "noi_dung": "# PHIẾU ĐỀ NGHỊ KHEN THƯỞNG\nNăm học: {{nam_hoc}}\nĐối tượng: {{doi_tuong}}\nĐề nghị cho: {{duoc_de_nghi}}\nHình thức: {{hinh_thuc}}\n\n# Tóm tắt thành tích\n{{thanh_tich}}"}
-    ]}}
+    ],
+    "duyet": null}}
 ]

@@ -12,9 +12,10 @@ Hợp đồng API và công cụ của trợ lý: [Thêm ứng dụng](them-ung-
    bộ che chưa che họ tên và địa chỉ. Mỗi lời nhắn 1–4.000 ký tự. Khi chờ mô hình có thể bấm **Dừng chờ**; kết quả
    đến muộn không thay bản hiện tại.
 2. Trợ lý hỏi từng câu, kèm 2–4 lựa chọn bấm được và ô **Khác…** để tự gõ. Nếu đơn vị đã có ứng dụng giống yêu cầu,
-   trang hiện **Đã có sẵn** kèm đường mở (chỉ đường nội bộ). Việc chưa hỗ trợ (ví dụ duyệt nhiều bước) được nói kèm
-   cách làm tạm và hỏi **Có/Không**; chỉ hiện như lưu ý, không phải lỗi. Dòng mờ dưới lời trợ lý cho biết các bước
-   trợ lý đã làm trong lượt.
+   trang hiện **Đã có sẵn** kèm đường mở (chỉ đường nội bộ). Cần ai đó duyệt thì trợ lý đề xuất duyệt một hay hai bước
+   (lãnh đạo phòng, lãnh đạo đơn vị, quản trị đơn vị); trợ lý cũng đề xuất giá trị điền sẵn, giới hạn số, ngày không
+   trước ngày khác, chọn nhiều. Việc chưa hỗ trợ (ví dụ tệp đính kèm) được nói kèm cách làm tạm và hỏi **Có/Không**;
+   chỉ hiện như lưu ý, không phải lỗi. Dòng mờ dưới lời trợ lý cho biết các bước trợ lý đã làm trong lượt.
 3. Khi có đề xuất, khung **Xem trước ứng dụng** hiện: thẻ **Tóm tắt ứng dụng** bằng lời thường (mục đích, ai nhập,
    ai xem, thông tin cần ghi, báo cáo, mẫu in), **Đã thay đổi** so với lượt trước, **Biểu mẫu thử**, **Danh sách mẫu**
    và **Báo cáo mẫu** với số liệu giả. Biểu mẫu thử dùng đúng bộ đổi OpenAPI và bộ vẽ form của `/sinh`; giá trị nhập
@@ -52,8 +53,9 @@ Luật WAF đã nới cho 40 lượt và cho thân `rpc/nhap_luu` (#661) nhưng 
 thoại, đặc tả và mẫu in. Trang xử lý được lỗi cổng nhưng không thay cấu hình để khắc phục.
 Không coi kiểm thử giao diện giả lập là bằng chứng đã chạy mô hình thật qua cổng thành công.
 
-Một ứng dụng là một bảng, có thể kèm báo cáo và mẫu in theo app-spec v1. Chưa có quy trình duyệt, tệp đính kèm,
-quan hệ bảng, trường tính toán hoặc sửa ứng dụng đã tạo; trợ lý chỉ đề xuất cách làm tạm. Cấu trúc dùng chung mọi
+Một ứng dụng là một bảng, có thể kèm báo cáo, mẫu in, luật cột và duyệt một, hai bước theo app-spec v1. Chưa có
+duyệt quá hai bước, quyền xem, sửa khác nhau theo vai trò, tệp đính kèm, trường tính toán hoặc sửa ứng dụng đã tạo;
+trợ lý chỉ đề xuất cách làm tạm. Cấu trúc dùng chung mọi
 đơn vị; mỗi đơn vị chỉ xem, nhập dữ liệu của mình theo RLS. Trang này không thay thế Studio hoặc công cụ thiết kế
 một hệ thống nhiều bảng.
 

@@ -309,10 +309,10 @@ def test_changes_are_listed_against_the_spec_sent(consult):
 
 def test_workaround_offers_yes_or_no(consult):
     make, token = consult
-    app, _, rest = make([answer("cach_tam", "Chưa có duyệt nhiều bước. Em thêm ô Tình trạng duyệt, được không?",
-                                lua_chon=[{"nhan": "Ừ", "gia_tri": "u"}], chua_ho_tro=["duyệt nhiều bước"])], [])
+    app, _, rest = make([answer("cach_tam", "Chưa có tệp đính kèm. Em thêm ô Đường dẫn tài liệu, được không?",
+                                lua_chon=[{"nhan": "Ừ", "gia_tri": "u"}], chua_ho_tro=["tệp đính kèm"])], [])
     out = post(app, token(role="tenant_admin"), LATER).json()
-    assert out["dang"] == "cach_tam" and out["chua_ho_tro"] == ["duyệt nhiều bước"]
+    assert out["dang"] == "cach_tam" and out["chua_ho_tro"] == ["tệp đính kèm"]
     assert out["lua_chon"] == [{"nhan": "Đồng ý", "gia_tri": "dong_y"}, {"nhan": "Không", "gia_tri": "khong"}]
     assert out["ok"] is None and rest.calls == []
 
@@ -378,3 +378,22 @@ def test_format_is_strict_everywhere():
     for schema in (sinh_tu_van.FORMAT, sinh_tu_van.STEP, sinh_tu_van.STEP_TRA_LOI):
         assert schema["type"] == "object"
         walk(schema)
+
+
+def test_prompt_knows_rules_and_real_approval():
+    """#663, #664: luật cột và duyệt một, hai bước có thật, không còn trong "chưa hỗ trợ"; không gợi ô duyệt tự làm;
+    quyền theo vai trò vẫn chưa có (RLS theo đơn vị)."""
+    unsupported = sinh_tu_van.KHUNG.split("CHƯA hỗ trợ")[1].split("Quy tắc")[0]
+    for gone in ("chọn nhiều", "mặc định", "min/max", "luật ngày", "liên kết", "duyệt nhiều bước"):
+        assert gone not in unsupported
+    assert "quyền xem, sửa khác nhau theo vai trò" in unsupported
+    for key in ("nhieu_lua_chon", "lien_ket", "mac_dinh", "toi_thieu", "toi_da", "sau_cot", "bang_lien_ket",
+                '"buoc"', "manager", "director", "tenant_admin", "trang_thai", "buoc_duyet", "y_kien_duyet",
+                "nguoi_duyet", "luc_duyet"):
+        assert key in sinh_tu_van.KHUNG, key
+    assert sinh_tu_van.TRO_LY.count("Tình trạng duyệt") == 1                    # chỉ còn ở câu cấm
+    column = sinh_tu_van.DAC_TA["properties"]["cot"]["items"]["properties"]
+    assert set(sinh_tu_van.KIEU) <= set(column["kieu"]["enum"]) and "lien_ket" in sinh_tu_van.KIEU
+    assert {"mac_dinh", "toi_thieu", "toi_da", "sau_cot", "bang_lien_ket"} <= set(column)
+    step = sinh_tu_van.DAC_TA["properties"]["duyet"]["anyOf"][0]["properties"]["buoc"]["items"]
+    assert step["required"] == ["vai", "nhan"]

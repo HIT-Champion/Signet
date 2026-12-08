@@ -873,8 +873,10 @@ tả, hàm CSDL `sinh_tao.tao` kiểm, xem trước rồi tạo (#637, [`archite
 
 Trợ lý hỏi từng bước như người tư vấn (#661): mỗi lượt trả một trong bốn dạng ở `dang` — `hoi` (một câu hỏi, 2–4
 `lua_chon` bấm được), `de_xuat` (đặc tả đầu tiên), `bao_thay_doi` (đặc tả đã sửa theo ý người dùng), `cach_tam`
-(việc chưa hỗ trợ, ví dụ quy trình duyệt, kèm cách làm tạm như một ô chọn "Tình trạng duyệt"; `lua_chon` luôn là
-`dong_y`, `khong`). Lời nhắn ở `loi_nhan` (cũng là `giai_thich`). Lời dặn mô hình (`TRO_LY` trong `sinh_tu_van.py`):
+(việc chưa hỗ trợ, ví dụ tệp đính kèm, kèm cách làm tạm như một ô chữ để dán đường dẫn; `lua_chon` luôn là `dong_y`,
+`khong`). Trợ lý dùng được luật cột của mục 8.9 và duyệt một, hai bước của mục 8.11: người dùng cần ai đó duyệt thì
+đặc tả có `duyet`, không còn ô "Tình trạng duyệt" tự làm (năm tên cột duyệt là tên dành riêng). Lời nhắn ở
+`loi_nhan` (cũng là `giai_thich`). Lời dặn mô hình (`TRO_LY` trong `sinh_tu_van.py`):
 nói bằng lời thường, không thuật ngữ CSDL; hỏi tối đa 5 câu trước đề xuất đầu tiên, người dùng bảo cứ làm thì đề xuất
 luôn và nói rõ điều đã giả định; chỉ đưa cách làm tạm vào đặc tả khi người dùng đồng ý; không hỏi thông tin cá nhân.
 Trong một lượt, mô hình được gọi tối đa 4 lần ba công cụ chỉ đọc:
@@ -883,6 +885,8 @@ Trong một lượt, mô hình được gọi tối đa 4 lần ba công cụ ch
   (`sinh_tao.da_tao`), lọc theo từ khóa; lượt đầu máy chủ tự chạy cùng `tim_mau` để trợ lý biết trước.
 - `tim_mau`: tìm trong thư viện 10 mẫu (`services/svc-files/src/svc_files/sinh_mau.json`: mượn phòng, công tác, đề
   tài NCKH, thiết bị, minh chứng kiểm định, coi thi, góp ý, báo hỏng, đăng ký xe, khen thưởng), so từ khóa bỏ dấu.
+  Mượn phòng (một bước), công tác, đề tài NCKH (hai bước) có duyệt; vài mẫu có luật cột (mặc định hôm nay, giới hạn
+  số, ngày về sau ngày đi, chọn nhiều thiết bị).
 - `kiem_thu`: xem trước một đặc tả qua `sinh_tao.tao` với `thu: true` bằng token người gọi.
 
 Cả lượt gói trong 85 giây; hết số lần hay sắp hết giờ thì mô hình phải trả lời ngay. Mô hình trả sai định dạng hai lần
@@ -912,7 +916,8 @@ tên bảng dưới đây.
 tố `pg_`, không là từ khóa dành riêng; `bang` khác `rpc`, `cot[].ten` không trùng cột chuẩn (`id`, `tenant_id`,
 `created_by`, `created_at`); `nhan` `{vi, en}`;
 1–30 cột, kiểu `chu_ngan`, `chu_dai`, `so_nguyen`, `so_thuc`, `dung_sai`, `ngay`, `ngay_gio`, `mot_lua_chon` (2–30 lựa
-chọn); `bat_buoc`, `khong_trung`; tối đa 5 báo cáo (mục 8.6) và 3 mẫu in (mục 8.7). Lỗi trả trong `loi`, mỗi lỗi có
+chọn); `bat_buoc`, `khong_trung`; tối đa 5 báo cáo (mục 8.6) và 3 mẫu in (mục 8.7); luật cột và hai kiểu
+`nhieu_lua_chon`, `lien_ket` (mục 8.9), `duyet` (mục 8.11). Lỗi trả trong `loi`, mỗi lỗi có
 `duong` (vd `cot[2].ten`), `ma`, `thong_bao`.
 
 Giới hạn:
@@ -922,8 +927,8 @@ Giới hạn:
 - Mỗi đơn vị tối đa 3 bảng trong 24 giờ (`toi_da_moi_ngay`); mỗi lần tạo ghi vào `sinh_khung.tao_lan`.
 - Lời mô tả qua cùng máy khách với Hỏi đáp: che số giấy tờ, điện thoại, email, số tài khoản, **không che tên người và
   địa chỉ**. Không nhập thông tin cá nhân vào lời mô tả.
-- Chưa hỗ trợ: chọn nhiều giá trị, giá trị mặc định, min/max, luật ngày, liên kết bảng, quyền theo vai, quy trình
-  duyệt, thông báo, tệp đính kèm, trường tính toán.
+- Chưa hỗ trợ: duyệt quá hai bước hay chọn người duyệt theo phòng, quyền xem, sửa khác nhau theo vai trò (RLS theo
+  đơn vị), thông báo, tệp đính kèm, trường tính toán.
 
 Kiểm: `db/tests/test_sinh_tao.py` (quyền, công tắc, hạn mức, tên cấm, xem trước không để lại gì, mọi mẫu của thư
 viện qua được hàm); `db/tests/test_sinh_tro_ly.py` (nháp chỉ của đúng người, đúng đơn vị; hạn mức; `da_tao`);
@@ -967,7 +972,8 @@ luat: {"kieu": "nhieu_lua_chon", "lua_chon": ["Xe khách", "Máy bay", "Tàu h�
 
 `note()` của `/sinh` bỏ dòng này khỏi gợi ý dưới ô. `xem_truoc` của `tao` mang cùng luật dạng JSON Schema: `default`,
 `minimum`, `maximum`, `items.enum`, `uniqueItems`, `minItems`; cặp ngày nằm ở `x-moc-range` của gốc như
-`schema-form.js`. Trợ lý tạo ứng dụng chưa đề xuất các khóa này.
+`schema-form.js`. Trợ lý tạo ứng dụng đề xuất các khóa này (mục 8.8);
+thẻ tóm tắt, danh sách thay đổi và dữ liệu mẫu của trợ lý ghi luật bằng lời thường.
 
 Trang `/sinh` đọc dòng `luat:` (`apps/sinh/public/openapi.js`) và vẽ ô theo luật; CSDL vẫn kiểm lại mọi luật:
 

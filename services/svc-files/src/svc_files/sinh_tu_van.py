@@ -55,7 +55,8 @@ MAX_SPEC_CHARS = 80_000     # đặc tả gửi lại mô hình; 3 mẫu in 20 0
 OPTIONS: dict[str, Any] = {"temperature": 0.2, "num_ctx": 8192, "num_predict": 3000, "seed": 7}
 # vòng lặp đưa thêm kết quả công cụ (tới 3 mẫu kèm đặc tả) vào lời nhắc: 8192 token của Ollama không đủ chỗ
 AGENT_OPTIONS: dict[str, Any] = {**OPTIONS, "num_ctx": 16384}
-KIEU = ["chu_ngan", "chu_dai", "so_nguyen", "so_thuc", "dung_sai", "ngay", "ngay_gio", "mot_lua_chon"]
+KIEU = ["chu_ngan", "chu_dai", "so_nguyen", "so_thuc", "dung_sai", "ngay", "ngay_gio", "mot_lua_chon",
+        "nhieu_lua_chon", "lien_ket"]
 # Lỗi không do đặc tả: mô hình sửa cũng vô ích
 NOT_THE_SPEC = {"tat", "qua_han_muc", "thieu_don_vi", "csdl_tu_choi"}
 MAX_STEPS = 4               # bước công cụ mỗi lượt người dùng
@@ -80,6 +81,7 @@ def _null(schema: dict[str, Any]) -> dict[str, Any]:
 
 STRING, TEXTS = {"type": "string"}, {"type": "array", "items": {"type": "string"}}
 NHAN = _object({"vi": STRING, "en": STRING})
+SO = {"type": ["number", "null"]}
 DAC_TA = _object({
     "phien_ban": {"type": "integer", "enum": [1]},
     "bang": STRING,
@@ -91,12 +93,19 @@ DAC_TA = _object({
         "do_dai_toi_da": {"type": ["integer", "null"]},
         "lua_chon": {"type": ["array", "null"], "items": {"type": "string"}},
         "goi_y": {"type": ["string", "null"]},
+        # luật cột (#663): chữ, số, đúng/sai, "hom_nay", "bay_gio" hay một lựa chọn tùy kiểu
+        "mac_dinh": {"type": ["string", "number", "boolean", "null"]},
+        "toi_thieu": SO, "toi_da": SO,
+        "sau_cot": {"type": ["string", "null"]}, "bang_lien_ket": {"type": ["string", "null"]},
     })},
     "bao_cao": {"type": "array", "items": _object({
         "ten": STRING, "nhom": STRING, "phep_tinh": {"type": "string", "enum": ["đếm", "tổng", "trung bình"]},
         "cot_so": {"type": ["string", "null"]}, "kieu_hien": {"type": "string", "enum": ["bảng", "cột", "tròn"]},
     })},
     "mau_in": {"type": "array", "items": _object({"ten": STRING, "noi_dung": STRING})},
+    # duyệt một, hai bước (#664); vai kể trong KHUNG, hàm CSDL kiểm (không viết cứng vai trò văn thư ở đây,
+    # scripts/ranh_gioi_loi.py)
+    "duyet": _null(_object({"buoc": {"type": "array", "items": _object({"vai": STRING, "nhan": NHAN})}})),
 })
 FORMAT = _object({"giai_thich": STRING, "goi_y": TEXTS, "cau_hoi": TEXTS, "chua_ho_tro": TEXTS, "dac_ta": DAC_TA})
 # Một bước của vòng lặp: gốc là một đối tượng phẳng (không anyOf ở gốc), khóa không dùng của hành động kia để null
@@ -125,19 +134,39 @@ Kiểu cột (kieu):
 - dung_sai: ô đánh dấu có/không
 - ngay: ngày; ngay_gio: ngày và giờ
 - mot_lua_chon: chọn một trong lua_chon (2–30 giá trị, mỗi giá trị là chữ hiện ra, có dấu, tối đa khoảng 20 chữ)
-bat_buoc: phải điền. khong_trung: trong một đơn vị không có hai dòng cùng giá trị (mã phiếu, số hiệu).
-Báo cáo (bao_cao, tối đa 5): nhóm theo một cột mot_lua_chon, ngay hay ngay_gio; phep_tinh đếm, tổng hay trung bình
-(tổng, trung bình cần cot_so là cột số); kieu_hien bảng, cột hay tròn.
+- nhieu_lua_chon: chọn nhiều trong lua_chon (như mot_lua_chon); bat_buoc nghĩa là chọn ít nhất một
+- lien_ket: chọn một dòng của ứng dụng khác do chính đơn vị đã tạo; bang_lien_ket là tên (ten) ứng dụng đó, lấy từ
+  ung_dung_da_co (loai "sinh"), không đoán tên
+bat_buoc: phải điền. khong_trung: trong một đơn vị không có hai dòng cùng giá trị (mã phiếu, số hiệu); không dùng cho
+dung_sai, chu_dai, nhieu_lua_chon.
+Luật của ô (tùy chọn, không dùng thì null):
+- mac_dinh: giá trị điền sẵn. chu_ngan, chu_dai: chữ; so_nguyen, so_thuc: số; dung_sai: true/false; ngay:
+  "YYYY-MM-DD" hoặc "hom_nay"; ngay_gio: chỉ "bay_gio"; mot_lua_chon: một giá trị có trong lua_chon. Không dùng cho
+  nhieu_lua_chon, lien_ket.
+- toi_thieu, toi_da: giới hạn của ô so_nguyen, so_thuc (toi_thieu ≤ toi_da; mac_dinh nằm trong giới hạn).
+- sau_cot: chỉ cho ô ngay, ngay_gio: tên (ten) một ô ngày khác mà ô này không được sớm hơn (vd den_ngay có sau_cot
+  "tu_ngay", ngày trả sau ngày mượn).
+Duyệt (duyet, tùy chọn): {"buoc": [{"vai": "...", "nhan": {"vi", "en"}}]}, 1 hoặc 2 bước theo thứ tự, hai bước khác
+vai. vai: manager (lãnh đạo phòng, trưởng bộ môn), director (lãnh đạo đơn vị: trưởng khoa, giám đốc trung tâm),
+tenant_admin (quản trị đơn vị). nhan là tên bước, vd "Trưởng khoa duyệt". Có duyet thì hệ thống tự thêm trạng thái
+(Chờ duyệt, Đã duyệt, Từ chối), ý kiến, người duyệt, lúc duyệt; người gửi không tự duyệt; dòng đã có kết quả thì
+người gửi không sửa được. Người dùng nói cần ai đó duyệt, phê duyệt, ký duyệt, cho ý kiến đồng ý thì dùng duyet; KHÔNG
+tự làm ô «Tình trạng duyệt», «Kết quả duyệt», «Ý kiến lãnh đạo». trang_thai, buoc_duyet, y_kien_duyet, nguoi_duyet,
+luc_duyet là tên dành riêng của phần duyệt, không đặt cho ô. Có duyet thì báo cáo nhóm theo trang_thai được, mẫu in
+dùng {{trang_thai}} được.
+Báo cáo (bao_cao, tối đa 5): nhóm theo một cột mot_lua_chon, ngay hay ngay_gio (không theo nhieu_lua_chon); phep_tinh
+đếm, tổng hay trung bình (tổng, trung bình cần cot_so là cột số); kieu_hien bảng, cột hay tròn.
 Mẫu in (mau_in, tối đa 3): chữ thuần, {{ten_cot}} là chỗ điền giá trị, dòng bắt đầu bằng "# " là tiêu đề.
 
-CHƯA hỗ trợ (ghi vào chua_ho_tro kèm cách làm tạm nếu có): chọn nhiều giá trị, giá trị mặc định, giới hạn min/max,
-luật ngày (ngày trả sau ngày mượn), liên kết sang bảng khác, quyền khác nhau theo vai trò, quy trình duyệt nhiều bước,
-thông báo, tệp đính kèm, trường tự tính, sửa ứng dụng đã tạo.
+CHƯA hỗ trợ (ghi vào chua_ho_tro kèm cách làm tạm nếu có): duyệt quá 2 bước hay chọn người duyệt theo từng phòng,
+quyền xem, sửa khác nhau theo vai trò (mọi người trong đơn vị cùng xem, cùng nhập), thông báo (người duyệt tự lọc
+dòng Chờ duyệt), tệp đính kèm, trường tự tính, sửa ứng dụng đã tạo.
 
 Quy tắc của dac_ta:
 - phien_ban luôn là 1. bang và cot[].ten: chữ thường không dấu, số, dấu gạch dưới (vd muon_phong, ngay_muon), 2–30 ký
   tự, không dùng id, tenant_id, created_by, created_at, rpc; nhan.vi có dấu, nhan.en là tiếng Anh.
-- Khóa không dùng thì để null (do_dai_toi_da, lua_chon, goi_y, cot_so)."""
+- Khóa không dùng thì để null (do_dai_toi_da, lua_chon, goi_y, cot_so, mac_dinh, toi_thieu, toi_da, sau_cot,
+  bang_lien_ket, duyet)."""
 
 SYSTEM = """Bạn giúp quản trị một đơn vị (khoa, trường thành viên) của trường đại học thiết kế một ứng dụng nhập liệu
 trên Signet. Trả lời bằng tiếng Việt có dấu, ngắn gọn, dễ hiểu với người không biết lập trình.
@@ -146,7 +175,8 @@ trên Signet. Trả lời bằng tiếng Việt có dấu, ngắn gọn, dễ hi
 - Luôn trả dac_ta đầy đủ theo ý hiểu tốt nhất hiện tại. Có đặc tả hiện tại thì sửa ít nhất có thể, không bỏ cột người
   dùng đã muốn.
 
-giai_thich: mô tả ứng dụng sẽ chạy thế nào (một dòng là gì, các ô, ai thấy gì, báo cáo, mẫu in) để người dùng kiểm
+giai_thich: mô tả ứng dụng sẽ chạy thế nào (một dòng là gì, các ô, ai thấy gì, ai duyệt, báo cáo, mẫu in) để người
+dùng kiểm
 xem đúng ý chưa. cau_hoi: tối đa 3 câu khi còn chưa rõ. goi_y: tối đa 3 gợi ý thêm bớt. Không hỏi, không ghi thông
 tin cá nhân của ai."""
 
@@ -176,8 +206,9 @@ dang của tra_loi:
 - "bao_thay_doi": người dùng xin sửa; dac_ta đã sửa, loi_nhan nói ngắn đã đổi gì.
 - "cach_tam": người dùng cần thứ hệ thống chưa có (danh sách CHƯA hỗ trợ dưới). loi_nhan nói thật là chưa có, đề xuất
   một cách làm tạm cụ thể bằng những gì đang có và hỏi có đồng ý không; ghi thứ chưa có vào chua_ho_tro. Chỉ đưa cách
-  tạm vào dac_ta sau khi người dùng đồng ý. Ví dụ chưa có duyệt nhiều bước: thêm ô lựa chọn «Tình trạng duyệt» (Chờ
-  duyệt, Đã duyệt, Từ chối) để người duyệt cập nhật, kèm báo cáo đếm theo ô đó.
+  tạm vào dac_ta sau khi người dùng đồng ý. Ví dụ chưa có tệp đính kèm: thêm ô chữ «Đường dẫn tài liệu» để dán liên
+  kết tới tệp đã lưu. Duyệt một, hai bước, chọn nhiều, giá trị mặc định, giới hạn số, luật ngày, liên kết đã có thật
+  (phần kiểu cột, luật, duyệt dưới), không phải cách tạm.
 muc_dich, ai_nhap, ai_xem: mỗi khóa một câu ngắn khi đã biết, null khi chưa.
 
 Lời với người dùng (loi_nhan, lua_chon): tiếng Việt có dấu, ngắn, thân thiện, xưng "em", gọi "anh/chị". Không dùng chữ

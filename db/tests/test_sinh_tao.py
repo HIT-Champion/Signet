@@ -218,3 +218,10 @@ MAU = pathlib.Path(__file__).resolve().parents[2] / "services/svc-files/src/svc_
 def test_assistant_templates_pass_the_checker(world, mau):
     out = tao(world.admin_a, mau["dac_ta"], thu=True)
     assert out["ok"] is True, out
+    # mẫu có duyệt (#664) thì biểu mẫu xem trước có trạng thái duyệt; luật cột (#663) thành default, minimum, maximum
+    props = out["xem_truoc"]["properties"]
+    assert ("trang_thai" in props) == bool(mau["dac_ta"].get("duyet")), props
+    for c in mau["dac_ta"]["cot"]:
+        for key, rule in (("default", "mac_dinh"), ("minimum", "toi_thieu"), ("maximum", "toi_da")):
+            if c.get(rule) is not None:
+                assert props[c["ten"]][key] == c[rule], (c["ten"], props[c["ten"]])
