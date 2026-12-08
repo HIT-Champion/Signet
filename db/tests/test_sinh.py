@@ -91,10 +91,11 @@ def test_restore_and_migration_create_the_same_roles():
         == [["f", "f", "f"]]
     assert sql("select rolname from pg_roles where rolname in ('authenticator', 'moc_studio', 'moc_harness')"
                " and (rolsuper or rolbypassrls)") == []
-    # chỉ hai hàm SECURITY DEFINER, chủ là moc_harness (không superuser)
+    # chỉ ba hàm SECURITY DEFINER, chủ là moc_harness (không superuser); trigger duyet chỉ để ghi hàng
+    # core.sinh_duyet_viec (1792281605600)
     assert sql("select proname || ':' || proowner::regrole from pg_proc"
                " where pronamespace = 'sinh_khung'::regnamespace and prosecdef order by 1") \
-        == [["ap_khung:moc_harness"], ["ghi_ddl:moc_harness"]]
+        == [["ap_khung:moc_harness"], ["duyet:moc_harness"], ["ghi_ddl:moc_harness"]]
 
 
 def test_user_roles_stop_long_queries():
