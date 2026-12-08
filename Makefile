@@ -259,7 +259,7 @@ test: ## Chạy test đơn vị của các dịch vụ, lệnh vận hành và p
 audit: $(ENV_FILE) ## Kiểm sổ kiểm toán: tính lại chuỗi băm ngoài CSDL, so mốc neo trong bucket lạnh, hash văn bản
 	@python3 scripts/moc.py audit verify
 
-demo-canh-bao: $(ENV_FILE) ## Màn cảnh báo vận hành (F3.13): chọn người nhận, cảnh báo giả qua Alertmanager tới đúng chuông, hết cảnh báo thêm một thông báo, tắt tạm rồi gỡ trên giao diện, token sai bị từ chối (docs/demo-script.md)
+demo-canh-bao: $(ENV_FILE) ## Màn cảnh báo vận hành (F3.13): chọn người nhận, cảnh báo giả qua Alertmanager tới đúng chuông, hết cảnh báo thêm một thông báo, tắt tạm cho riêng đơn vị rồi bật lại, token sai bị từ chối (docs/demo-script.md)
 	@python3 scripts/demo.py canh-bao
 
 demo-kiem-dich: $(ENV_FILE) ## Màn demo (iv) kiểm dịch: tệp EICAR bị chặn ở cửa ngõ, lần chặn vào sổ kiểm toán (docs/demo-script.md)

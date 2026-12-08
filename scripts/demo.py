@@ -131,9 +131,10 @@ hệ thống đang chạy (cần make seed trước). Chỉ dùng thư viện ch
         Cảnh báo vận hành (F3.13, #284, #660): Prometheus nối Alertmanager, thu chỉ số của nó; quantri chọn vanthu nhận
         cảnh báo của đơn vị CNTT (người đơn vị khác bị từ chối, văn thư không thấy danh sách); một cảnh báo giả đẩy
         vào Alertmanager thành thông báo ở chuông của vanthu và quản trị các đơn vị chưa chọn ai, không ai khác nhận;
-        hết cảnh báo thì mỗi người nhận thêm đúng một thông báo; quantri tắt tạm một cảnh báo (Alertmanager chặn, không
-        ai nhận; văn thư không tắt được), gỡ thì cảnh báo tới chuông, sổ kiểm toán có hai dòng; gọi svc-workflow bằng
-        token sai → 401; dịch vụ ngoài mạng alerts không tới được API của Alertmanager. Cuối màn bỏ người nhận vừa
+        hết cảnh báo thì mỗi người nhận thêm đúng một thông báo; quantri tắt tạm một cảnh báo cho riêng CNTT (đơn vị
+        khác vẫn nhận, CNTT không; Alertmanager không có lệnh tắt; văn thư không tắt được, cảnh báo về đường gửi không
+        tắt được), bật lại thì «đã hết» tới chuông CNTT, sổ kiểm toán có hai dòng; gọi svc-workflow bằng token sai
+        → 401; dịch vụ ngoài mạng alerts không tới được API của Alertmanager. Cuối màn bỏ người nhận vừa
         chọn, thông báo của màn đánh dấu đã đọc. (make demo-canh-bao)
     python3 scripts/demo.py sinh
         Danh sách của trang /sinh (#659, F1.11; cần make seed, WAF bật): trên bảng mẫu Quản lý yêu cầu, gửi đúng các
@@ -4036,10 +4037,10 @@ ALERT_RECIPIENTS = "{ core_alert_recipients { user_id } }"
 PICK_RECIPIENT = "mutation ($u: String!) { insert_core_alert_recipients_one(object: {user_id: $u}) { user_id } }"
 DROP_RECIPIENT = """mutation ($u: String!) {
   delete_core_alert_recipients(where: {user_id: {_eq: $u}}) { affected_rows } }"""
-SILENCE_FIELDS = "silences { id alertname ends_at unit mine } alerts { alertname }"
-SILENCE_ALERT = """mutation ($a: String!, $h: Int!, $c: String!) {
-  silenceAlert(alertname: $a, hours: $h, comment: $c) { %s } }""" % SILENCE_FIELDS
-UNSILENCE_ALERT = "mutation ($id: String!) { unsilenceAlert(id: $id) { %s } }" % SILENCE_FIELDS
+MUTE_FIELDS = "mutes { alertname ends_at } alerts { alertname }"
+MUTE_ALERT = """mutation ($a: String!, $h: Int!, $r: String!) {
+  muteAlert(alertname: $a, hours: $h, reason: $r) { %s } }""" % MUTE_FIELDS
+UNMUTE_ALERT = "mutation ($a: String!) { unmuteAlert(alertname: $a) { %s } }" % MUTE_FIELDS
 # người phải nhận cảnh báo ở mỗi đơn vị, cùng luật với svc-workflow (alerts.py): người đã chọn còn mở tài khoản, không
 # còn ai thì mọi quản trị đơn vị
 ALERT_TARGETS = """select u.tenant_id, u.id from core.users u where u.enabled and (
@@ -4048,7 +4049,6 @@ ALERT_TARGETS = """select u.tenant_id, u.id from core.users u where u.enabled an
         on x.tenant_id = r.tenant_id and x.id = r.user_id and x.enabled where r.tenant_id = u.tenant_id)))"""
 # Alertmanager gom 30 giây trước lần gửi đầu của một nhóm, gửi phần đổi (hết cảnh báo) mỗi phút (alertmanager.yml)
 ALERT_WAIT_S = 120
-ALERT_GROUP_WAIT_S = 45     # quá lần gửi đầu (30 giây) của nhóm: cảnh báo đang bị tắt phải chưa tới chuông
 # Gọi API của Alertmanager từ một container chỉ ở mạng moc (svc-files): tới được thì in "reached"
 ALERTMANAGER_PROBE = """
 import urllib.error, urllib.request
@@ -4098,7 +4098,7 @@ def refused(session: Session, query: str, variables: dict[str, Any] | None = Non
 def canh_bao() -> None:
     print("Màn F3.13 · Cảnh báo vận hành — Prometheus tính luật, Alertmanager gom rồi gọi svc-workflow: mỗi cảnh báo"
           " thành thông báo ở chuông của người quản trị đơn vị chọn (mặc định mọi quản trị đơn vị; kèm email, webhook…"
-          " nếu đã bật kênh); hết sự cố có thông báo hết cảnh báo; tắt tạm một cảnh báo trên giao diện; gọi"
+          " nếu đã bật kênh); hết sự cố có thông báo hết cảnh báo; tắt tạm một cảnh báo cho riêng đơn vị; gọi"
           " svc-workflow bằng token sai bị từ chối")
 
     say(1, "Prometheus gửi cảnh báo đang bật cho Alertmanager, thu chỉ số gửi lỗi của nó; Alertmanager có token gọi"
@@ -4132,7 +4132,7 @@ def canh_bao() -> None:
     unit = psql("select tenant_id from core.users where username = 'quantri'")
     clerk_id = psql("select id from core.users where username = 'vanthu'")
     admin_id = psql("select id from core.users where username = 'quantri'")
-    picked, silence_id, components = False, "", []
+    picked, muted, components = False, "", []
     try:
         say(2, "quantri (quản trị đơn vị CNTT) chọn văn thư vanthu nhận cảnh báo của đơn vị mình (trang Cảnh báo vận"
                " hành)")
@@ -4191,54 +4191,55 @@ def canh_bao() -> None:
         ok(f"sau {time.monotonic() - started:.0f} giây: «Hết cảnh báo: {alert['annotations']['summary']}»; mỗi người"
            " nhận đúng một thông báo bật, một thông báo hết")
 
-        say(5, "quantri tắt tạm một cảnh báo 1 giờ trên giao diện (svc-workflow → API của Alertmanager), rồi gỡ")
+        say(5, "quantri tắt tạm một cảnh báo 1 giờ cho riêng CNTT trên giao diện (svc-workflow, bảng core.alert_mutes),"
+               " rồi bật lại")
         name = f"DemoTatTam{uuid.uuid4().hex[:6]}"
-        board = admin.gql(SILENCE_ALERT, {"a": name, "h": 1, "c": "Màn demo: tắt thử"})["silenceAlert"]
-        mine = [s for s in board["silences"] if s["alertname"] == name and s["mine"]]
-        if not mine:
-            raise DemoFailed(f"danh sách lệnh tắt không có lệnh vừa tạo: {board['silences']}")
-        silence_id = mine[0]["id"]
-        held = json.loads(in_alertmanager(f"http://localhost:9093/api/v2/silence/{silence_id}"))
-        if not str(held.get("createdBy", "")).startswith(f"signet:{unit}:"):
-            raise DemoFailed(f"Alertmanager không giữ lệnh tắt của đơn vị CNTT: {held}")
-        if not refused(clerk, SILENCE_ALERT, {"a": name, "h": 1, "c": "x"}):
+        board = admin.gql(MUTE_ALERT, {"a": name, "h": 1, "r": "Màn demo: tắt thử"})["muteAlert"]
+        muted = name
+        if not any(m["alertname"] == name for m in board["mutes"]):
+            raise DemoFailed(f"danh sách cảnh báo CNTT đang tắt không có cảnh báo vừa tắt: {board['mutes']}")
+        if not refused(clerk, MUTE_ALERT, {"a": name, "h": 1, "r": "x"}):
             raise DemoFailed("văn thư tắt được cảnh báo (chỉ quản trị đơn vị)")
+        if not refused(admin, MUTE_ALERT, {"a": "AlertDeliveryFailing", "h": 1, "r": "x"}):
+            raise DemoFailed("quantri tắt được AlertDeliveryFailing (cảnh báo về chính đường gửi)")
+        silences = json.loads(in_alertmanager("http://localhost:9093/api/v2/silences"))
+        if any(any(m.get("value") == name for m in s.get("matchers") or []) for s in silences):
+            raise DemoFailed(f"tắt cho riêng đơn vị mà Alertmanager có lệnh tắt {name} (tắt cả bản cài)")
         component = f"demo-{uuid.uuid4().hex[:6]}"
         components.append(component)
         quiet = fake_alert(name, component)
         in_alertmanager("http://localhost:9093/api/v2/alerts", [quiet])
-        pushed = time.monotonic()
-        url = "http://localhost:9093/api/v2/alerts?filter=" + quote(f'alertname="{name}"')
-        while not any(silence_id in (a.get("status") or {}).get("silencedBy", [])
-                      for a in json.loads(in_alertmanager(url))):
-            if time.monotonic() - pushed > 30:
-                raise DemoFailed(f"Alertmanager không đánh dấu cảnh báo {name} là đang bị tắt")
-            time.sleep(2)
-        time.sleep(max(0.0, ALERT_GROUP_WAIT_S - (time.monotonic() - pushed)))
-        if alert_rows(component, "firing"):
-            raise DemoFailed(f"cảnh báo {name} đang bị tắt vẫn tới chuông")
-        ok(f"Alertmanager giữ lệnh {silence_id[:8]}… (createdBy signet:<đơn vị>:<người>); sau {ALERT_GROUP_WAIT_S}"
-           " giây cảnh báo cùng tên bị chặn, không ai nhận; văn thư không tắt được")
-        board = admin.gql(UNSILENCE_ALERT, {"id": silence_id})["unsilenceAlert"]
-        if any(s["id"] == silence_id for s in board["silences"]):
-            raise DemoFailed("gỡ rồi mà lệnh tắt vẫn còn trong danh sách")
-        silence_id, started = "", time.monotonic()
-        while not alert_rows(component, "firing"):
+        others, started = tenants - {unit}, time.monotonic()
+        while not {r["tenant"] for r in alert_rows(component, "firing")} >= others:
             if time.monotonic() - started > ALERT_WAIT_S:
-                raise DemoFailed(f"gỡ lệnh tắt {ALERT_WAIT_S} giây mà cảnh báo {name} chưa tới chuông")
+                raise DemoFailed(f"sau {ALERT_WAIT_S} giây cảnh báo {name} chưa tới các đơn vị khác")
             time.sleep(3)
-        audit = psql("select action, actor_id from core.audit_log where entity = 'ops.silence'"
-                     f" and entity_id = '{mine[0]['id']}' and tenant_id = '{unit}' order by id").splitlines()
-        if audit != [f"alert.silenced|{admin_id}", f"alert.unsilenced|{admin_id}"]:
-            raise DemoFailed(f"sổ kiểm toán của CNTT thiếu dòng tắt, gỡ: {audit}")
-        ok(f"gỡ xong, sau {time.monotonic() - started:.0f} giây cảnh báo tới chuông; sổ kiểm toán của CNTT có"
-           " alert.silenced, alert.unsilenced do quantri làm")
+        time.sleep(3)   # svc-workflow ghi lần lượt từng đơn vị trong một lần gọi: CNTT đã qua
+        if any(r["tenant"] == unit for r in alert_rows(component, "firing")):
+            raise DemoFailed(f"CNTT đã tắt {name} mà vẫn nhận thông báo")
+        ok(f"{len(others)} đơn vị khác nhận cảnh báo {name}, CNTT không; Alertmanager không có lệnh tắt nào cho nó;"
+           " văn thư không tắt được, AlertDeliveryFailing không tắt được")
+        board = admin.gql(UNMUTE_ALERT, {"a": name})["unmuteAlert"]
+        if any(m["alertname"] == name for m in board["mutes"]):
+            raise DemoFailed("bật lại rồi mà cảnh báo vẫn trong danh sách đang tắt")
+        muted = ""
         quiet["endsAt"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         in_alertmanager("http://localhost:9093/api/v2/alerts", [quiet])
+        started = time.monotonic()
+        while not any(r["tenant"] == unit for r in alert_rows(component, "resolved")):
+            if time.monotonic() - started > ALERT_WAIT_S:
+                raise DemoFailed(f"bật lại {ALERT_WAIT_S} giây mà thông báo hết cảnh báo {name} chưa tới CNTT")
+            time.sleep(3)
+        audit = psql("select action, actor_id from core.audit_log where entity = 'core.alert_mutes'"
+                     f" and entity_id = '{name}' and tenant_id = '{unit}' order by id").splitlines()
+        if audit != [f"alert.muted|{admin_id}", f"alert.unmuted|{admin_id}"]:
+            raise DemoFailed(f"sổ kiểm toán của CNTT thiếu dòng tắt, bật lại: {audit}")
+        ok(f"bật lại xong, sau {time.monotonic() - started:.0f} giây «đã hết» tới chuông CNTT; sổ kiểm toán của CNTT"
+           " có alert.muted, alert.unmuted do quantri làm")
     finally:
-        # màn không để lại người nhận, lệnh tắt nó tạo, kể cả khi dừng giữa chừng
-        if silence_id:
-            admin.gql(UNSILENCE_ALERT, {"id": silence_id})
+        # màn không để lại người nhận, cảnh báo đang tắt nó tạo, kể cả khi dừng giữa chừng
+        if muted:
+            admin.gql(UNMUTE_ALERT, {"a": muted})
         if picked:
             admin.gql(DROP_RECIPIENT, {"u": clerk_id})
 
