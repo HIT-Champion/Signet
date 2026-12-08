@@ -82,7 +82,10 @@ export function useAuditFormat(names: { value: Map<string, string> }, department
     if (col === 'user_id' || col === 'signer_id') return names.value.get(String(value)) ?? String(value)
     if (col === 'department_id') return departments.value.get(String(value)) ?? String(value)
     if (col === 'to_tenant_id') return units?.value.get(String(value)) ?? String(value)
-    if (col === 'registered_at' || col === 'archived_at' || col === 'delivered_at') return fmtDateTime(String(value))
+    // ends_at: giờ hết của lệnh tắt tạm cảnh báo (alert.silenced, #660)
+    if (col === 'registered_at' || col === 'archived_at' || col === 'delivered_at' || col === 'ends_at') {
+      return fmtDateTime(String(value))
+    }
     if (col === 'due_on' || col === 'issued_on' || col === 'closed_on') return fmtDate(String(value))
     // băm ghi dạng hex, không có tiền tố \x: gói nộp lưu (case_file.archived), kỳ đã chốt (period.closed)
     if (col === 'archive_sha256' || col === 'sha256') return `${String(value).replace(/^\\x/, '').slice(0, 10)}…`

@@ -57,6 +57,7 @@ const SCREEN_KEYS: Record<string, string> = {
   '/ung-dung/dung-form': 'formBuilder.title',
   '/ung-dung/tao-tu-mo-ta': 'sinhBuilder.title',
   '/cam-bien': 'nav.sensors',
+  '/canh-bao': 'nav.alerts',
 }
 
 export function screenLabel(t: (key: string) => string, screen: string | null): string {

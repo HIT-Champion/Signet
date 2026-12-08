@@ -32,7 +32,8 @@
     "feedback": "Feedback",
     "selfCheck": "Self-assessment",
     "sensors": "Sensor map",
-    "monitor": "Process monitor"
+    "monitor": "Process monitor",
+    "alerts": "Operational alerts"
   },
   "role": {
     "clerk": "Clerk",
@@ -971,6 +972,10 @@
       "import": {
         "created": "Import batch created",
         "finished": "Import batch finished"
+      },
+      "alert": {
+        "silenced": "Silence an operational alert",
+        "unsilenced": "Remove an alert silence"
       }
     },
     "entity": {
@@ -993,10 +998,14 @@
         "users": "User",
         "tenants": "Organisation",
         "notification_deliveries": "Notification delivery (email, webhook)",
-        "import_jobs": "Import batch"
+        "import_jobs": "Import batch",
+        "alert_recipients": "Operational alert recipients"
       },
       "ai": {
         "questions": "Question to the assistant"
+      },
+      "ops": {
+        "silence": "Alert silence"
       }
     },
     "col": {
@@ -1100,7 +1109,11 @@
       "total": "Rows",
       "ok": "Rows done",
       "duplicate": "Duplicate rows",
-      "failed": "Failed rows"
+      "failed": "Failed rows",
+      "alertname": "Alert",
+      "hours": "Hours",
+      "ends_at": "Ends at",
+      "comment": "Reason"
     },
     "direction": {
       "in": "Incoming",
@@ -2099,5 +2112,36 @@
       "ky_tu_la": "The content contains unsupported characters. Remove control characters and validate again."
     },
     "resultUnknown": "Creation result unknown"
+  },
+  "opsAlerts": {
+    "title": "Operational alerts",
+    "subtitle": "Who in your unit receives system alerts, and silencing an alert for a while once the issue is known",
+    "recipients": "Alert recipients",
+    "recipientsDefault": "Nobody chosen: every unit administrator gets alerts in the notification bell (and email, Zalo… if the installation has them on).",
+    "recipientsChosen": "Only the people below get alerts; remove them all and every unit administrator gets them again.",
+    "person": "Recipient",
+    "choosePerson": "Choose someone in your unit…",
+    "add": "Add recipient",
+    "remove": "Remove",
+    "removeLabel": "Remove {name} from alert recipients",
+    "silences": "Silenced alerts",
+    "silencesHint": "A silence applies to every unit on the system and ends by itself. Only the unit that created it can remove it.",
+    "alertname": "Alert (rule name)",
+    "duration": "Silence for",
+    "hours": "{n} hour | {n} hours",
+    "reason": "Reason",
+    "silence": "Silence",
+    "silenced": "Alert silenced",
+    "noSilences": "No alert is silenced",
+    "until": "until {at}",
+    "byUnit": "Unit {unit}",
+    "byServer": "Server operator",
+    "unsilence": "Remove",
+    "unsilenceLabel": "Remove the silence on {name}",
+    "error": {
+      "not_yours": "This silence was created by another unit or the server operator: only they can remove it",
+      "not_found": "The silence is gone (expired or removed): refresh the page",
+      "alertmanager_unavailable": "Alertmanager cannot be reached: silences cannot be listed, created or removed now, try again later"
+    }
   }
 }

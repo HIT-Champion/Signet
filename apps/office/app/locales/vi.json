@@ -32,7 +32,8 @@
     "feedback": "Góp ý",
     "selfCheck": "Tự chẩn đoán",
     "sensors": "Sơ đồ cảm biến",
-    "monitor": "Giám sát quy trình"
+    "monitor": "Giám sát quy trình",
+    "alerts": "Cảnh báo vận hành"
   },
   "role": {
     "clerk": "Văn thư",
@@ -971,6 +972,10 @@
       "import": {
         "created": "Tạo lô nạp văn bản",
         "finished": "Xong lô nạp văn bản"
+      },
+      "alert": {
+        "silenced": "Tắt tạm cảnh báo vận hành",
+        "unsilenced": "Gỡ lệnh tắt tạm cảnh báo"
       }
     },
     "entity": {
@@ -993,10 +998,14 @@
         "users": "Người dùng",
         "tenants": "Đơn vị",
         "notification_deliveries": "Gửi thông báo qua email, webhook",
-        "import_jobs": "Lô nạp văn bản"
+        "import_jobs": "Lô nạp văn bản",
+        "alert_recipients": "Người nhận cảnh báo vận hành"
       },
       "ai": {
         "questions": "Câu hỏi cho trợ lý"
+      },
+      "ops": {
+        "silence": "Lệnh tắt tạm cảnh báo"
       }
     },
     "col": {
@@ -1100,7 +1109,11 @@
       "total": "Số dòng",
       "ok": "Dòng đạt",
       "duplicate": "Dòng trùng",
-      "failed": "Dòng lỗi"
+      "failed": "Dòng lỗi",
+      "alertname": "Cảnh báo",
+      "hours": "Số giờ",
+      "ends_at": "Hết lúc",
+      "comment": "Lý do"
     },
     "direction": {
       "in": "Đến",
@@ -2099,5 +2112,36 @@
       "ky_tu_la": "Nội dung chứa ký tự không được chấp nhận. Hãy bỏ ký tự điều khiển rồi kiểm tra lại."
     },
     "resultUnknown": "Chưa rõ kết quả tạo"
+  },
+  "opsAlerts": {
+    "title": "Cảnh báo vận hành",
+    "subtitle": "Ai trong đơn vị nhận cảnh báo của hệ thống, tắt tạm một cảnh báo khi đã biết sự cố",
+    "recipients": "Người nhận cảnh báo",
+    "recipientsDefault": "Chưa chọn ai: mọi quản trị đơn vị nhận cảnh báo ở chuông thông báo (và email, Zalo… nếu bản cài đã bật).",
+    "recipientsChosen": "Chỉ những người dưới đây nhận cảnh báo; bỏ hết thì mọi quản trị đơn vị nhận như mặc định.",
+    "person": "Người nhận",
+    "choosePerson": "Chọn người trong đơn vị…",
+    "add": "Thêm người nhận",
+    "remove": "Bỏ",
+    "removeLabel": "Bỏ {name} khỏi người nhận cảnh báo",
+    "silences": "Tắt tạm cảnh báo",
+    "silencesHint": "Lệnh tắt có hiệu lực với mọi đơn vị trên hệ thống, tự hết khi tới giờ. Đơn vị nào tạo thì đơn vị đó gỡ.",
+    "alertname": "Cảnh báo (tên luật)",
+    "duration": "Tắt trong",
+    "hours": "{n} giờ",
+    "reason": "Lý do",
+    "silence": "Tắt tạm",
+    "silenced": "Đã tắt tạm cảnh báo",
+    "noSilences": "Không có cảnh báo nào đang bị tắt",
+    "until": "tới {at}",
+    "byUnit": "Đơn vị {unit}",
+    "byServer": "Người vận hành máy chủ",
+    "unsilence": "Gỡ",
+    "unsilenceLabel": "Gỡ lệnh tắt cảnh báo {name}",
+    "error": {
+      "not_yours": "Lệnh tắt này do đơn vị khác hoặc người vận hành máy chủ tạo: chỉ nơi tạo gỡ được",
+      "not_found": "Lệnh tắt không còn (đã hết hạn hoặc đã gỡ): làm mới trang",
+      "alertmanager_unavailable": "Chưa gọi được Alertmanager: chưa xem, tắt, gỡ được lệnh tắt tạm, thử lại sau"
+    }
   }
 }
