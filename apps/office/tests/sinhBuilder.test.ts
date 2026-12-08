@@ -577,3 +577,10 @@ test('opening a draft leaves edit mode', async () => {
   assert.equal(state.editing, null)
   assert.equal(calls.at(-1)!.path, '/rest/v1/rpc/tao')
 })
+test('sample reports group by the approval status the server adds to sample rows', () => {
+  const approval = { cot: [], bao_cao: [{ ten: 'By status', nhom: 'trang_thai', phep_tinh: '\u0111\u1ebfm' }] }
+  const rows = ['A', 'B', 'A'].map((trang_thai) => ({ trang_thai }))
+  assert.deepEqual(sampleReports(approval, rows, 'en'), [{ ten: 'By status', max: 2,
+    rows: [{ nhan: 'A', giaTri: 2 }, { nhan: 'B', giaTri: 1 }] }])
+  assert.deepEqual(sampleReports(approval, [{}], 'en'), [])
+})

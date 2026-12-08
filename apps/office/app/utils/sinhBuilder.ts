@@ -190,7 +190,9 @@ export function sampleReports(spec: Spec | null, rows: Record<string, unknown>[]
   const columns = new Map(specColumns(spec, lang).map((c) => [c.ten, c]))
   const out: SampleReport[] = []
   for (const r of objects(spec?.bao_cao)) {
-    const group = columns.get(str(r.nhom))
+    // ô máy chủ tự thêm (trạng thái duyệt, #664) không có trong đặc tả nhưng có trong dòng mẫu: nhóm theo giá trị
+    const group = columns.get(str(r.nhom)) ?? (rows.some((row) => row[str(r.nhom)] != null)
+      ? { ten: str(r.nhom), nhan: str(r.nhom), kieu: '', lua_chon: [] } : undefined)
     const op = OPS[str(r.phep_tinh).normalize('NFC')]
     const field = str(r.cot_so)
     if (!group || !op || (op !== 'count' && !columns.has(field))) continue
