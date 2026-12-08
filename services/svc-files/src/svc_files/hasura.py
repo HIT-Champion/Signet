@@ -187,6 +187,12 @@ query AskCount($where: office_documents_bool_exp!) {
   office_documents_aggregate(where: $where) { aggregate { count } }
 }"""
 
+# Ứng dụng đang cài (trợ lý tạo ứng dụng, #661), bằng token người hỏi như trang Danh mục ứng dụng
+APP_CATALOG = """
+query DaCai {
+  core_app_catalog(where: {removed_at: {_is_null: true}}, order_by: {name: asc}) { name title description path }
+}"""
+
 # Kết quả tìm kiếm: chỉ những văn bản người dùng được đọc, dữ liệu mới nhất từ CSDL
 VISIBLE_DOCUMENTS = """
 query VisibleDocuments($ids: [uuid!]!) {
@@ -518,6 +524,11 @@ class HasuraClient:
         """Số văn bản khớp ``where`` mà người giữ token được xem (đường ``dem_van_ban`` của trợ lý, #441)."""
         data = await self._call(ASK_COUNT, {"where": where}, {"Authorization": f"Bearer {token}"})
         return int(data["office_documents_aggregate"]["aggregate"]["count"])
+
+    async def app_catalog(self, token: str) -> list[dict[str, Any]]:
+        """Ứng dụng đang cài mà người giữ token thấy (``core.app_catalog``; công cụ ``ung_dung_da_co``, #661)."""
+        data = await self._call(APP_CATALOG, {}, {"Authorization": f"Bearer {token}"})
+        return list(data["core_app_catalog"])
 
     async def ask_documents_service(self, tenant_id: uuid.UUID, ids: list[str], *, actor_id: str = "svc-files",
                                     request_id: str = "") -> dict[str, dict[str, Any]]:

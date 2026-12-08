@@ -214,8 +214,8 @@
     },
     "/api/sinh/tu-van": {
       "post": {
-        "summary": "Tư vấn tạo ứng dụng sinh từ lời mô tả (#637)",
-        "description": "Chỉ quản trị đơn vị. Trả giải thích, gợi ý, câu hỏi, phần chưa hỗ trợ, đặc tả app-spec v1 và kết quả xem trước của `sinh_tao.tao` (`ok`, `thao_tac`, `sql`, `xem_truoc`, `loi`). Không tạo gì: tạo bằng `POST /rest/v1/rpc/tao` với `thu: false` sau khi người dùng duyệt.",
+        "summary": "Trợ lý tạo ứng dụng sinh từ lời mô tả (#637, #661)",
+        "description": "Chỉ quản trị đơn vị. Mỗi lượt trợ lý tự dùng tối đa 4 bước công cụ chỉ đọc (ứng dụng đã có, thư viện mẫu, kiểm thử) rồi trả lời ở một trong bốn dạng (`dang`: `hoi`, `de_xuat`, `bao_thay_doi`, `cach_tam`) kèm `loi_nhan`, `lua_chon`, `tom_tat`, `thay_doi`, `du_lieu_mau`, `da_co`, `mau`, `buoc`; giữ các khóa cũ: `giai_thich`, `goi_y`, `cau_hoi`, `chua_ho_tro`, đặc tả app-spec v1 và kết quả xem trước của `sinh_tao.tao` (`ok`, `thao_tac`, `sql`, `xem_truoc`, `loi`). Không tạo gì: tạo bằng `POST /rest/v1/rpc/tao` với `thu: false` sau khi người dùng duyệt.",
         "operationId": "tu_van_api_sinh_tu_van_post",
         "requestBody": {
           "content": {
@@ -3913,7 +3913,7 @@
               "$ref": "#/components/schemas/Luot"
             },
             "type": "array",
-            "maxItems": 20,
+            "maxItems": 40,
             "minItems": 1,
             "title": "Lich Su"
           },

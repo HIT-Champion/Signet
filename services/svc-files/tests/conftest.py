@@ -167,10 +167,15 @@ class FakeHasura:
     down: bool = False
     reject_tokens: bool = False
     fail_code: str | None = None      # mã lỗi GraphQL giả lập cho insert_file
+    apps: list[dict] = field(default_factory=list)      # core.app_catalog đang cài (trợ lý tạo ứng dụng, #661)
 
     def _check(self) -> None:
         if self.down:
             raise HasuraError("Hasura tắt")
+
+    async def app_catalog(self, token: str) -> list[dict]:
+        self._check()
+        return list(self.apps)
 
     async def ping(self) -> bool:
         return not self.down

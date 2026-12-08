@@ -521,8 +521,8 @@ def create_app(
     assist_api.install(app, assistant, current_principal)
     # In một dòng của bảng sinh theo mẫu in (#586): GET /api/sinh/{bang}/{id}/pdf — sinh_print.py
     sinh_print.install(app, rest=rest, hasura=hasura, principal=current_principal)
-    # Tư vấn tạo ứng dụng sinh từ lời mô tả (#637): POST /api/sinh/tu-van — sinh_tu_van.py
-    sinh_tu_van.install(app, rest=rest, ai=scoped, principal=current_principal, units=units)
+    # Trợ lý tạo ứng dụng sinh từ lời mô tả (#637, #661): POST /api/sinh/tu-van — sinh_tu_van.py
+    sinh_tu_van.install(app, rest=rest, ai=scoped, principal=current_principal, units=units, hasura=hasura)
     # Mô hình AI của đơn vị (#658): GET/POST /api/ai/don-vi… — unit_ai.py
     unit_ai.install(app, units=units, hasura=hasura, principal=current_principal,
                     default_model=lambda: ai.chat_model if ai.chat_available else None)

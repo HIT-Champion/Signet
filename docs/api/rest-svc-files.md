@@ -13,12 +13,12 @@ OpenAPI 3.1.0, 28 thao tác:
 | `POST /api/files/{file_id}/read` | Đọc văn bản đến vừa tải lên (lớp chữ PDF hoặc OCR), gợi ý thông tin tiếp nhận |
 | `POST /api/documents/ask` | Hỏi đáp trên kho văn bản: câu trích nguyên văn có nguồn, tùy chọn câu trả lời do mô hình viết |
 | `GET /api/sinh/{bang}/{row_id}/pdf` | In một dòng của bảng sinh theo mẫu in (#586) |
-| `POST /api/sinh/tu-van` | Tư vấn tạo ứng dụng sinh từ lời mô tả (#637) |
 | `GET /api/ai/don-vi` | Mô hình AI của đơn vị (#658) |
 | `POST /api/ai/don-vi` | Lưu mô hình AI của đơn vị (#658) |
 | `POST /api/ai/don-vi/mo-hinh` | Liệt kê mô hình của một endpoint chuẩn OpenAI (#658) |
 | `POST /api/ai/don-vi/thu` | Thử một mô hình: một lượt chat có JSON Schema (#658) |
 | `POST /api/ai/don-vi/xoa` | Bỏ mô hình riêng, về mặc định của máy (#658) |
+| `POST /api/sinh/tu-van` | Trợ lý tạo ứng dụng sinh từ lời mô tả (#637, #661) |
 | `POST /api/files` | Tải tệp lên: quét ClamAV, sạch mới lưu |
 | `POST /api/imports/{kind}` | Nạp lô: gửi tệp NDJSON/CSV nhiều văn bản đến (kèm zip tệp đính kèm), xử lý nền |
 | `GET /api/imports/{job_id}` | Trạng thái một lô nạp: đã nhận, đang chờ, đạt, trùng, lỗi |
@@ -120,11 +120,13 @@ Trả về:
 
 ## `POST /api/sinh/tu-van`
 
-Tư vấn tạo ứng dụng sinh từ lời mô tả (#637)
+Trợ lý tạo ứng dụng sinh từ lời mô tả (#637, #661)
 
-Chỉ quản trị đơn vị. Trả giải thích, gợi ý, câu hỏi, phần chưa hỗ trợ, đặc tả app-spec v1 và kết quả xem trước của
-`sinh_tao.tao` (`ok`, `thao_tac`, `sql`, `xem_truoc`, `loi`). Không tạo gì: tạo bằng `POST /rest/v1/rpc/tao` với `thu:
-false` sau khi người dùng duyệt.
+Chỉ quản trị đơn vị. Mỗi lượt trợ lý tự dùng tối đa 4 bước công cụ chỉ đọc (ứng dụng đã có, thư viện mẫu, kiểm thử) rồi
+trả lời ở một trong bốn dạng (`dang`: `hoi`, `de_xuat`, `bao_thay_doi`, `cach_tam`) kèm `loi_nhan`, `lua_chon`,
+`tom_tat`, `thay_doi`, `du_lieu_mau`, `da_co`, `mau`, `buoc`; giữ các khóa cũ: `giai_thich`, `goi_y`, `cau_hoi`,
+`chua_ho_tro`, đặc tả app-spec v1 và kết quả xem trước của `sinh_tao.tao` (`ok`, `thao_tac`, `sql`, `xem_truoc`, `loi`).
+Không tạo gì: tạo bằng `POST /rest/v1/rpc/tao` với `thu: false` sau khi người dùng duyệt.
 
 Thân yêu cầu `application/json`: kiểu `TuVanIn`.
 
