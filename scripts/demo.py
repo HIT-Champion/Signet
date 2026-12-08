@@ -127,10 +127,13 @@ hệ thống đang chạy (cần make seed trước). Chỉ dùng thư viện ch
         thấy kèm ý kiến bộ môn, phê duyệt → đề nghị kết thúc đã duyệt; gỡ; tệp của lõi không đổi. (make
         demo-lich-giang)
     python3 scripts/demo.py canh-bao
-        Cảnh báo vận hành (F3.13, #284): Prometheus nối Alertmanager; một cảnh báo giả đẩy vào Alertmanager thành thông
-        báo ở chuông của quản trị mọi đơn vị (quantri thấy qua GraphQL), không ai khác nhận; hết cảnh báo thì mỗi quản
-        trị thêm đúng một thông báo; gọi svc-workflow bằng token sai → 401; dịch vụ ngoài mạng alerts không tới được
-        API của Alertmanager. Thông báo của màn đánh dấu đã đọc ở cuối. (make demo-canh-bao)
+        Cảnh báo vận hành (F3.13, #284, #660): Prometheus nối Alertmanager, thu chỉ số của nó; quantri chọn vanthu nhận
+        cảnh báo của đơn vị CNTT (người đơn vị khác bị từ chối, văn thư không thấy danh sách); một cảnh báo giả đẩy
+        vào Alertmanager thành thông báo ở chuông của vanthu và quản trị các đơn vị chưa chọn ai, không ai khác nhận;
+        hết cảnh báo thì mỗi người nhận thêm đúng một thông báo; quantri tắt tạm một cảnh báo (Alertmanager chặn, không
+        ai nhận; văn thư không tắt được), gỡ thì cảnh báo tới chuông, sổ kiểm toán có hai dòng; gọi svc-workflow bằng
+        token sai → 401; dịch vụ ngoài mạng alerts không tới được API của Alertmanager. Cuối màn bỏ người nhận vừa
+        chọn, thông báo của màn đánh dấu đã đọc. (make demo-canh-bao)
 
 Thoát 0 khi màn chạy đúng như kịch bản, 1 khi có bước sai (in rõ bước nào).
 """
@@ -4019,8 +4022,24 @@ def log_tap_trung() -> None:
 ALERT_BELL = """query Alerts {
   core_notifications(where: {kind: {_eq: "ops.alert"}}, order_by: {id: desc}, limit: 20) { id data }
 }"""
+# người nhận, tắt tạm (#660): như trang /canh-bao của Văn phòng điện tử
+ALERT_RECIPIENTS = "{ core_alert_recipients { user_id } }"
+PICK_RECIPIENT = "mutation ($u: String!) { insert_core_alert_recipients_one(object: {user_id: $u}) { user_id } }"
+DROP_RECIPIENT = """mutation ($u: String!) {
+  delete_core_alert_recipients(where: {user_id: {_eq: $u}}) { affected_rows } }"""
+SILENCE_FIELDS = "silences { id alertname ends_at unit mine } alerts { alertname }"
+SILENCE_ALERT = """mutation ($a: String!, $h: Int!, $c: String!) {
+  silenceAlert(alertname: $a, hours: $h, comment: $c) { %s } }""" % SILENCE_FIELDS
+UNSILENCE_ALERT = "mutation ($id: String!) { unsilenceAlert(id: $id) { %s } }" % SILENCE_FIELDS
+# người phải nhận cảnh báo ở mỗi đơn vị, cùng luật với svc-workflow (alerts.py): người đã chọn còn mở tài khoản, không
+# còn ai thì mọi quản trị đơn vị
+ALERT_TARGETS = """select u.tenant_id, u.id from core.users u where u.enabled and (
+  exists (select 1 from core.alert_recipients r where r.tenant_id = u.tenant_id and r.user_id = u.id)
+  or (u.role = 'tenant_admin' and not exists (select 1 from core.alert_recipients r join core.users x
+        on x.tenant_id = r.tenant_id and x.id = r.user_id and x.enabled where r.tenant_id = u.tenant_id)))"""
 # Alertmanager gom 30 giây trước lần gửi đầu của một nhóm, gửi phần đổi (hết cảnh báo) mỗi phút (alertmanager.yml)
 ALERT_WAIT_S = 120
+ALERT_GROUP_WAIT_S = 45     # quá lần gửi đầu (30 giây) của nhóm: cảnh báo đang bị tắt phải chưa tới chuông
 # Gọi API của Alertmanager từ một container chỉ ở mạng moc (svc-files): tới được thì in "reached"
 ALERTMANAGER_PROBE = """
 import urllib.error, urllib.request
@@ -4034,28 +4053,47 @@ except OSError as exc:
 """
 
 
-def in_alertmanager(url: str, body: Any, *headers: str) -> bytes:
-    """POST JSON bằng wget trong container alertmanager: Alertmanager, svc-workflow không mở cổng ra ngoài."""
-    args = ["exec", "-T", "alertmanager", "wget", "-q", "-O", "-", "--header", "Content-Type: application/json"]
+def in_alertmanager(url: str, body: Any = None, *headers: str) -> bytes:
+    """POST JSON (GET khi không có thân) bằng wget trong container alertmanager: Alertmanager, svc-workflow không mở
+    cổng ra ngoài."""
+    args = ["exec", "-T", "alertmanager", "wget", "-q", "-O", "-"]
+    if body is not None:
+        args += ["--header", "Content-Type: application/json", "--post-data", json.dumps(body)]
     for header in headers:
         args += ["--header", header]
-    return compose(*args, "--post-data", json.dumps(body), url)
+    return compose(*args, url)
 
 
 def alert_rows(component: str, status: str) -> list[dict[str, str]]:
-    """Người nhận thông báo ops.alert của thành phần giả, theo vai trò và đơn vị (đọc thẳng CSDL)."""
-    out = psql("select u.role, n.tenant_id from core.notifications n join core.users u on u.tenant_id = n.tenant_id"
-               f" and u.id = n.user_id where n.kind = 'ops.alert' and n.data->>'component' = '{component}'"
-               f" and n.data->>'status' = '{status}'")
-    return [dict(zip(("role", "tenant"), line.split("|"))) for line in out.splitlines() if line]
+    """Người nhận thông báo ops.alert của thành phần giả: đơn vị, người, vai trò (đọc thẳng CSDL)."""
+    out = psql("select n.tenant_id, n.user_id, u.role from core.notifications n join core.users u"
+               f" on u.tenant_id = n.tenant_id and u.id = n.user_id where n.kind = 'ops.alert'"
+               f" and n.data->>'component' = '{component}' and n.data->>'status' = '{status}'")
+    return [dict(zip(("tenant", "user", "role"), line.split("|"))) for line in out.splitlines() if line]
+
+
+def fake_alert(name: str, component: str) -> dict[str, Any]:
+    return {"labels": {"alertname": name, "severity": "warning", "component": component},
+            "annotations": {"summary": f"Thành phần {component} gián đoạn (màn demo, không phải sự cố thật)"},
+            "startsAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
+
+
+def refused(session: Session, query: str, variables: dict[str, Any] | None = None) -> bool:
+    try:
+        session.gql(query, variables)
+    except RuntimeError:
+        return True
+    return False
 
 
 def canh_bao() -> None:
     print("Màn F3.13 · Cảnh báo vận hành — Prometheus tính luật, Alertmanager gom rồi gọi svc-workflow: mỗi cảnh báo"
-          " thành thông báo ở chuông của quản trị mọi đơn vị (kèm email, webhook… nếu đã bật kênh); hết sự cố có thông"
-          " báo hết cảnh báo; gọi svc-workflow bằng token sai bị từ chối")
+          " thành thông báo ở chuông của người quản trị đơn vị chọn (mặc định mọi quản trị đơn vị; kèm email, webhook…"
+          " nếu đã bật kênh); hết sự cố có thông báo hết cảnh báo; tắt tạm một cảnh báo trên giao diện; gọi"
+          " svc-workflow bằng token sai bị từ chối")
 
-    say(1, "Prometheus gửi cảnh báo đang bật cho Alertmanager; Alertmanager có token gọi svc-workflow")
+    say(1, "Prometheus gửi cảnh báo đang bật cho Alertmanager, thu chỉ số gửi lỗi của nó; Alertmanager có token gọi"
+           " svc-workflow")
     try:
         raw = compose("exec", "-T", "prometheus", "wget", "-q", "-O", "-", "http://localhost:9090/api/v1/alertmanagers")
         urls = [a.get("url", "") for a in json.loads(raw)["data"]["activeAlertmanagers"]]
@@ -4063,54 +4101,139 @@ def canh_bao() -> None:
         raise DemoFailed(f"không hỏi được Prometheus: {exc}") from exc
     if not any("alertmanager:9093" in u for u in urls):
         raise DemoFailed(f"Prometheus chưa nối Alertmanager: {urls}")
+    # #660: luật AlertDeliveryFailing, AlertmanagerDown cần lần thu /metrics của Alertmanager (15 giây một lần)
+    for _ in range(8):
+        raw = compose("exec", "-T", "prometheus", "wget", "-q", "-O", "-",
+                      "http://localhost:9090/api/v1/query?query=" + quote('up{job="alertmanager"}'))
+        up = json.loads(raw)["data"]["result"]
+        if up and up[0]["value"][1] == "1":
+            break
+        time.sleep(5)
+    else:
+        raise DemoFailed(f"Prometheus chưa thu được chỉ số của Alertmanager (job alertmanager): {up}")
     try:
         compose("exec", "-T", "alertmanager", "test", "-s", "/tmp/moc-alert-token")
     except subprocess.CalledProcessError as exc:
         raise DemoFailed("Alertmanager chạy cấu hình không gửi: .env chưa có MOC_ALERT_TOKEN — make up (tự thêm), bản"
                          " cài thì make install lại (docs/van-hanh.md mục Cảnh báo)") from exc
-    ok(f"Prometheus → {', '.join(urls)}; Alertmanager có token (tệp trên tmpfs, không in ra)")
+    ok(f"Prometheus → {', '.join(urls)}, thu chỉ số của Alertmanager (up = 1); Alertmanager có token (tệp trên tmpfs,"
+       " không in ra)")
 
-    say(2, "Giả một sự cố: đẩy cảnh báo ComponentDown của một thành phần giả vào Alertmanager")
-    component = f"demo-{uuid.uuid4().hex[:6]}"
-    starts = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    alert = {"labels": {"alertname": "DemoCanhBao", "severity": "warning", "component": component},
-             "annotations": {"summary": f"Thành phần {component} gián đoạn (màn demo, không phải sự cố thật)"},
-             "startsAt": starts}
-    tenants = set(psql("select distinct tenant_id from core.users where role = 'tenant_admin' and enabled").split())
-    in_alertmanager("http://localhost:9093/api/v2/alerts", [alert])
-    admin = Session("quantri")
-    started = time.monotonic()
-    # svc-workflow ghi lần lượt từng đơn vị: chờ tới khi chuông của quantri có và mọi đơn vị đã có dòng
-    while True:
-        rows = [r for r in admin.gql(ALERT_BELL)["core_notifications"]
-                if r["data"].get("component") == component and r["data"].get("status") == "firing"]
-        got = alert_rows(component, "firing")
-        if rows and {r["tenant"] for r in got} >= tenants:
-            break
-        if time.monotonic() - started > ALERT_WAIT_S:
-            raise DemoFailed(f"sau {ALERT_WAIT_S} giây chuông của quantri {'có' if rows else 'chưa có'} cảnh báo"
-                             f" {component}, {len({r['tenant'] for r in got})}/{len(tenants)} đơn vị có thông báo")
-        time.sleep(3)
-    ok(f"sau {time.monotonic() - started:.0f} giây chuông của quantri (quản trị đơn vị): «Cảnh báo vận hành:"
-       f" {rows[0]['data']['message']}»")
-    if {r["role"] for r in got} != {"tenant_admin"} or {r["tenant"] for r in got} != tenants:
-        raise DemoFailed(f"cảnh báo phải tới quản trị của mọi đơn vị ({len(tenants)}), không ai khác: {got}")
-    ok(f"{len(got)} thông báo cho quản trị của {len(tenants)} đơn vị; văn thư, lãnh đạo, chuyên viên không nhận")
+    admin, clerk = Session("quantri"), Session("vanthu")
+    unit = psql("select tenant_id from core.users where username = 'quantri'")
+    clerk_id = psql("select id from core.users where username = 'vanthu'")
+    admin_id = psql("select id from core.users where username = 'quantri'")
+    picked, silence_id, components = False, "", []
+    try:
+        say(2, "quantri (quản trị đơn vị CNTT) chọn văn thư vanthu nhận cảnh báo của đơn vị mình (trang Cảnh báo vận"
+               " hành)")
+        before = {r["user_id"] for r in admin.gql(ALERT_RECIPIENTS)["core_alert_recipients"]}
+        if clerk_id not in before:
+            admin.gql(PICK_RECIPIENT, {"u": clerk_id})
+            picked = True
+        outsider = psql(f"select id from core.users where tenant_id <> '{unit}' and id not in (select id from"
+                        f" core.users where tenant_id = '{unit}') order by username limit 1")
+        if outsider and not refused(admin, PICK_RECIPIENT, {"u": outsider}):
+            raise DemoFailed("quantri chọn được người của đơn vị khác nhận cảnh báo")
+        if not refused(clerk, ALERT_RECIPIENTS):
+            raise DemoFailed("văn thư đọc được danh sách người nhận cảnh báo (chỉ quản trị đơn vị)")
+        ok("vanthu trong danh sách người nhận của CNTT; người đơn vị khác bị từ chối (khóa ngoại kèm đơn vị), văn thư"
+           " không thấy danh sách")
 
-    say(3, "Hết sự cố: Alertmanager gửi «đã hết», mỗi quản trị thêm một thông báo; gửi lại không thêm dòng")
-    alert["endsAt"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    in_alertmanager("http://localhost:9093/api/v2/alerts", [alert])
-    started = time.monotonic()
-    while len(alert_rows(component, "resolved")) < len(got):
-        if time.monotonic() - started > ALERT_WAIT_S:
-            raise DemoFailed(f"sau {ALERT_WAIT_S} giây chưa có thông báo hết cảnh báo {component}")
-        time.sleep(3)
-    if len(alert_rows(component, "firing")) != len(got):
-        raise DemoFailed("cảnh báo đang bật bị ghi thêm lần nữa")
-    ok(f"sau {time.monotonic() - started:.0f} giây: «Hết cảnh báo: {alert['annotations']['summary']}»; mỗi quản trị"
-       " đúng một thông báo bật, một thông báo hết")
+        say(3, "Giả một sự cố: đẩy cảnh báo DemoCanhBao của một thành phần giả vào Alertmanager")
+        component = f"demo-{uuid.uuid4().hex[:6]}"
+        components.append(component)
+        alert = fake_alert("DemoCanhBao", component)
+        expected = {tuple(line.split("|")) for line in psql(ALERT_TARGETS).splitlines() if line}
+        tenants = {t for t, _ in expected}
+        in_alertmanager("http://localhost:9093/api/v2/alerts", [alert])
+        started = time.monotonic()
+        # svc-workflow ghi lần lượt từng đơn vị: chờ tới khi chuông của vanthu có và mọi đơn vị đã có dòng
+        while True:
+            rows = [r for r in clerk.gql(ALERT_BELL)["core_notifications"]
+                    if r["data"].get("component") == component and r["data"].get("status") == "firing"]
+            got = alert_rows(component, "firing")
+            if rows and {r["tenant"] for r in got} >= tenants:
+                break
+            if time.monotonic() - started > ALERT_WAIT_S:
+                raise DemoFailed(f"sau {ALERT_WAIT_S} giây chuông của vanthu {'có' if rows else 'chưa có'} cảnh báo"
+                                 f" {component}, {len({r['tenant'] for r in got})}/{len(tenants)} đơn vị có thông báo")
+            time.sleep(3)
+        ok(f"sau {time.monotonic() - started:.0f} giây chuông của vanthu: «Cảnh báo vận hành:"
+           f" {rows[0]['data']['message']}»")
+        if {(r["tenant"], r["user"]) for r in got} != expected:
+            raise DemoFailed(f"người nhận sai: cần {sorted(expected)}, có {got}")
+        cntt = {r["user"] for r in got if r["tenant"] == unit}
+        if clerk_id not in cntt or (admin_id in cntt and admin_id not in before):
+            raise DemoFailed(f"CNTT đã chọn vanthu: vanthu phải nhận, quantri không nhận — có {cntt}")
+        ok(f"{len(got)} thông báo: CNTT chỉ người đã chọn, {len(tenants) - 1} đơn vị chưa chọn ai thì mọi quản trị"
+           " đơn vị; không ai khác nhận")
 
-    say(4, "Gọi thẳng svc-workflow POST /ops/alerts bằng token sai (từ trong mạng nội bộ)")
+        say(4, "Hết sự cố: Alertmanager gửi «đã hết», mỗi người nhận thêm một thông báo; gửi lại không thêm dòng")
+        alert["endsAt"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        in_alertmanager("http://localhost:9093/api/v2/alerts", [alert])
+        started = time.monotonic()
+        while len(alert_rows(component, "resolved")) < len(got):
+            if time.monotonic() - started > ALERT_WAIT_S:
+                raise DemoFailed(f"sau {ALERT_WAIT_S} giây chưa có thông báo hết cảnh báo {component}")
+            time.sleep(3)
+        if len(alert_rows(component, "firing")) != len(got):
+            raise DemoFailed("cảnh báo đang bật bị ghi thêm lần nữa")
+        ok(f"sau {time.monotonic() - started:.0f} giây: «Hết cảnh báo: {alert['annotations']['summary']}»; mỗi người"
+           " nhận đúng một thông báo bật, một thông báo hết")
+
+        say(5, "quantri tắt tạm một cảnh báo 1 giờ trên giao diện (svc-workflow → API của Alertmanager), rồi gỡ")
+        name = f"DemoTatTam{uuid.uuid4().hex[:6]}"
+        board = admin.gql(SILENCE_ALERT, {"a": name, "h": 1, "c": "Màn demo: tắt thử"})["silenceAlert"]
+        mine = [s for s in board["silences"] if s["alertname"] == name and s["mine"]]
+        if not mine:
+            raise DemoFailed(f"danh sách lệnh tắt không có lệnh vừa tạo: {board['silences']}")
+        silence_id = mine[0]["id"]
+        held = json.loads(in_alertmanager(f"http://localhost:9093/api/v2/silence/{silence_id}"))
+        if not str(held.get("createdBy", "")).startswith(f"signet:{unit}:"):
+            raise DemoFailed(f"Alertmanager không giữ lệnh tắt của đơn vị CNTT: {held}")
+        if not refused(clerk, SILENCE_ALERT, {"a": name, "h": 1, "c": "x"}):
+            raise DemoFailed("văn thư tắt được cảnh báo (chỉ quản trị đơn vị)")
+        component = f"demo-{uuid.uuid4().hex[:6]}"
+        components.append(component)
+        quiet = fake_alert(name, component)
+        in_alertmanager("http://localhost:9093/api/v2/alerts", [quiet])
+        pushed = time.monotonic()
+        url = "http://localhost:9093/api/v2/alerts?filter=" + quote(f'alertname="{name}"')
+        while not any(silence_id in (a.get("status") or {}).get("silencedBy", [])
+                      for a in json.loads(in_alertmanager(url))):
+            if time.monotonic() - pushed > 30:
+                raise DemoFailed(f"Alertmanager không đánh dấu cảnh báo {name} là đang bị tắt")
+            time.sleep(2)
+        time.sleep(max(0.0, ALERT_GROUP_WAIT_S - (time.monotonic() - pushed)))
+        if alert_rows(component, "firing"):
+            raise DemoFailed(f"cảnh báo {name} đang bị tắt vẫn tới chuông")
+        ok(f"Alertmanager giữ lệnh {silence_id[:8]}… (createdBy signet:<đơn vị>:<người>); sau {ALERT_GROUP_WAIT_S}"
+           " giây cảnh báo cùng tên bị chặn, không ai nhận; văn thư không tắt được")
+        board = admin.gql(UNSILENCE_ALERT, {"id": silence_id})["unsilenceAlert"]
+        if any(s["id"] == silence_id for s in board["silences"]):
+            raise DemoFailed("gỡ rồi mà lệnh tắt vẫn còn trong danh sách")
+        silence_id, started = "", time.monotonic()
+        while not alert_rows(component, "firing"):
+            if time.monotonic() - started > ALERT_WAIT_S:
+                raise DemoFailed(f"gỡ lệnh tắt {ALERT_WAIT_S} giây mà cảnh báo {name} chưa tới chuông")
+            time.sleep(3)
+        audit = psql("select action, actor_id from core.audit_log where entity = 'ops.silence'"
+                     f" and entity_id = '{mine[0]['id']}' and tenant_id = '{unit}' order by id").splitlines()
+        if audit != [f"alert.silenced|{admin_id}", f"alert.unsilenced|{admin_id}"]:
+            raise DemoFailed(f"sổ kiểm toán của CNTT thiếu dòng tắt, gỡ: {audit}")
+        ok(f"gỡ xong, sau {time.monotonic() - started:.0f} giây cảnh báo tới chuông; sổ kiểm toán của CNTT có"
+           " alert.silenced, alert.unsilenced do quantri làm")
+        quiet["endsAt"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        in_alertmanager("http://localhost:9093/api/v2/alerts", [quiet])
+    finally:
+        # màn không để lại người nhận, lệnh tắt nó tạo, kể cả khi dừng giữa chừng
+        if silence_id:
+            admin.gql(UNSILENCE_ALERT, {"id": silence_id})
+        if picked:
+            admin.gql(DROP_RECIPIENT, {"u": clerk_id})
+
+    say(6, "Gọi thẳng svc-workflow POST /ops/alerts bằng token sai (từ trong mạng nội bộ)")
     try:
         in_alertmanager("http://svc-workflow:8000/ops/alerts", {"alerts": [alert]}, "Authorization: Bearer sai-token")
     except subprocess.CalledProcessError as exc:
@@ -4120,14 +4243,16 @@ def canh_bao() -> None:
         raise DemoFailed("svc-workflow nhận cảnh báo với token sai")
     ok("401 — gọi thẳng svc-workflow mà không có token thì không ghi được thông báo")
 
-    say(5, "API của Alertmanager (đẩy cảnh báo, tạo silence, không đăng nhập) chỉ ở mạng alerts: svc-files không tới")
+    say(7, "API của Alertmanager (đẩy cảnh báo, tạo silence, không đăng nhập) chỉ ở mạng alerts: svc-files không tới")
     reached = compose("exec", "-T", "svc-files", "python", "-c", ALERTMANAGER_PROBE).decode().strip()
     if reached == "reached":
         raise DemoFailed("svc-files (mạng moc) gọi được API của Alertmanager: alertmanager phải chỉ ở mạng alerts")
     ok(f"svc-files → alertmanager:9093: {reached}; chỉ Prometheus, svc-workflow chung mạng với Alertmanager")
-    # thông báo giả của màn: đánh dấu đã đọc để chuông của quản trị không đếm (email, SMS… đã gửi nếu kênh đang bật)
+    # thông báo giả của màn: đánh dấu đã đọc để chuông không đếm (email, SMS… đã gửi nếu kênh đang bật). Thông báo hết
+    # cảnh báo của lần tắt thử có thể tới sau: chuông đếm thêm một dòng
+    names = ", ".join(f"'{c}'" for c in components)
     psql(f"update core.notifications set read_at = now() where kind = 'ops.alert' and read_at is null"
-         f" and data->>'component' = '{component}'")
+         f" and data->>'component' in ({names})")
 
 
 # ------------------------------------------------------------------------------------------- cắm ứng dụng bằng manifest
