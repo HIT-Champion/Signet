@@ -16,9 +16,11 @@
 
 """Duyệt dòng của ứng dụng tạo từ mô tả trên động cơ quy trình (#664).
 
-Bảng sinh có mục ``duyet`` (migration 1792281605400_sinh_duyet) chạy quy trình Flowable chung ``sinh-duyet``
-(processes/sinh/sinh-duyet.bpmn20.xml): một hoặc hai việc duyệt, nhóm ứng viên ``t:<đơn vị>:<vai của bước>``,
-businessKey ``<đơn vị>:<bảng>:<id dòng>``.
+Bảng sinh có mục ``duyet`` (migration 1792281605400_sinh_duyet) chạy quy trình riêng của bảng ``sinh-<bảng>``
+(sinh_bpmn.py: tên ứng dụng, nhãn từng bước, nhánh "Đồng ý"/"Từ chối" có sơ đồ), deploy lúc dòng đầu cần duyệt và
+deploy lại khi các bước đổi; đọc được chú thích bảng thì vậy, không thì quy trình chung ``sinh-duyet``
+(processes/sinh/sinh-duyet.bpmn20.xml). Nhóm ứng viên ``t:<đơn vị>:<vai của bước>``, businessKey
+``<đơn vị>:<bảng>:<id dòng>``.
 
 CSDL vẫn là nơi kiểm: trigger moc_duyet đọc vai, người từ token (bước nào vai nào duyệt, người tạo dòng không tự
 duyệt, người duyệt không sửa ô khác, dòng đã có kết quả chỉ quản trị đơn vị sửa, xóa). Từ migration
@@ -36,9 +38,12 @@ trigger đó, quy trình theo sau như vậy.
 
 ``GET /api/workflow/sinh/duyet/<bảng>/<id>``: lịch sử duyệt của dòng từ lịch sử Flowable (bước, vai, người, kết quả,
 ý kiến, lúc nhận, lúc xong), cho người đọc được dòng đó qua PostgREST (RLS của khung xét).
+``GET /api/workflow/sinh/so-do/<bảng>/<id>``: sơ đồ quy trình của dòng (bố cục BPMN của đúng bản đã deploy, bước,
+nhánh đã đi, bước đang chờ), cùng điều kiện đọc.
 """
 
 import asyncio
+import hashlib
 import json
 import logging
 import re
@@ -56,6 +61,8 @@ from .flowable import FlowableClient, FlowableError, Task
 from .hasura import Actor, HasuraClient, HasuraError
 from .notify import Notifier, load_people
 from .parts import deploy_processes, every
+from .sinh_bpmn import build, is_app_key, parse_note, process_key
+from .so_do import deployed_layout, with_states
 
 log = logging.getLogger("svc_workflow")
 
@@ -78,6 +85,9 @@ query SinhDuyetHang($n: Int!) {
 }"""
 DONE = """
 mutation SinhDuyetXong($id: bigint!) { delete_core_sinh_duyet_viec_by_pk(id: $id) { id } }"""
+# chú thích bảng (tên ứng dụng, dòng duyet:) không có trong GraphQL; bảng đã qua BANG nên ghép vào câu được
+NOTE_SQL = "select coalesce(obj_description(to_regclass('sinh.{bang}'), 'pg_class'), '')"
+CACHE_LIMIT = 256
 
 
 class SinhDuyetError(Exception):
@@ -87,6 +97,11 @@ class SinhDuyetError(Exception):
         self.code = code
         self.message = message
         self.fields: dict[str, str] | None = None     # như WorkflowError, cho action_error của Văn phòng
+
+
+def is_sinh(key: str) -> bool:
+    """Việc, phiên của duyệt dòng sinh: quy trình chung hay quy trình riêng một bảng."""
+    return key == KEY or is_app_key(key)
 
 
 def business_key(tenant: object, bang: str, dong: object) -> str:
@@ -120,7 +135,8 @@ def inbox_entry(task: Task, actor: Actor) -> dict[str, Any] | None:
     """Việc duyệt dòng cho hộp việc của Văn phòng (Action myTasks); việc khác, khác đơn vị, dòng của chính người này
     (trigger không cho tự duyệt) thì None."""
     v = task.variables
-    if task.process_key != KEY or v.get("tenantId") != str(actor.tenant_id) or v.get("initiator") == actor.user_id:
+    if not is_sinh(task.process_key) or v.get("tenantId") != str(actor.tenant_id) \
+            or v.get("initiator") == actor.user_id:
         return None
     return {"id": task.id, "name": task.name, "form_key": task.form_key, "document_id": None,
             "created_at": task.created_at, "due_on": None, "urgency": "normal",
@@ -147,6 +163,8 @@ class SinhDuyet:
         self.interval_s = interval_s
         self._rest = httpx2.AsyncClient(base_url=rest_url, timeout=10.0, transport=transport)
         self._lock = asyncio.Lock()          # vòng nền và lượt chạy ngay sau một lần duyệt không làm trùng dòng hàng
+        self._deployed: dict[str, str] = {}  # bảng → tên deployment đã chắc có trên Flowable
+        self._layouts: dict[str, dict[str, Any] | None] = {}   # id định nghĩa → bố cục; định nghĩa không đổi
 
     @classmethod
     def build(cls, settings: Settings, hasura: HasuraClient, flowable: FlowableClient, notifier: Notifier,
@@ -186,15 +204,41 @@ class SinhDuyet:
                 done += 1
             return done
 
+    async def _find(self, bang: str, key: str) -> str | None:
+        """Phiên của dòng: quy trình riêng của bảng trước, rồi quy trình chung (dòng chạy từ trước khi có bản riêng)."""
+        return await self.flowable.find_process(process_key(bang), key) or await self.flowable.find_process(KEY, key)
+
+    async def _process_for(self, ev: dict[str, Any]) -> str:
+        """Khóa để khởi chạy phiên của dòng: quy trình riêng của bảng, deploy khi chưa có bản đúng tên, các bước hiện
+        hành. Không đọc được chú thích bảng thì quy trình chung; Flowable lỗi thì để vòng sau như mọi lỗi Flowable."""
+        bang, vai = ev["bang"], [str(v) for v in ev["vai"]]
+        if not BANG.fullmatch(bang):
+            return KEY
+        try:
+            rows = await self.hasura.read_sql(NOTE_SQL.format(bang=bang))
+        except HasuraError as exc:
+            log.warning(json.dumps({"event": "sinh.duyet.note_failed", "bang": bang, "error": str(exc)[:300]},
+                                   ensure_ascii=False))
+            return KEY
+        name, steps = parse_note(rows[0][0] if rows and rows[0] else "")
+        xml = build(bang, name, vai, steps)
+        key = process_key(bang)
+        deployment = f"{key}@{hashlib.sha256(xml).hexdigest()[:12]}"
+        if self._deployed.get(bang) != deployment:
+            if await self.flowable.deploy_file(deployment, f"{key}.bpmn20.xml", xml):
+                log.info(json.dumps({"event": "sinh.duyet.deployed", "bang": bang, "deployment": deployment}))
+            self._deployed[bang] = deployment
+        return key
+
     async def _sync(self, ev: dict[str, Any], key: str) -> None:
-        pid = await self.flowable.find_process(KEY, key)
+        pid = await self._find(ev["bang"], key)
         if ev["su_kien"] == "xoa":
             if pid is not None and await self.flowable.process_tasks(pid):
                 await self.flowable.delete_process(pid, DELETED)
             return
         vai = list(ev["vai"])
         if pid is None:
-            pid = await self.flowable.start_process(KEY, key, {
+            pid = await self.flowable.start_process(await self._process_for(ev), key, {
                 "tenantId": str(ev["tenant_id"]), "bang": ev["bang"], "dong": str(ev["dong"]),
                 "initiator": ev.get("created_by") or "", "soBuoc": len(vai),
                 **{f"vai{i}": v for i, v in enumerate(vai, 1)},
@@ -271,7 +315,7 @@ class SinhDuyet:
         if not await self._call(token, "GET", bang, dong, params={"select": "id"}):
             raise SinhDuyetError(404, "row_not_found", "Không có dòng này")
         try:
-            pid = await self.flowable.find_process(KEY, business_key(tenant, bang, dong))
+            pid = await self._find(bang, business_key(tenant, bang, dong))
             rows = await self.flowable.historic_tasks({"processInstanceId": pid, "includeProcessVariables": True}) \
                 if pid else []
             people = await load_people(self.hasura, Actor(SYSTEM, tenant, "service", None)) if rows else {}
@@ -289,6 +333,26 @@ class SinhDuyet:
                         "bat_dau": row.get("startTime"), "xong": row.get("endTime")})
         return out
 
+    async def diagram(self, token: str, tenant: uuid.UUID, bang: str, dong: str) -> dict[str, Any]:
+        """Sơ đồ phiên của dòng: hình từ BPMN của đúng bản đã deploy, ``state`` từng hình, đường (done, active, "").
+        Chưa có phiên (hàng chưa chạy tới) thì ``diagram`` null. Dòng không đọc được bằng token này → 404."""
+        _check_row(bang, dong)
+        if not await self._call(token, "GET", bang, dong, params={"select": "id"}):
+            raise SinhDuyetError(404, "row_not_found", "Không có dòng này")
+        try:
+            pid = await self._find(bang, business_key(tenant, bang, dong))
+            rows = await self.flowable.historic_processes({"processInstanceId": pid}) if pid else []
+            definition_id = str(rows[0].get("processDefinitionId") or "") if rows else ""
+            if definition_id not in self._layouts:
+                if len(self._layouts) >= CACHE_LIMIT:
+                    self._layouts.clear()
+                self._layouts[definition_id] = await deployed_layout(self.flowable, definition_id)
+            found = self._layouts[definition_id]
+            activities = await self.flowable.activities(pid) if pid and found else []
+        except FlowableError as exc:
+            raise SinhDuyetError(503, "workflow_unavailable", "Chưa lấy được sơ đồ quy trình, thử lại sau") from exc
+        return {"diagram": with_states(found, activities) if found else None}
+
     async def complete_task(self, actor: Actor, token: str, task_id: str, outcome_: str,
                             data: dict[str, Any] | None) -> dict[str, Any] | None:
         """Action completeTask với việc duyệt dòng (kết quả duyet | tu_choi, data.y_kien tùy chọn). Kết quả khác thì
@@ -299,7 +363,7 @@ class SinhDuyet:
             task = await self.flowable.task(task_id)
         except FlowableError as exc:
             raise SinhDuyetError(503, "workflow_unavailable", "Chưa gọi được động cơ quy trình, thử lại sau") from exc
-        if task is None or task.process_key != KEY or task.variables.get("tenantId") != str(actor.tenant_id):
+        if task is None or not is_sinh(task.process_key) or task.variables.get("tenantId") != str(actor.tenant_id):
             raise SinhDuyetError(404, "task_not_found", "Việc không còn — có thể đã có người xử lý")
         if not token:
             raise SinhDuyetError(401, "missing_token", "Thiếu token đăng nhập")
@@ -340,6 +404,14 @@ class SinhDuyet:
         async def history(bang: str, dong: str, who: Caller) -> list[dict[str, Any]]:
             try:
                 return await self.history(who[1], who[0].tenant_id, bang, dong)
+            except SinhDuyetError as exc:
+                raise refused(exc) from exc
+
+        @app.get("/api/workflow/sinh/so-do/{bang}/{dong}", tags=tags, responses=common,
+                 summary="Sơ đồ quy trình duyệt của một dòng: bước đã qua, nhánh đã đi, bước đang chờ")
+        async def diagram(bang: str, dong: str, who: Caller) -> dict[str, Any]:
+            try:
+                return await self.diagram(who[1], who[0].tenant_id, bang, dong)
             except SinhDuyetError as exc:
                 raise refused(exc) from exc
 

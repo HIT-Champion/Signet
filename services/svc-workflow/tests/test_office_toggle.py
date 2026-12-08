@@ -58,7 +58,8 @@ APP_ROUTES = [("/api/workflow/{app}/forms/{form_key}", {"GET"}),
               ("/api/workflow/{app}/processes/{process_id}/files/{file_id}", {"GET"}),
               ("/api/workflow/{app}/tasks", {"GET"}), ("/api/workflow/{app}/tasks/{task_id}", {"POST"}),
               # duyệt dòng của ứng dụng tạo từ mô tả (#664, sinh_duyet.py): luôn gắn, sau quy trình của ứng dụng
-              ("/api/workflow/sinh/duyet/{bang}/{dong}", {"GET"}), ("/api/workflow/sinh/duyet/{bang}/{dong}", {"POST"})]
+              ("/api/workflow/sinh/duyet/{bang}/{dong}", {"GET"}), ("/api/workflow/sinh/so-do/{bang}/{dong}", {"GET"}),
+              ("/api/workflow/sinh/duyet/{bang}/{dong}", {"POST"})]
 APP_PATHS = list(dict.fromkeys(path for path, _ in APP_ROUTES))     # GET, POST cùng đường: một mục OpenAPI
 # kênh SMS, Zalo người dùng tự bật (#365, subscriptions.py), cảnh báo vận hành và tắt tạm cảnh báo (#284, #660,
 # alerts.py), robot của flow tự động hóa (#366, tu_dong.py): phần chung, luôn gắn sau cùng

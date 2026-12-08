@@ -144,6 +144,18 @@ class HasuraClient:
             headers["X-Hasura-Department-Id"] = str(actor.department_id)
         return await self._call(query, variables or {}, _traced(headers, actor.request_id))
 
+    async def read_sql(self, sql: str) -> list[list[str]]:
+        """Một câu SELECT dựng sẵn qua run_sql chỉ đọc (khóa quản trị, giao dịch read only) → các hàng, bỏ hàng tên cột.
+        Cho thứ GraphQL không có, như chú thích bảng; người gọi tự kiểm định danh, không ghép chữ người dùng vào câu."""
+        try:
+            r = await self._http.post("/v2/query", headers={"X-Hasura-Admin-Secret": self._secret}, json={
+                "type": "run_sql", "args": {"source": "default", "sql": sql, "read_only": True}})
+        except httpx2.HTTPError as exc:
+            raise HasuraError(f"Không gọi được Hasura: {exc}") from exc
+        if r.status_code != 200:
+            raise HasuraError(f"Hasura trả HTTP {r.status_code}")
+        return list((r.json().get("result") or [])[1:])
+
     async def as_system(self, query: str, variables: dict[str, Any] | None = None) -> dict[str, Any]:
         """Việc nội bộ chỉ đọc, xuyên thuê ước (đối soát): khóa quản trị, không kèm vai trò."""
         return await self._call(query, variables or {}, {"X-Hasura-Admin-Secret": self._secret})

@@ -29,17 +29,35 @@ from typing import Any
 import httpx2
 import jwt
 import pytest
+from conftest import OTHER, TENANT, actor
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from test_app_api import ISSUER, StaticKeys, token
+from test_app_api import KEY as JWT_KEY
 
-from conftest import OTHER, TENANT, actor
 from svc_workflow.apps.auth import HASURA_CLAIMS, TokenVerifier
+from svc_workflow.apps.bpmn import parse
 from svc_workflow.flowable import FlowableError, Task
 from svc_workflow.giam_sat import Monitor, MonitorError
-from svc_workflow.hasura import HasuraError
+from svc_workflow.hasura import HasuraClient, HasuraError
 from svc_workflow.notify import Notifier
-from svc_workflow.sinh_duyet import CHO, DA_DUYET, KEY, TU_CHOI, SinhDuyet, SinhDuyetError, inbox_entry
-from test_app_api import ISSUER, KEY as JWT_KEY, StaticKeys, token
+from svc_workflow.sinh_bpmn import (
+    build,
+    is_app_key,
+    parse_note,
+    process_key,
+    step_names,
+)
+from svc_workflow.sinh_duyet import (
+    CHO,
+    DA_DUYET,
+    KEY,
+    TU_CHOI,
+    SinhDuyet,
+    SinhDuyetError,
+    inbox_entry,
+)
+from svc_workflow.so_do import layout_xml
 
 T = str(TENANT)
 PROCESSES = pathlib.Path(__file__).resolve().parents[1] / "processes" / "sinh"
@@ -57,12 +75,23 @@ def tok(sub: str, *, azp: str = "app-sinh", tenant: uuid.UUID = TENANT) -> str:
 
 
 class Flow:
-    """Flowable giả của đúng quy trình sinh-duyet: buoc1 → (duyet và soBuoc 2) buoc2 → xong."""
+    """Flowable giả của quy trình chung sinh-duyet (buoc1 → (duyet và soBuoc 2) buoc2 → xong) và quy trình riêng một
+    bảng của sinh_bpmn (buoc<i> → kq<i> → tuChoi<i>: khongDuyet<i> | dongY<i>: bước sau hay daDuyet)."""
 
     def __init__(self) -> None:
         self.procs: dict[str, dict[str, Any]] = {}
+        self.deployed: dict[str, tuple[str, bytes]] = {}       # tên deployment → (tệp, nội dung)
+        self.deploys = 0
         self.down = False
         self.n = 0
+
+    async def deploy_file(self, name: str, filename: str, content: bytes) -> bool:
+        self._check()
+        self.deploys += 1
+        if name in self.deployed:
+            return False
+        self.deployed[name] = (filename, content)
+        return True
 
     def _check(self) -> None:
         if self.down:
@@ -72,16 +101,17 @@ class Flow:
         self.n += 1
         p = self.procs[pid]
         p["open"] = Task(f"t{self.n}", f"Duyệt bước {step}", f"sinh.buoc{step}", None, pid, f"2026-12-08T0{self.n}:00",
-                         p["vars"], process_definition_id=f"{KEY}:1:d1")
+                         p["vars"], process_definition_id=f"{p['key']}:1:d1")
         p["groups"] = [f"t:{p['vars']['tenantId']}:{p['vars'][f'vai{step}']}"]
         p["acts"].append({"activityId": f"buoc{step}", "activityType": "userTask", "activityName": f"Duyệt bước {step}",
                           "startTime": p["open"].created_at, "endTime": None, "assignee": None})
 
     def _passed(self, p: dict[str, Any], *ids: str) -> None:
-        kinds = {"conBuoc2": "exclusiveGateway", "xong": "endEvent", "batDau": "startEvent"}
+        kinds = {"conBuoc2": "exclusiveGateway", "xong": "endEvent", "batDau": "startEvent", "daDuyet": "endEvent",
+                 **{f"{k}{i}": t for i in (1, 2) for k, t in (("kq", "exclusiveGateway"), ("khongDuyet", "endEvent"))}}
         p["acts"] += [{"activityId": i, "activityType": kinds.get(i, "sequenceFlow"), "startTime": "2026-12-08T09:00",
                        "endTime": "2026-12-08T09:00"} for i in ids]
-        if "xong" in ids:
+        if {"xong", "daDuyet", "khongDuyet1", "khongDuyet2"} & set(ids):
             p["end"] = "2026-12-08T09:00"
 
     async def find_process(self, key: str, business_key: str) -> str | None:
@@ -92,8 +122,8 @@ class Flow:
         self._check()
         pid = f"p{len(self.procs) + 1}"
         self.procs[pid] = {"bk": business_key, "vars": dict(variables), "hist": [], "open": None, "deleted": None,
-                           "acts": [], "end": None}
-        self._passed(self.procs[pid], "batDau", "vaoBuoc1")
+                           "acts": [], "end": None, "key": key}
+        self._passed(self.procs[pid], "batDau", "vaoBuoc1" if key == KEY else "vao1")
         self._open(pid, 1)
         return pid
 
@@ -122,6 +152,16 @@ class Flow:
                           "endTime": "2026-12-08T09:00", "deleteReason": None})
         p["open"] = None
         p["acts"][-1].update(endTime="2026-12-08T09:00", assignee=t.assignee)
+        if p["key"] != KEY:
+            i = int(t.form_key[-1])
+            if p["vars"][f"ketQua{i}"] == "tu_choi":
+                self._passed(p, f"sau{i}", f"kq{i}", f"tuChoi{i}", f"khongDuyet{i}")
+            elif i < p["vars"]["soBuoc"]:
+                self._passed(p, f"sau{i}", f"kq{i}", f"dongY{i}")
+                self._open(pid, i + 1)
+            else:
+                self._passed(p, f"sau{i}", f"kq{i}", f"dongY{i}", "daDuyet")
+            return
         if t.form_key == "sinh.buoc1" and p["vars"]["ketQua1"] == "duyet" and p["vars"]["soBuoc"] == 2:
             self._passed(p, "sauBuoc1", "conBuoc2", "vaoBuoc2")
             self._open(pid, 2)
@@ -135,7 +175,7 @@ class Flow:
     # --- phần Giám sát quy trình (giam_sat.Monitor) đọc ---
     def _row(self, pid: str) -> dict[str, Any]:
         p = self.procs[pid]
-        return {"id": pid, "processDefinitionId": f"{KEY}:1:d1", "processDefinitionName": "Duyệt dòng",
+        return {"id": pid, "processDefinitionId": f"{p['key']}:1:d1", "processDefinitionName": "Duyệt dòng",
                 "startTime": "2026-12-08T00:00", "endTime": p["end"], "deleteReason": p["deleted"],
                 "variables": [{"name": k, "value": v} for k, v in p["vars"].items()]}
 
@@ -151,10 +191,12 @@ class Flow:
         return self.procs[pid]["acts"]
 
     async def definition(self, definition_id: str) -> dict[str, Any]:
-        return {"deploymentId": "dep1", "resource": "http://flowable/deployments/dep1/resources/sinh-duyet.bpmn20.xml"}
+        key = definition_id.partition(":")[0]
+        return {"deploymentId": key, "resource": f"http://flowable/deployments/{key}/resources/{key}.bpmn20.xml"}
 
     async def resource(self, deployment_id: str, name: str) -> bytes:
-        return (PROCESSES / name).read_bytes()
+        mine = [c for f, c in self.deployed.values() if f == name]       # bản riêng của bảng: bản deploy sau cùng
+        return mine[-1] if mine else (PROCESSES / name).read_bytes()
 
     async def historic_tasks(self, query: dict[str, Any]) -> list[dict[str, Any]]:
         p = self.procs[query["processInstanceId"]]
@@ -176,6 +218,13 @@ class Db:
         self.notified: list[tuple[str, str, str]] = []      # (người, kind, key)
         self.down = False
         self.patches = 0
+        self.note: str | None = None      # chú thích bảng; None: run_sql lỗi, phần duyệt dùng quy trình chung
+
+    async def read_sql(self, sql: str) -> list[list[str]]:
+        if self.note is None:
+            raise HasuraError("run_sql tắt")
+        assert sql == f"select coalesce(obj_description(to_regclass('sinh.{BANG}'), 'pg_class'), '')"
+        return [[self.note]]
 
     # --- trigger moc_duyet ---
     def _event(self, row: dict[str, Any], su_kien: str) -> None:
@@ -408,3 +457,112 @@ def test_director_of_the_tenant_watches_the_approval_on_the_monitor(sinh, db, fl
     assert run(monitor.instances(director, "finished"))["items"][0]["endedAt"] == "2026-12-08T09:00"
     with pytest.raises(MonitorError):
         run(monitor.instance(actor("director", "u-dir-b", tenant=OTHER), "p1"))
+
+
+NOTE = ("Đặt phòng họp\nen: Room booking\nGhi đơn đặt phòng\nduyet: " + json.dumps({"buoc": [
+    {"vai": "manager", "nhan": {"vi": "Trưởng phòng duyệt", "en": "Head"}},
+    {"vai": "director", "nhan": {"vi": "Giám đốc duyệt"}}]}, ensure_ascii=False))
+
+
+def states(diagram: dict[str, Any]) -> dict[str, str]:
+    return {x["id"]: x["state"] for x in diagram["nodes"] + diagram["edges"] if x["state"]}
+
+
+def test_each_table_runs_its_own_process_named_after_the_app_and_its_steps(sinh, db, flow):
+    db.note = NOTE
+    db.insert(7, "u-staff")
+    db.insert(8, "u-staff")
+    assert run(sinh.run_once()) == 2 and db.queue == []
+    assert [p["key"] for p in flow.procs.values()] == ["sinh-dat_phong"] * 2
+    [(name, (filename, xml))] = flow.deployed.items()
+    assert name.startswith("sinh-dat_phong@") and filename == "sinh-dat_phong.bpmn20.xml"
+    assert flow.deploys == 1                        # bản đã deploy nhớ theo bảng: dòng sau không hỏi lại
+    parse(xml)                                       # qua bộ kiểm BPMN như ứng dụng cài thêm
+    found = layout_xml(xml)
+    names = {i: n["name"] for i, n in found["nodes"].items()}
+    assert names["buoc1"] == "Trưởng phòng duyệt" and names["buoc2"] == "Giám đốc duyệt"
+    assert names["daDuyet"] == "Đã duyệt" and names["khongDuyet1"] == names["khongDuyet2"] == "Không duyệt"
+    assert {i: e["name"] for i, e in found["edges"].items() if e["name"]} == {
+        "tuChoi1": "Từ chối", "dongY1": "Đồng ý", "tuChoi2": "Từ chối", "dongY2": "Đồng ý"}
+    assert "Đặt phòng họp".encode() in xml and b"t:${tenantId}:${vai2}" in xml
+    # việc của quy trình riêng vẫn vào hộp việc của người khác trong đơn vị, duyệt qua CSDL như cũ
+    assert inbox_entry(open_task(flow), actor("u-m1", "manager"))["link"] == f"/sinh/?dong=7#{BANG}"
+    run(sinh.decide(tok("u-m2"), BANG, "7", True))
+    assert flow.procs["p1"]["open"].form_key == "sinh.buoc2"
+
+    # đổi bước duyệt (trigger mang vai mới): deploy bản mới, dòng mới chạy theo bản mới
+    db.vai = ["director"]
+    db.note = NOTE.replace("manager", "x")
+    sinh._deployed.clear()
+    db.insert(9, "u-staff")
+    run(sinh.run_once())
+    assert len(flow.deployed) == 2
+
+
+def test_the_row_diagram_shows_the_branch_taken_and_the_waiting_step(sinh, db, flow):
+    db.note = NOTE
+    app = FastAPI()
+    sinh.install(app)
+    c = TestClient(app)
+    staff = {"Authorization": f"Bearer {tok('u-staff')}"}
+    db.insert(7, "u-staff")
+    db.insert(8, "u-staff")
+    assert c.get(f"/api/workflow/sinh/so-do/{BANG}/7", headers=staff).json() == {"diagram": None}   # hàng chưa chạy
+    run(sinh.run_once())
+    waiting = c.get(f"/api/workflow/sinh/so-do/{BANG}/7", headers=staff).json()["diagram"]
+    assert waiting["key"] == "sinh-dat_phong"
+    assert states(waiting) == {"batDau": "done", "vao1": "done", "buoc1": "active"}
+
+    run(sinh.decide(tok("u-m2"), BANG, "7", False, "Trùng lịch"))
+    run(sinh.decide(tok("u-m2"), BANG, "8", True))
+    run(sinh.decide(tok("u-dir"), BANG, "8", True))
+    rejected = c.get(f"/api/workflow/sinh/so-do/{BANG}/7", headers=staff).json()["diagram"]
+    assert states(rejected) == {"batDau": "done", "vao1": "done", "buoc1": "done", "sau1": "done", "kq1": "done",
+                                "tuChoi1": "done", "khongDuyet1": "done"}
+    approved = states(c.get(f"/api/workflow/sinh/so-do/{BANG}/8", headers=staff).json()["diagram"])
+    assert approved["dongY2"] == approved["daDuyet"] == "done" and "tuChoi1" not in approved
+
+    assert c.get(f"/api/workflow/sinh/so-do/{BANG}/7").status_code == 401
+    other = {"Authorization": f"Bearer {tok('u-staff', tenant=OTHER)}"}
+    assert c.get(f"/api/workflow/sinh/so-do/{BANG}/7", headers=other).status_code == 404     # RLS: đơn vị khác
+    assert c.get(f"/api/workflow/sinh/so-do/{BANG}/x1", headers=staff).status_code == 404
+
+
+def test_without_the_table_note_rows_keep_the_shared_process(sinh, db, flow):
+    db.insert(7, "u-staff")                          # db.note None: run_sql lỗi
+    run(sinh.run_once())
+    assert flow.procs["p1"]["key"] == KEY and flow.deployed == {}
+
+
+def test_long_table_names_keep_a_short_key_and_notes_parse_loosely():
+    assert process_key("dat_phong") == "sinh-dat_phong"
+    long = process_key("de_tai_nghien_cuu_khoa_hoc_cap_truong")
+    assert len(long) <= 22 and long.startswith("sinh-de_tai_ng") and long != process_key("de_tai_nghien_cuu_x")
+    assert is_app_key(long) and not is_app_key("sinh-app.duyet") and not is_app_key("van-ban-den")
+    assert parse_note("") == ("", [])
+    assert parse_note("Tên\nduyet: không phải json") == ("Tên", [])
+    assert step_names(["manager", "director"], [{"vai": "director", "nhan": {"vi": "Sai vai"}}]) == [
+        "Trưởng bộ phận duyệt", "Lãnh đạo đơn vị duyệt"]
+    xml = build("thu", 'Tên <có> "đặc biệt" & lạ', ["manager"], [])
+    parse(xml)
+    assert layout_xml(xml)["nodes"]["kq1"]["kind"] == "exclusiveGateway"
+    with pytest.raises(ValueError):
+        build("thu", "x", [], [])
+
+
+def test_read_sql_runs_one_read_only_query_with_the_admin_secret():
+    seen: list[httpx2.Request] = []
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        seen.append(request)
+        if json.loads(request.content)["args"]["sql"] == "lỗi":
+            return httpx2.Response(400, json={"error": "x"})
+        return httpx2.Response(200, json={"result_type": "TuplesOk", "result": [["coalesce"], ["Đặt phòng"]]})
+
+    client = HasuraClient("http://hasura:8080", "bimat", transport=httpx2.MockTransport(handler))
+    assert run(client.read_sql("select 1")) == [["Đặt phòng"]]
+    body = json.loads(seen[0].content)
+    assert seen[0].url.path == "/v2/query" and seen[0].headers["x-hasura-admin-secret"] == "bimat"
+    assert body == {"type": "run_sql", "args": {"source": "default", "sql": "select 1", "read_only": True}}
+    with pytest.raises(HasuraError):
+        run(client.read_sql("lỗi"))
