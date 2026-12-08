@@ -75,7 +75,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 from starlette.datastructures import UploadFile
 
-from . import __version__, filetype, pii, sinh_print, sinh_tu_van
+from . import __version__, filetype, pii, sinh_print, sinh_tu_van, unit_ai
 from .anchors import Anchorer, AnchorSigner, AnchorStore
 from .assist import api as assist_api
 from .assist.ai import AiClient, make_ai
@@ -395,6 +395,10 @@ def create_app(
     chunk_indexer = chunk_indexer or ChunkIndexer(chunk_index, hasura, ai, dims=settings.embed_dims,
                                                   batch=settings.ai_embed_batch,
                                                   interval_s=settings.ask_sync_interval_s)
+    # #658: mô hình viết câu trả lời theo đơn vị (công tắc MOC_ASK_UNIT_API); nhúng và vòng dò vẫn ở client mặc định
+    units = unit_ai.UnitAi(enabled=settings.ask_unit_api, allowed=settings.ask_unit_hosts, hasura=hasura, vault=vault)
+    scoped = unit_ai.ScopedAi(ai, default_host=(unit_ai.endpoint_host(settings.ask_api_url)
+                                                if settings.ask_api == "openai" else None))
     assistant = assistant or Assistant(
         settings,
         # cùng một tên embedder với vòng nhúng nền (đặt theo ai.embed_model): véc-tơ câu hỏi khớp véc-tơ đoạn
@@ -402,7 +406,7 @@ def create_app(
                             candidates=settings.ask_candidates, per_doc=settings.ask_per_doc,
                             min_score=settings.ask_min_score, min_score_semantic=settings.ask_min_score_semantic,
                             semantic_ratio=settings.ask_semantic_ratio),
-        ai=ai, indexer=chunk_indexer, hasura=hasura)
+        ai=scoped, indexer=chunk_indexer, hasura=hasura, units=units)
     # Trạng thái hệ thống (công khai): dò bằng chính các client trên, thêm APISIX, Keycloak, svc-workflow qua HTTP
     # một bộ đọc nguồn công khai cho /api/status và API nạp lô (?open_data=): chung bộ đệm băm, nhật ký đổi trạng thái
     # chỉ ghi một lần
@@ -518,7 +522,10 @@ def create_app(
     # In một dòng của bảng sinh theo mẫu in (#586): GET /api/sinh/{bang}/{id}/pdf — sinh_print.py
     sinh_print.install(app, rest=rest, hasura=hasura, principal=current_principal)
     # Tư vấn tạo ứng dụng sinh từ lời mô tả (#637): POST /api/sinh/tu-van — sinh_tu_van.py
-    sinh_tu_van.install(app, rest=rest, ai=ai, principal=current_principal)
+    sinh_tu_van.install(app, rest=rest, ai=scoped, principal=current_principal, units=units)
+    # Mô hình AI của đơn vị (#658): GET/POST /api/ai/don-vi… — unit_ai.py
+    unit_ai.install(app, units=units, hasura=hasura, principal=current_principal,
+                    default_model=lambda: ai.chat_model if ai.chat_available else None)
 
     @app.get("/healthz", include_in_schema=False)
     async def healthz() -> dict[str, str]:

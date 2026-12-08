@@ -10,6 +10,9 @@ Mỗi thay đổi một dòng, kèm số issue hoặc PR trên GitHub; chi tiế
 
 ### Đã thêm
 
+
+- Quản trị đơn vị tự đặt mô hình AI cho đơn vị mình (endpoint chuẩn OpenAI, khóa, mô hình chọn từ danh sách); công tắc
+  `MOC_ASK_UNIT_API` mặc định tắt (#658).
 - Trang `/sinh`: xóa từng dòng (hỏi lại, luôn theo `id`), phân trang, lọc một cột theo giá trị, tìm trong các
   cột chữ; `make demo-sinh` chạy các thao tác đó qua cổng trong CI (#659).
 - `moc app remove <tên> --purge-workflow` xóa hẳn quy trình, đơn, lịch sử của ứng dụng trong Flowable, dùng được cả

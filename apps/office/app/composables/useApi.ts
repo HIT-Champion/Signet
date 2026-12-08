@@ -155,6 +155,22 @@ export interface AskAnswer {
   model: string | null
 }
 
+// Mô hình AI riêng của đơn vị (#658): máy chủ không bao giờ trả khóa về trang, chỉ co_khoa
+export interface UnitAiConfig {
+  endpoint: string
+  model: string
+  host: string
+  co_khoa: boolean
+  cap_nhat_luc: string
+  cap_nhat_boi: string | null
+}
+
+export interface UnitAiState {
+  bat: boolean               // người vận hành đã bật MOC_ASK_UNIT_API
+  cau_hinh: UnitAiConfig | null
+  mac_dinh: { co: boolean; model: string | null }
+}
+
 export interface AskResult {
   ask_id: string
   status: AskStatus
@@ -166,6 +182,7 @@ export interface AskResult {
   // embed_unavailable, model_unavailable, model_timeout, model_rejected, model_declined
   warnings: string[]
   duration_ms: number
+  model_host?: string | null // máy chủ của mô hình đã viết câu trả lời (#658: mô hình riêng của đơn vị)
   // Bộ định tuyến: máy chủ cũ không có các trường này, trang đọc kiểu tùy chọn (utils/answer.ts, tidy)
   route?: AskRoute
   route_reason?: string      // mã máy đọc (kw:lam-duoc-gi, mac-dinh…), không dịch
@@ -496,6 +513,16 @@ export function useApi() {
     return URL.createObjectURL(new Blob([await res.arrayBuffer()], { type }))
   }
 
+  /** Mô hình AI riêng của đơn vị (#658, chỉ quản trị đơn vị): không có body thì đọc cấu hình (GET), có body thì POST
+   *  tới /api/ai/don-vi/{path} (mo-hinh, thu, xoa; path rỗng: lưu). Lỗi: ApiError với mã của svc-files. */
+  async function unitAi<T>(path = '', body?: Record<string, unknown>): Promise<T> {
+    const init: RequestInit = body
+      ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}
+    const res = await authFetch(`/api/ai/don-vi${path ? `/${path}` : ''}`, init)
+    if (!res.ok) throw await serviceError(res)
+    return await res.json() as T
+  }
+
   return { gql, upload, download, preview, register, printRegister, search, readFile, ask, archiveCaseFile, readingRoom,
-    viewArchivedFile, viewFile, archiveStats }
+    viewArchivedFile, viewFile, archiveStats, unitAi }
 }

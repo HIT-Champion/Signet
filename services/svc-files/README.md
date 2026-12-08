@@ -1346,6 +1346,8 @@ Két chưa sẵn sàng thì thử lại tới 60 giây; két từ chối (`400`/
 | `MOC_ASK_INTENT_TIMEOUT_S` | `12` | Hạn gọi mô hình ở bước ý định; quá hạn thì dùng bộ định tuyến luật |
 | `MOC_ASK_API` | `ollama` | Nơi viết câu trả lời: `ollama` (tại chỗ) hoặc `openai` — máy chủ chuẩn OpenAI ở `MOC_ASK_API_URL`, tên mô hình ở `MOC_ASK_MODEL`, bắt buộc (#430). URL `http://` thì ghi `config.warning`. Chỉ bước viết đi ra ngoài (đã che số CCCD/CMND, số điện thoại, email, số tài khoản, không che họ tên, địa chỉ; bộ kiểm căn cứ giữ nguyên); nhúng vẫn ở Ollama. Xem `docs/van-hanh.md` mục Trợ lý hỏi đáp qua API ngoài |
 | `MOC_ASK_API_URL` | rỗng | Gốc API, vd `https://máy-chủ/v1` (bắt buộc khi `MOC_ASK_API=openai`); dò `GET …/models`, gọi `POST …/chat/completions` |
+| `MOC_ASK_UNIT_API` | `false` | #658: quản trị đơn vị tự đặt endpoint chuẩn OpenAI, khóa, mô hình cho đơn vị mình (`/api/ai/don-vi`, `unit_ai.py`); khóa mã hóa bằng két, lưu ở `core.tenant_ai` |
+| `MOC_ASK_UNIT_HOSTS` | rỗng | Host nội bộ được phép làm endpoint của đơn vị, cách nhau dấu phẩy; ngoài danh sách chỉ nhận địa chỉ công khai |
 | `MOC_ASK_API_KEY` | rỗng | Khóa API (tùy chọn) — bí mật trong két (`platform/openbao/start.sh`), không đặt trong biến môi trường của container; chỉ đi trong tiêu đề `Authorization` |
 | `MOC_ASK_CONTEXT_CHARS` | `2800` | Tổng ký tự các đoạn gửi mô hình |
 | `MOC_ASK_GUIDE_DIR` | `/app/huong-dan` | Thư mục hướng dẫn sử dụng cho đường `huong_dan` (#423); compose gắn `docs/huong-dan` vào đây, chỉ đọc. Không có thì câu hỏi cách dùng tìm trong kho văn bản |

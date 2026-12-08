@@ -78,6 +78,7 @@ from .. import pii
 from ..auth import Principal
 from ..hasura import HasuraAuthError, HasuraError
 from ..search import SearchError
+from ..unit_ai import UnitAi, unit_scope
 from . import data, extract, grounding, guide, intent, route, vi
 from .ai import AiClient
 from .guide import GuideStore
@@ -177,8 +178,9 @@ def _recall(previous: str | None, lang: str) -> str:
 class Assistant:
     def __init__(self, settings: Settings, *, retriever: Retriever, ai: AiClient, indexer: _Hold, hasura: _Hasura,
                  guides: GuideStore | None = None, clock: Callable[[], float] = time.monotonic,
-                 today: Callable[[], date] | None = None) -> None:
+                 today: Callable[[], date] | None = None, units: UnitAi | None = None) -> None:
         self.settings = settings
+        self.units = units          # #658: mô hình viết theo đơn vị; self.ai là ScopedAi khi có
         self.retriever = retriever
         self.hasura = hasura
         self._today = today or (lambda: datetime.now(data.VN).date())     # ngày của đường dữ liệu, giờ Việt Nam
@@ -196,7 +198,8 @@ class Assistant:
     async def ask(self, principal: Principal, body: AskBody, request_id: str) -> dict[str, Any]:
         start = self._clock()
         try:
-            return await self._ask(principal, body, request_id, start)
+            async with unit_scope(self.units, principal.tenant_id):
+                return await self._ask(principal, body, request_id, start)
         except AskError as exc:
             _log("office.assist.ask_failed", request_id, tenant_id=principal.tenant_id, actor_id=principal.user_id,
                  mode=body.mode, code=exc.code, duration_ms=self._ms(start))
@@ -373,6 +376,7 @@ class Assistant:
             "warnings": ",".join(warnings), "route": chosen.name, "route_reason": chosen.reason,
             "followup": rewritten is not None,
             "model_where": self.ai.chat_where if model else None,       # local: Ollama; external: API ngoài (#430)
+            "model_host": getattr(self.ai, "chat_host", None) if model else None,   # host đã nhận chữ (#658)
         }
         try:
             await self.answers.write(principal.tenant_id, request_id, ask_id, diff)
@@ -395,6 +399,7 @@ class Assistant:
             "semantic": found.semantic, "ai_available": self.ai.chat_available, "warnings": warnings,
             "duration_ms": duration_ms, "route": chosen.name, "route_reason": chosen.reason, "rewritten": rewritten,
             "data": counted.data if counted else None, "link": counted.link if counted else None,
+            "model_host": getattr(self.ai, "chat_host", None) if model_text else None,
         }
 
     @staticmethod

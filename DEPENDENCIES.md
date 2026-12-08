@@ -496,8 +496,10 @@ demo của đội, hoặc là lựa chọn của đơn vị cài đặt:
   rời máy, đã che số CCCD/CMND, số điện thoại, email, số tài khoản; họ tên và địa chỉ không được che
   ([`docs/van-hanh.md`](docs/van-hanh.md), mục Trợ lý hỏi đáp qua API ngoài).
   Khi bật, tên, phiên bản và giấy phép của mô hình phía đích do đơn vị chọn và tự chịu trách nhiệm. Gói phát hành và
-  bản tự cài giữ mặc định, dùng Ollama tại chỗ. Bản online của đội không bật API này và từ 05/12/2026 chạy không có
-  mô hình AI, xem mục Chạy thử của [`README.md`](README.md).
+  bản tự cài giữ mặc định, dùng Ollama tại chỗ. Khi người vận hành bật `MOC_ASK_UNIT_API` (#658, tắt mặc định), quản
+  trị đơn vị tự khai endpoint, khóa, mô hình riêng của đơn vị mình cho Hỏi đáp và trang Tạo ứng dụng, che như trên.
+  Bản online của đội không bật `MOC_ASK_API`; từ 07/12/2026 bật `MOC_ASK_UNIT_API` và một đơn vị đã tự khai mô hình
+  ngoài, xem mục Chạy thử của [`README.md`](README.md).
 - **API nhúng chuẩn OpenAI (#498):** tắt mặc định, độc lập với API viết câu trả lời. Cùng giao thức mở (`/embeddings`),
   đích có thể là vLLM, llama.cpp của đơn vị hay Azure AI Foundry, dịch vụ đám mây. Khi bật, mọi đoạn văn bản không hạn
   chế trong chỉ mục của trợ lý, câu hỏi và trích yếu văn bản đến, che như trên, rời máy

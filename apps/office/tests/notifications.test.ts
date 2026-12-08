@@ -56,6 +56,20 @@ test('bấm thông báo: văn bản gắn kèm, cảnh báo vận hành mở tra
   assert.equal(notificationLink({ kind: 'task.assigned', document_id: null }), undefined)
 })
 
+test('đổi mô hình AI của đơn vị (#658): máy chủ · mô hình, bỏ về mặc định; bấm mở trang Mô hình AI', () => {
+  const changed = { kind: 'ai.unit_changed', data: { host: 'llm.haui.edu.vn', model: 'qwen3-8b' } }
+  assert.deepEqual(describeNotification(t, changed), {
+    title: 'notify.aiUnitChanged {"target":"llm.haui.edu.vn · qwen3-8b"}', detail: '', note: '',
+  })
+  assert.equal(describeNotification(t, { kind: 'ai.unit_changed', data: { host: null, model: null } }).title,
+    'notify.aiUnitChanged {"target":"notify.aiDefault"}')
+  assert.equal(notificationLink({ kind: 'ai.unit_changed', document_id: null }), '/ung-dung/mo-hinh-ai')
+  for (const lang of ['vi', 'en']) {
+    const notify = JSON.parse(read(`../app/locales/${lang}.json`)).notify as Record<string, string>
+    assert.match(notify.aiUnitChanged ?? '', /\{target\}/, `${lang} aiUnitChanged`)
+  }
+})
+
 test('câu cảnh báo có ở cả hai ngôn ngữ, cùng tham số message', () => {
   for (const lang of ['vi', 'en']) {
     const notify = JSON.parse(read(`../app/locales/${lang}.json`)).notify as Record<string, string>
