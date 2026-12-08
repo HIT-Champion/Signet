@@ -2099,5 +2099,10 @@
       "ky_tu_la": "Nội dung chứa ký tự không được chấp nhận. Hãy bỏ ký tự điều khiển rồi kiểm tra lại."
     },
     "resultUnknown": "Chưa rõ kết quả tạo"
+  },
+  "sessionSync": {
+    "title": "Phiên đăng nhập đã thay đổi",
+    "detail": "Tài khoản đã đăng xuất ở tab khác. Khi đăng nhập lại ở tab khác, trang này sẽ đồng bộ. Bản nháp chưa gửi trong tab này đã được bỏ để tránh gửi nhầm tài khoản.",
+    "login": "Đăng nhập"
   }
 }
