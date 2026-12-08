@@ -29,6 +29,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from conftest import SCHEMAS, TENANT
+from svc_workflow import sinh_duyet
 from svc_workflow.app import create_app
 from svc_workflow.config import ConfigError, Settings
 from svc_workflow.office import api as office_api
@@ -43,7 +44,7 @@ ENV = {
 }
 # form văn bản đến (MOC_SCHEMAS_DIR) là của Văn phòng: tắt thì không đọc, thư mục không có cũng lên
 OFF = {**ENV, "MOC_OFFICE_ENABLED": "false", "MOC_SCHEMAS_DIR": "/khong-co"}
-COMMON_JOBS = {"directory", "notify"}
+COMMON_JOBS = {"directory", "notify", "sinh.duyet.synced"}   # vòng hàng duyệt dòng sinh (#664)
 OFFICE_LOOPS = {"office.process.reconciled", "office.document.overdue_notified", "office.dispatch.reconciled",
                 "office.sla.jobs_handled", "office.assign.jobs_handled", "ot.subscriptions_ensured"}
 # app.routes trước khi tách: bốn route tài liệu của FastAPI, /healthz, /readyz, rồi hai route của Văn phòng
@@ -55,8 +56,10 @@ APP_ROUTES = [("/api/workflow/{app}/forms/{form_key}", {"GET"}),
               ("/api/workflow/{app}/processes/{process_key}", {"POST"}), ("/api/workflow/{app}/processes", {"GET"}),
               ("/api/workflow/{app}/processes/{process_id}", {"DELETE"}),
               ("/api/workflow/{app}/processes/{process_id}/files/{file_id}", {"GET"}),
-              ("/api/workflow/{app}/tasks", {"GET"}), ("/api/workflow/{app}/tasks/{task_id}", {"POST"})]
-APP_PATHS = [path for path, _ in APP_ROUTES]
+              ("/api/workflow/{app}/tasks", {"GET"}), ("/api/workflow/{app}/tasks/{task_id}", {"POST"}),
+              # duyệt dòng của ứng dụng tạo từ mô tả (#664, sinh_duyet.py): luôn gắn, sau quy trình của ứng dụng
+              ("/api/workflow/sinh/duyet/{bang}/{dong}", {"GET"}), ("/api/workflow/sinh/duyet/{bang}/{dong}", {"POST"})]
+APP_PATHS = list(dict.fromkeys(path for path, _ in APP_ROUTES))     # GET, POST cùng đường: một mục OpenAPI
 # kênh SMS, Zalo người dùng tự bật (#365, subscriptions.py), cảnh báo vận hành và tắt tạm cảnh báo (#284, #660,
 # alerts.py), robot của flow tự động hóa (#366, tu_dong.py): phần chung, luôn gắn sau cùng
 CHANNEL_ROUTES = [("/actions/channels/{name}", {"POST"}), ("/ops/alerts", {"POST"}),
@@ -115,6 +118,7 @@ def started(monkeypatch) -> Started:
     s = Started()
     # vòng định kỳ của Văn phòng chỉ ghi tên, không chạy việc thật
     monkeypatch.setattr(office_api, "every", lambda interval_s, name, job: s.hold(name))
+    monkeypatch.setattr(sinh_duyet, "every", lambda interval_s, name, job: s.hold(name))
     return s
 
 
@@ -166,10 +170,10 @@ def test_office_on_keeps_routes_and_background_jobs(hasura, flowable, files, sta
     office = app.state.office
     assert isinstance(office, Office) and app.state.workflow is office.workflow and app.state.ot is office.ot
     with TestClient(app) as c:
-        wait_until(lambda: set(started.names) >= COMMON_JOBS | OFFICE_LOOPS and bool(deployed))
+        wait_until(lambda: set(started.names) >= COMMON_JOBS | OFFICE_LOOPS and len(deployed) == 2)
         assert my_tasks(c).status_code == 200
     assert sorted(started.names) == sorted(COMMON_JOBS | OFFICE_LOOPS)
-    assert deployed == ["/app/processes"]
+    assert sorted(deployed) == ["/app/processes", "/app/processes/sinh"]
 
 
 def test_office_off_still_starts_with_the_shared_part_only(hasura, flowable, files, started, deployed):
@@ -178,12 +182,12 @@ def test_office_off_still_starts_with_the_shared_part_only(hasura, flowable, fil
     assert list(app.openapi()["paths"]) == [*APP_PATHS, *CHANNEL_PATHS]
     assert app.state.office is None and not hasattr(app.state, "workflow")
     with TestClient(app) as c:
-        wait_until(lambda: set(started.names) >= COMMON_JOBS)
+        wait_until(lambda: set(started.names) >= COMMON_JOBS and bool(deployed))
         assert c.get("/healthz").json() == {"status": "ok"}
         assert c.get("/readyz").status_code == 200
         assert my_tasks(c).status_code == 404
         assert c.post("/ot/notify/CNTT", json={"data": []}).status_code == 404
-    # vòng của phần chung (danh bạ, kênh thông báo) vẫn chạy; không triển khai BPMN văn bản, không vòng nào của
-    # Văn phòng
+    # vòng của phần chung (danh bạ, kênh thông báo, hàng duyệt dòng sinh) vẫn chạy; chỉ triển khai BPMN duyệt dòng
+    # sinh, không BPMN văn bản, không vòng nào của Văn phòng
     assert sorted(started.names) == sorted(COMMON_JOBS)
-    assert deployed == []
+    assert deployed == ["/app/processes/sinh"]

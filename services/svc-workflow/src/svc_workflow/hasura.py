@@ -69,8 +69,9 @@ class Actor:
         t = self.tenant_id
         if self.role == "director":
             return [f"t:{t}:director"]
-        if self.role == "manager" and self.department_id:
-            return [f"t:{t}:d:{self.department_id}:manager"]
+        if self.role == "manager":            # t:<đơn vị>:manager: việc duyệt dòng sinh (#664) của mọi trưởng phòng
+            return [f"t:{t}:d:{self.department_id}:manager", f"t:{t}:manager"] if self.department_id \
+                else [f"t:{t}:manager"]
         if self.role == "clerk":
             return [f"t:{t}:clerk"]
         return []

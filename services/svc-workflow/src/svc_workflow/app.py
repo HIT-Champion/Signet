@@ -54,6 +54,7 @@ from .hasura import HasuraClient
 from .notify import Notifier
 from .openbao import with_secrets
 from .parts import Part
+from .sinh_duyet import SinhDuyet
 from .subscriptions import Channels
 from .tu_dong import FlowNotices
 
@@ -104,14 +105,17 @@ def create_app(
     # Phần nghiệp vụ trên phần chung, gắn route theo thứ tự trong danh sách. Thêm một phần (route, việc nền riêng):
     # viết lớp theo khuôn parts.Part như office.api.Office, dựng ở đây rồi thêm vào parts
     # Văn phòng tắt thì không nạp mô-đun nào của nó (#489, docs/architecture.md §4.7)
+    # quy trình của ứng dụng cắm bằng manifest (#301, /api/workflow qua APISIX): luôn bật, không theo cờ Văn phòng;
+    # Hasura để đọc tên người gửi đơn trong danh bạ (#506)
+    apps = AppWorkflow.build(settings, flowable, hasura=hasura)
+    # duyệt dòng của ứng dụng tạo từ mô tả (#664): quy trình sinh-duyet, luôn bật; Văn phòng bật thì việc vào hộp việc
+    sinh = SinhDuyet.build(settings, hasura, flowable, notifier, apps.verifier)
     office: Part | None = None
     if settings.office_enabled:
         from .office.api import Office
-        office = Office.build(settings, hasura, flowable, notifier, files=files, ot=ot)
+        office = Office.build(settings, hasura, flowable, notifier, files=files, ot=ot, sinh=sinh)
     parts: list[Part] = [office] if office is not None else []
-    # quy trình của ứng dụng cắm bằng manifest (#301, /api/workflow qua APISIX): luôn bật, không theo cờ Văn phòng;
-    # Hasura để đọc tên người gửi đơn trong danh bạ (#506)
-    parts.append(AppWorkflow.build(settings, flowable, hasura=hasura))
+    parts += [apps, sinh]
     # kênh cá nhân SMS, Zalo (#365): Action xem, bật, tắt luôn có (chưa cấu hình kênh nào thì danh sách rỗng); vòng
     # liên kết Zalo chỉ khi có bot
     channels = Channels.build(settings, hasura, router)

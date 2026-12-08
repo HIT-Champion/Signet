@@ -7,7 +7,7 @@ Hasura Actions của Văn phòng điện tử: API nội bộ, chỉ Hasura gọ
 bằng GraphQL. Riêng /api/workflow/{app}/… (quy trình của ứng dụng cắm bằng manifest) đi qua cổng, cần token của client
 app-<tên> (docs/api/README.md).
 
-OpenAPI 3.1.0, 13 thao tác:
+OpenAPI 3.1.0, 15 thao tác:
 
 | Thao tác | Tóm tắt |
 |---|---|
@@ -20,6 +20,8 @@ OpenAPI 3.1.0, 13 thao tác:
 | `GET /api/workflow/{app}/processes/{process_id}/files/{file_id}` | Tải tệp đính kèm của một đơn: người gửi đơn, người có hoặc đã có việc trong đơn |
 | `GET /api/workflow/{app}/tasks` | Việc của ứng dụng giao cho người này hoặc nhóm của người này, cũ nhất trước |
 | `POST /api/workflow/{app}/tasks/{task_id}` | Hoàn thành một việc với dữ liệu form của việc |
+| `GET /api/workflow/sinh/duyet/{bang}/{dong}` | Lịch sử duyệt của một dòng: bước, vai, người, kết quả, ý kiến, lúc nhận, lúc xong |
+| `POST /api/workflow/sinh/duyet/{bang}/{dong}` | Duyệt hay từ chối bước đang chờ của một dòng; việc trong Flowable xong cùng lượt |
 | `POST /actions/channels/{name}` | Kênh thông báo của chính người gọi (SMS, Zalo): myChannels, setMyChannel |
 | `POST /ops/alerts` | Nhận cảnh báo của Alertmanager → thông báo ops.alert cho quản trị đơn vị (F3.13) |
 | `POST /actions/alerts/{name}` | Tắt tạm cảnh báo vận hành cho riêng đơn vị (quản trị đơn vị, #660): alertMutes, muteAlert, unmuteAlert |
@@ -252,6 +254,57 @@ Trả về:
 | 409 | Việc vừa có người khác nhận |  |
 | 422 | Dữ liệu chưa đúng form: {"errors": {trường: mã}} (schemas/README.md, x-moc-range) | `application/json` `object` |
 | 413 | Thân yêu cầu lớn quá 64 KB |  |
+
+## `GET /api/workflow/sinh/duyet/{bang}/{dong}`
+
+Lịch sử duyệt của một dòng: bước, vai, người, kết quả, ý kiến, lúc nhận, lúc xong
+
+Tham số:
+
+| Tên | Ở | Bắt buộc | Kiểu | Mô tả |
+|---|---|:-:|---|---|
+| `bang` | đường dẫn | ✓ | `string` |  |
+| `dong` | đường dẫn | ✓ | `string` |  |
+
+Trả về:
+
+| Mã | Nghĩa | Nội dung |
+|---|---|---|
+| 200 | Thành công | `application/json` `object[]` |
+| 401 | Thiếu hoặc sai token, hoặc token không phải của client app-sinh |  |
+| 404 | Không có dòng này, hoặc dòng không thuộc đơn vị của người gọi |  |
+| 503 | Chưa gọi được CSDL hay động cơ quy trình |  |
+| 422 | Dữ liệu gửi lên sai kiểu, thiếu trường | `application/json` `HTTPValidationError` |
+
+## `POST /api/workflow/sinh/duyet/{bang}/{dong}`
+
+Duyệt hay từ chối bước đang chờ của một dòng; việc trong Flowable xong cùng lượt
+
+Tham số:
+
+| Tên | Ở | Bắt buộc | Kiểu | Mô tả |
+|---|---|:-:|---|---|
+| `bang` | đường dẫn | ✓ | `string` |  |
+| `dong` | đường dẫn | ✓ | `string` |  |
+
+Thân yêu cầu `application/json`:
+
+| Trường | Kiểu | Bắt buộc | Mô tả |
+|---|---|:-:|---|
+| `ket_qua` | `"duyet", "tu_choi"` | ✓ |  |
+| `y_kien` | `string` |  |  |
+
+Trả về:
+
+| Mã | Nghĩa | Nội dung |
+|---|---|---|
+| 200 | Thành công | `application/json` `object` |
+| 401 | Thiếu hoặc sai token, hoặc token không phải của client app-sinh |  |
+| 404 | Không có dòng này, hoặc dòng không thuộc đơn vị của người gọi |  |
+| 503 | Chưa gọi được CSDL hay động cơ quy trình |  |
+| 400 | Trigger moc_duyet từ chối (vd dòng đã có kết quả) |  |
+| 403 | Không phải vai của bước đang chờ, hoặc là người tạo dòng |  |
+| 422 | Dữ liệu gửi lên sai kiểu, thiếu trường | `application/json` `HTTPValidationError` |
 
 ## `POST /actions/channels/{name}`
 

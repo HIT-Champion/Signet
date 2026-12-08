@@ -91,6 +91,7 @@ NHOM: dict[str, str] = {
     "svc_workflow/channels.py": DANG, "svc_workflow/directory.py": DANG, "svc_workflow/hasura.py": DANG,
     "svc_workflow/notify.py": DANG, "svc_workflow/schemas.py": DANG, "svc_workflow/subscriptions.py": DANG,
     "svc_workflow/tu_dong.py": DANG,                  # robot báo kèm văn bản: đọc office_documents_by_pk
+    "svc_workflow/sinh_duyet.py": DANG,               # duyệt dòng sinh (#664): bảng sinh qua PostgREST, hộp việc
     "svc_workflow/advisor.py": VP, "svc_workflow/dispatch.py": VP, "svc_workflow/files.py": VP,
     "svc_workflow/forms.py": VP, "svc_workflow/ot.py": VP, "svc_workflow/sla.py": VP, "svc_workflow/suggest.py": VP,
     "svc_workflow/workflow.py": VP,
