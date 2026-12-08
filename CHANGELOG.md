@@ -8,6 +8,10 @@ Mỗi thay đổi một dòng, kèm số issue hoặc PR trên GitHub; chi tiế
 
 ## [Chưa phát hành]
 
+### Đã thêm
+- Trang `/sinh`: xóa từng dòng (hỏi lại, luôn theo `id`), phân trang, lọc một cột theo giá trị, tìm trong các
+  cột chữ; `make demo-sinh` chạy các thao tác đó qua cổng trong CI (#659).
+
 ## [1.6.0] - 2026-12-07
 
 Tạo ứng dụng sinh từ lời mô tả: quản trị đơn vị trao đổi yêu cầu với trợ lý, xem trước đúng biểu mẫu `/sinh`, kiểm
