@@ -337,7 +337,7 @@ def test_inbox_lists_the_step_for_others_of_the_tenant_only(sinh, db, flow):
     task = open_task(flow)
     assert inbox_entry(task, actor("manager", "u-m2")) == {
         "id": task.id, "name": "Duyệt bước 1", "form_key": "sinh.buoc1", "document_id": None,
-        "created_at": task.created_at, "due_on": None, "urgency": "normal", "link": f"/sinh/#{BANG}"}
+        "created_at": task.created_at, "due_on": None, "urgency": "normal", "link": f"/sinh/?dong=4#{BANG}"}
     assert inbox_entry(task, actor("manager", "u-m1")) is None
     assert inbox_entry(task, actor("manager", "u-m2", tenant=OTHER)) is None
 

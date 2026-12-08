@@ -123,7 +123,9 @@ def inbox_entry(task: Task, actor: Actor) -> dict[str, Any] | None:
     if task.process_key != KEY or v.get("tenantId") != str(actor.tenant_id) or v.get("initiator") == actor.user_id:
         return None
     return {"id": task.id, "name": task.name, "form_key": task.form_key, "document_id": None,
-            "created_at": task.created_at, "due_on": None, "urgency": "normal", "link": f"/sinh/#{v.get('bang', '')}"}
+            "created_at": task.created_at, "due_on": None, "urgency": "normal",
+            # /sinh mở bảng theo #; ?dong chỉ để hộp việc hiện số dòng
+            "link": f"/sinh/?dong={v.get('dong', '')}#{v.get('bang', '')}"}
 
 
 def _check_row(bang: str, dong: str) -> None:
