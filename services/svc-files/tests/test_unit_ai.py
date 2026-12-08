@@ -33,12 +33,12 @@ from svc_files.sealed import SealError
 
 @pytest.mark.parametrize("ip", ["10.1.2.3", "172.16.0.1", "192.168.1.1", "127.0.0.1", "169.254.169.254", "100.64.0.1",
                                 "0.0.0.0", "::1", "fd00::1", "fe80::1", "::ffff:10.0.0.1", "::ffff:127.0.0.1",
-                                "2002:a00:1::1", "224.0.0.1"])
+                                "2002:a00:1::1", "224.0.0.1", "64:ff9b::a00:1", "64:ff9b::7f00:1"])
 def test_private_addresses_are_not_public(ip):
     assert not unit_ai.public_ip(ip)
 
 
-@pytest.mark.parametrize("ip", ["1.1.1.1", "8.8.8.8", "2606:4700::1111"])
+@pytest.mark.parametrize("ip", ["1.1.1.1", "8.8.8.8", "2606:4700::1111", "64:ff9b::101:101"])
 def test_public_addresses(ip):
     assert unit_ai.public_ip(ip)
 
@@ -69,6 +69,43 @@ def test_pinned_transport_refuses_internal_address_at_connect():
             await http.get("/models")
     with pytest.raises(httpx2.ConnectError, match="endpoint_blocked"):
         asyncio.run(go())
+
+
+def test_pinned_transport_sends_to_the_checked_ip_with_the_original_name():
+    seen = []
+
+    def handler(request):
+        seen.append((request.url.host, request.headers["host"], request.extensions.get("sni_hostname")))
+        return httpx2.Response(200, json={"data": []})
+
+    async def go():
+        transport = unit_ai.PinnedTransport(("localhost",), inner=httpx2.MockTransport(handler))
+        async with httpx2.AsyncClient(base_url="https://localhost/v1", transport=transport) as http:
+            return (await http.get("/models")).status_code
+    assert asyncio.run(go()) == 200
+    [(host, header, sni)] = seen
+    assert host in ("127.0.0.1", "::1") and header == "localhost" and sni == "localhost"
+
+
+def test_forget_closes_the_old_client_only_after_running_turns_had_time(monkeypatch):
+    class Client:
+        closed = False
+
+        async def aclose(self):
+            Client.closed = True
+
+    units = unit_ai.UnitAi(enabled=True, allowed=(), hasura=None, vault=None)
+    monkeypatch.setattr(unit_ai, "CLOSE_AFTER_S", 0.05)
+
+    async def go():
+        units._cache[TENANT_A] = unit_ai._Cached(0.0, None, Client())
+        units.forget(TENANT_A)
+        await asyncio.sleep(0)
+        early = Client.closed
+        await asyncio.sleep(0.1)
+        return early, Client.closed
+    assert asyncio.run(go()) == (False, True)
+    assert not units._closing
 
 
 def test_key_is_bound_to_the_tenant():
@@ -180,6 +217,9 @@ class SavingHasura(FakeHasura):
 
     async def admin(self, query: str, variables: dict, headers: dict | None = None) -> dict:
         self.admin_queries.append(query)
+        if "e" in variables:
+            assert "insert_core_audit_log" in query      # cùng mutation với dòng cấu hình
+            self.audits.append(variables["e"])
         return {"core_users": [{"id": "lead"}]} if "Directors" in query else {}
 
 
@@ -189,6 +229,7 @@ def test_save_and_drop_go_to_the_audit_log_without_the_key(settings, scanner, st
         return ["m1"]
     monkeypatch.setattr(unit_ai, "list_models", models)
     hasura = SavingHasura()
+    hasura.audits = []
     app = create_app(dataclasses.replace(settings, ask_unit_api=True), scanner=scanner, store=store,
                      verifier=verifier, hasura=hasura, meili=meili, vault=vault)
     auth = {"Authorization": f"Bearer {make_token(role='tenant_admin')}"}
@@ -197,7 +238,8 @@ def test_save_and_drop_go_to_the_audit_log_without_the_key(settings, scanner, st
                                                 "model": "m1"}, headers=auth)
         dropped = c.post("/api/ai/don-vi/xoa", headers=auth)
     assert saved.status_code == 200 and dropped.status_code == 200
-    assert [(e["action"], e["entity"], e["entity_id"]) for e in hasura.events] == \
-        [("ai.unit_changed", "core.tenant_ai", str(TENANT_A))] * 2
-    assert hasura.events[0]["details"] == {"host": "api.example.com", "model": "m1", "key_changed": True}
-    assert "khoa123" not in repr(hasura.events)
+    assert [(e["tenant_id"], e["action"], e["entity"], e["entity_id"]) for e in hasura.audits] == \
+        [(str(TENANT_A), "ai.unit_changed", "core.tenant_ai", str(TENANT_A))] * 2
+    assert hasura.audits[0]["diff"] == {"host": "api.example.com", "model": "m1", "key_changed": True}
+    assert hasura.audits[1]["diff"] == {"host": None, "model": None, "key_changed": True}
+    assert "khoa123" not in repr(hasura.audits) and not hasura.events

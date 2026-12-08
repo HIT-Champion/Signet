@@ -222,9 +222,11 @@ def test_ledger_view_shows_how_it_answered_not_what(world: World):
 
 
 def test_ledger_view_shows_the_route_of_each_answer(world: World):
-    # #423: đường, mã lý do, câu nối tiếp; #430: mô hình chạy tại chỗ hay qua API ngoài. Chỉ mã, không chữ câu hỏi
+    # #423: đường, mã lý do, câu nối tiếp; #430: mô hình chạy tại chỗ hay qua API ngoài; #658: host đã nhận chữ.
+    # Chỉ mã, không chữ câu hỏi
     ask_id = str(uuid.uuid4())
-    routed = {"route": "gioi_thieu", "route_reason": "kw:lam-duoc-gi", "followup": False, "model_where": "local"}
+    routed = {"route": "gioi_thieu", "route_reason": "kw:lam-duoc-gi", "followup": False, "model_where": "external",
+              "model_host": "llm.example.edu.vn"}
     agent(world.tenant_a).gql(LOG, {"e": event(ask_id, world.clerk_a, **routed)})
     [row] = world.director_a.gql(AUDIT_VIEW, {"e": ask_id})["core_audit_log"]
     assert {k: row["overview"][k] for k in routed} == routed

@@ -45,7 +45,6 @@ from datetime import UTC, datetime
 from typing import Annotated, Any
 from urllib.parse import urlsplit
 
-import httpcore2
 import httpx2
 from fastapi import Depends, FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
@@ -63,18 +62,25 @@ PROBE_S = 60.0               # mô hình của đơn vị báo lỗi: dò lại 
 MODELS_MAX_BYTES = 256 * 1024
 MODELS_TIMEOUT_S = 8.0
 TEST_TIMEOUT_S = 30.0
+CLOSE_AFTER_S = 300.0        # client cũ đóng sau chừng này giây: lượt đang dùng nó (dài nhất vài chục giây) xong trước
+NAT64 = ipaddress.ip_network("64:ff9b::/96")   # RFC 6052: cổng NAT64 nối tới IPv4 ở 32 bit cuối
 
 GET_ROW = """
 query UnitAi($t: uuid!) {
   core_tenant_ai_by_pk(tenant_id: $t) { endpoint model key_wrapped key_sealed updated_by updated_at }
 }"""
+# Dòng cấu hình và dòng sổ kiểm toán trong cùng một mutation (một giao dịch): sổ ghi lỗi thì thay đổi cũng không vào
 SAVE_ROW = """
-mutation SaveUnitAi($o: core_tenant_ai_insert_input!) {
+mutation SaveUnitAi($o: core_tenant_ai_insert_input!, $e: core_audit_log_insert_input!) {
   insert_core_tenant_ai_one(object: $o, on_conflict: {constraint: tenant_ai_pkey,
       update_columns: [endpoint, model, key_wrapped, key_sealed, updated_by, updated_at]}) { updated_at }
+  insert_core_audit_log(objects: [$e]) { affected_rows }
 }"""
 DROP_ROW = """
-mutation DropUnitAi($t: uuid!) { delete_core_tenant_ai_by_pk(tenant_id: $t) { tenant_id } }"""
+mutation DropUnitAi($t: uuid!, $e: core_audit_log_insert_input!) {
+  delete_core_tenant_ai_by_pk(tenant_id: $t) { tenant_id }
+  insert_core_audit_log(objects: [$e]) { affected_rows }
+}"""
 DIRECTORS = """
 query Directors($t: uuid!) {
   core_users(where: {tenant_id: {_eq: $t}, role: {_eq: "director"}, enabled: {_eq: true}}) { id }
@@ -111,7 +117,7 @@ def endpoint_host(url: str) -> str:
 def public_ip(text: str) -> bool:
     ip = ipaddress.ip_address(text.split("%", 1)[0])
     if isinstance(ip, ipaddress.IPv6Address):
-        ip = ip.ipv4_mapped or ip.sixtofour or ip
+        ip = ip.ipv4_mapped or ip.sixtofour or (ipaddress.IPv4Address(int(ip) & 0xFFFFFFFF) if ip in NAT64 else ip)
     return ip.is_global and not ip.is_multicast
 
 
@@ -129,35 +135,31 @@ async def pick_ip(host: str, port: int, allowed: Iterable[str]) -> str:
     return ips[0]
 
 
-class PinnedBackend(httpcore2.AsyncNetworkBackend):
-    """Mỗi lần mở kết nối: phân giải, kiểm, rồi nối tới đúng IP đã kiểm. TLS vẫn kiểm chứng chỉ theo tên gốc (SNI)."""
+class PinnedTransport(httpx2.AsyncBaseTransport):
+    """Mỗi yêu cầu: phân giải, kiểm, rồi gửi tới đúng IP đã kiểm. Host và SNI giữ tên gốc (phần mở rộng
+    ``sni_hostname`` công khai của httpcore2), nên TLS vẫn kiểm chứng chỉ theo tên. Mỗi transport chỉ phục vụ một host
+    (một endpoint, không theo chuyển hướng): kết nối giữ lại trong pool khớp theo IP, không lẫn sang host khác."""
 
-    def __init__(self, inner: httpcore2.AsyncNetworkBackend, allowed: Iterable[str]) -> None:
-        self.inner = inner
+    def __init__(self, allowed: Iterable[str], inner: httpx2.AsyncBaseTransport | None = None) -> None:
         self.allowed = tuple(allowed)
+        self.inner = inner or httpx2.AsyncHTTPTransport(trust_env=False)
 
-    async def connect_tcp(self, host: str, port: int, timeout: float | None = None, local_address: str | None = None,
-                          socket_options: Any = None) -> httpcore2.AsyncNetworkStream:
+    async def handle_async_request(self, request: httpx2.Request) -> httpx2.Response:
+        host = request.url.host
         try:
-            ip = await pick_ip(host, port, self.allowed)
+            ip = await pick_ip(host, request.url.port or 443, self.allowed)
         except EndpointError as exc:
-            raise httpcore2.ConnectError(exc.code) from None
-        return await self.inner.connect_tcp(ip, port, timeout=timeout, local_address=local_address,
-                                            socket_options=socket_options)
+            raise httpx2.ConnectError(exc.code, request=request) from None
+        request.url = request.url.copy_with(host=ip)
+        request.extensions = {**request.extensions, "sni_hostname": host}
+        return await self.inner.handle_async_request(request)
 
-    async def connect_unix_socket(self, path: str, timeout: float | None = None,
-                                  socket_options: Any = None) -> httpcore2.AsyncNetworkStream:
-        raise httpcore2.ConnectError("unix socket")
-
-    async def sleep(self, seconds: float) -> None:
-        await self.inner.sleep(seconds)
+    async def aclose(self) -> None:
+        await self.inner.aclose()
 
 
-def pinned_transport(allowed: Iterable[str]) -> httpx2.AsyncHTTPTransport:
-    transport = httpx2.AsyncHTTPTransport(trust_env=False)
-    pool = transport._pool
-    pool._network_backend = PinnedBackend(pool._network_backend, allowed)
-    return transport
+def pinned_transport(allowed: Iterable[str]) -> httpx2.AsyncBaseTransport:
+    return PinnedTransport(allowed)
 
 
 def client(url: str, key: str, allowed: Iterable[str]) -> httpx2.AsyncClient:
@@ -264,6 +266,7 @@ class UnitAi:
         self._clock = clock
         self._transport = transport or (lambda: pinned_transport(self.allowed))
         self._cache: dict[uuid.UUID, _Cached] = {}
+        self._closing: set[asyncio.Task[None]] = set()
 
     async def row(self, tenant_id: uuid.UUID) -> Row | None:
         data = await self.hasura.admin(GET_ROW, {"t": str(tenant_id)})
@@ -293,7 +296,14 @@ class UnitAi:
     def forget(self, tenant_id: uuid.UUID) -> None:
         cached = self._cache.pop(tenant_id, None)
         if cached and cached.ai is not None:
-            asyncio.get_running_loop().create_task(cached.ai.aclose())
+            task = asyncio.get_running_loop().create_task(self._close_later(cached.ai))
+            self._closing.add(task)
+            task.add_done_callback(self._closing.discard)
+
+    async def _close_later(self, ai: AiClient) -> None:
+        """Lượt đang chạy có thể còn giữ client cũ (đã lấy trước khi đổi cấu hình): để nó xong rồi mới đóng."""
+        await asyncio.sleep(CLOSE_AFTER_S)
+        await ai.aclose()
 
     async def for_tenant(self, tenant_id: uuid.UUID) -> tuple[AiClient, str] | None:
         """(client, host) mô hình của đơn vị, hoặc None (công tắc tắt, đơn vị chưa đặt): dùng mặc định của máy."""
@@ -473,11 +483,14 @@ def install(app: FastAPI, *, units: UnitAi, hasura: Any, default_model: Callable
         except EndpointError as exc:
             raise _error(exc) from None
 
-    async def trace(who: Principal, request: Request, details: dict[str, Any]) -> None:
+    def audit(who: Principal, request: Request, details: dict[str, Any]) -> dict[str, Any]:
+        """Dòng sổ ai.unit_changed, ghi cùng mutation với cấu hình (khóa quản trị: đặt tenant_id thẳng)."""
+        return {"tenant_id": str(who.tenant_id), "actor_id": who.user_id, "actor_kind": "user",
+                "request_id": request.state.request_id, "action": "ai.unit_changed", "entity": "core.tenant_ai",
+                "entity_id": str(who.tenant_id), "diff": details}
+
+    async def notify(who: Principal, request: Request, details: dict[str, Any]) -> None:
         rid = request.state.request_id
-        await hasura.log_event(tenant_id=who.tenant_id, actor_id=who.user_id, request_id=rid,
-                               action="ai.unit_changed", entity="core.tenant_ai", entity_id=str(who.tenant_id),
-                               details=details)
         try:
             people = await hasura.admin(DIRECTORS, {"t": str(who.tenant_id)})
             stamp = datetime.now(UTC).isoformat()
@@ -501,20 +514,22 @@ def install(app: FastAPI, *, units: UnitAi, hasura: Any, default_model: Callable
             wrapped, sealed = await units.seal_key(who.tenant_id, key) if key else (None, None)
         except EndpointError as exc:
             raise _error(exc) from None
-        host = endpoint_host(body.endpoint)
+        details = {"host": endpoint_host(body.endpoint), "model": body.model.strip(),
+                   "key_changed": body.khoa is not None}
         await hasura.admin(SAVE_ROW, {"o": {
             "tenant_id": str(who.tenant_id), "endpoint": body.endpoint.rstrip("/"), "model": body.model.strip(),
             "key_wrapped": wrapped, "key_sealed": sealed, "updated_by": who.user_id,
-            "updated_at": datetime.now(UTC).isoformat()}})
+            "updated_at": datetime.now(UTC).isoformat()}, "e": audit(who, request, details)})
         units.forget(who.tenant_id)
-        await trace(who, request, {"host": host, "model": body.model.strip(), "key_changed": body.khoa is not None})
+        await notify(who, request, details)
         return {"cau_hinh": view(await units.row(who.tenant_id))}
 
     @app.post("/api/ai/don-vi/xoa", summary="Bỏ mô hình riêng, về mặc định của máy (#658)")
     async def drop(request: Request, who: Annotated[Principal, Depends(principal)]) -> dict[str, Any]:
         admin(who)
         switched_on()
-        await hasura.admin(DROP_ROW, {"t": str(who.tenant_id)})
+        details = {"host": None, "model": None, "key_changed": True}
+        await hasura.admin(DROP_ROW, {"t": str(who.tenant_id), "e": audit(who, request, details)})
         units.forget(who.tenant_id)
-        await trace(who, request, {"host": None, "model": None, "key_changed": True})
+        await notify(who, request, details)
         return {"cau_hinh": None}
