@@ -716,7 +716,8 @@ Mỗi lựa chọn công cụ được ghi lại theo mẫu: *bối cảnh → p
 
 QĐ-001…QĐ-007 giữ nguyên văn lúc ghi. QĐ-008…QĐ-012 ghi lại những quyết định đã làm, có trong mã, mà trước đây chưa có
 bản ghi; QĐ-013 ghi WAF, gộp ở #130; QĐ-014 ghi ứng dụng sinh từ bảng (Studio, PostgREST), gộp ở #565, #569, #563;
-QĐ-015 ghi tạo ứng dụng sinh từ lời mô tả, gộp ở #638, #648, #650.
+QĐ-015 ghi tạo ứng dụng sinh từ lời mô tả, gộp ở #638, #648, #650; QĐ-016 ghi quản trị đơn vị tự chọn mô hình AI,
+đang đề xuất (#658).
 Câu nào của QĐ cũ đã lệch với hiện trạng thì ghi ở bảng dưới, không sửa vào QĐ.
 
 | QĐ | Câu lúc ghi | Hiện trạng |
@@ -1217,6 +1218,55 @@ Câu nào của QĐ cũ đã lệch với hiện trạng thì ghi ở bảng dư
     nhập thông tin cá nhân".
   - Không thêm ngoại lệ WAF: e2e qua cổng thật gửi đặc tả có mẫu in 13 650 ký tự kèm dấu nháy và `--`, CRS không
     chặn (`scripts/kiem_sinh.py`).
+
+### QĐ-016: Quản trị đơn vị tự chọn mô hình viết câu trả lời cho đơn vị mình
+
+> **Trạng thái:** đề xuất (#658), chưa gộp vào `develop`; làm sau `v1.6.0`. Mở rộng #430: nơi nhận câu hỏi và đoạn căn
+> cứ không còn chỉ do người vận hành đặt cho cả máy.
+
+- **Bối cảnh:** mô hình viết câu trả lời (Hỏi đáp; tư vấn tạo ứng dụng, QĐ-015) đặt một lần cho cả máy trong `.env`
+  (`MOC_ASK_API`, `MOC_ASK_API_URL`, `MOC_ASK_MODEL`, khóa qua két, #430). Đổi mô hình phải sửa `.env` và khởi động lại
+  `svc-files`. Các đơn vị trên cùng một bản cài có thể khác nhau về mô hình, chi phí và quy định dữ liệu.
+- **Phương án:**
+  - (A) giữ một cấu hình cho cả máy, người vận hành đổi khi được nhờ;
+  - (B) quản trị mỗi đơn vị tự đặt endpoint chuẩn OpenAI, khóa, mô hình trên trang Văn phòng điện tử; đơn vị chưa đặt
+    dùng cấu hình của máy;
+  - (C) người vận hành khai danh sách endpoint được phép, đơn vị chỉ chọn trong đó và nhập khóa.
+- **Quyết định:** (B), đặt sau công tắc nền tảng `MOC_ASK_UNIT_API`, **mặc định tắt**.
+  - Cấu hình của đơn vị dùng cho mọi lần gọi mô hình hội thoại của người dùng đơn vị đó: viết câu trả lời
+    (`assist/answer.py`), bước hiểu câu hỏi (`assist/intent.py`, cũng gửi câu hỏi đi), tư vấn tạo ứng dụng
+    (`sinh_tu_van.py`). Câu hỏi của đơn vị này không bao giờ tới endpoint của đơn vị khác.
+  - Mô hình nhúng không đổi theo đơn vị: Meilisearch có một bộ nhúng cho mỗi chỉ mục và các đơn vị dùng chung chỉ mục;
+    nhúng theo đơn vị phải tách chỉ mục.
+  - Khóa chỉ ghi: không trả về trình duyệt, chỉ báo "đã đặt". Mã hóa như tệp của văn bản hạn chế (`sealed.py`): két
+    OpenBao cấp một khóa dữ liệu (`transit/datakey`), khóa API được mã hóa AES-256-GCM với AAD gắn `tenant_id`, nên bản
+    mã chép sang đơn vị khác không mở được. CSDL chỉ giữ khóa dữ liệu đã bọc và bản mã; nhật ký và sổ kiểm toán không
+    có khóa, không có thân phản hồi của endpoint.
+  - Chặn SSRF ở mỗi lần gọi, không chỉ lúc lưu: chỉ `https`; phân giải tên, từ chối địa chỉ nội bộ, loopback,
+    link-local, rồi nối đúng địa chỉ vừa kiểm (không phân giải lại, chặn DNS rebinding); không theo chuyển hướng; bỏ
+    qua `HTTP(S)_PROXY`; giới hạn cỡ và thời gian của `/models`. Máy chủ mô hình trong mạng nội bộ chỉ được dùng khi
+    người vận hành khai host đó trong `.env`.
+  - Văn bản hạn chế không tới mô hình nào, như hiện nay; bộ che giữ như #430.
+- **Lý do:**
+  - Dữ liệu, chi phí, hạn mức là của từng đơn vị; tách theo `tenant_id` như mọi phần khác của Signet.
+  - (A) buộc mọi đơn vị dùng chung một nhà cung cấp và qua tay người vận hành mỗi lần đổi. (C) gọn hơn về SSRF nhưng
+    mỗi nhà cung cấp mới vẫn cần người vận hành sửa `.env`; với (B), danh sách host nội bộ trong `.env` giữ phần an
+    toàn đó cho mạng nội bộ.
+- **Hệ quả:**
+  - **Mô hình tin cậy đổi:** quản trị đơn vị (`tenant_admin`) không có quyền đọc văn bản (`office_documents` chỉ mở cho
+    văn thư, chuyên viên, trưởng phòng, lãnh đạo, tác tử và dịch vụ), nhưng chọn được nơi nhận câu hỏi và đoạn căn cứ
+    của mọi người trong đơn vị, tức là đọc được các đoạn đó ở endpoint của mình. Bù lại:
+    - công tắc `MOC_ASK_UNIT_API` mặc định tắt; bật trên bản online là thay đổi online, hỏi người vận hành trước;
+    - mỗi lần đổi ghi một dòng sổ kiểm toán (đơn vị, host, mô hình, người đổi) và báo chuông tới lãnh đạo đơn vị;
+    - mỗi câu trả lời kèm host đã viết nó, trang Hỏi đáp hiện cho người hỏi;
+    - trang cài đặt cảnh báo trước khi lưu: câu hỏi và đoạn căn cứ sẽ tới endpoint đó; bộ che không che họ tên, địa
+      chỉ.
+
+    Không đòi lãnh đạo xác nhận từng lần đổi; cần chặt hơn thì thêm sau.
+  - Route mới qua APISIX nhận URL trong thân yêu cầu nên có thể chạm nhóm luật RFI 931xxx: loại trừ hẹp, có smoke cả
+    hai chiều như #649, #655.
+  - Tư vấn tạo ứng dụng cần đầu ra đúng JSON Schema: nút **Thử** gọi `/models` và một lần `chat/completions` có
+    `response_format`, để biết trước mô hình đáp ứng được.
 
 ## 6. Chỗ còn yếu
 
