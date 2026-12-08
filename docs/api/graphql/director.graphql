@@ -159,6 +159,14 @@ type ProcessInstanceRow {
   version: Int!
 }
 
+type ProcessMap {
+  diagram: DocumentProcess
+  key: String!
+  name: String
+  running: Int!
+  version: Int!
+}
+
 type ProcessNode {
   h: Float!
   id: String!
@@ -5613,7 +5621,8 @@ type query_root {
   "fetch data from the table: \"personal.items\" using primary key columns"
   personal_items_by_pk(file_id: uuid!): personal_items
   processInstance(id: String!): ProcessInstanceDetail!
-  processInstances(limit: Int, offset: Int, state: String): ProcessInstancePage!
+  processInstances(key: String, limit: Int, offset: Int, state: String): ProcessInstancePage!
+  processMaps: [ProcessMap!]!
 }
 
 type subscription_root {
