@@ -44,8 +44,9 @@ gửi mô hình và trong nhật ký (`make demo-che-pii`, F4.4) là bằng ch�
 [mục này](#ngoài-4-nguyên-lý-che-thông-tin-cá-nhân--make-demo-che-pii). Màn cảnh báo vận hành ra chuông của quản trị
 đơn vị (`make demo-canh-bao`, F3.13, dưới hai phút) là bằng chứng cho cụm ⑥ — xem
 [mục cuối](#ngoài-4-nguyên-lý-cảnh-báo-vận-hành-ra-chuông--make-demo-canh-bao).
-Màn ứng dụng sinh từ bảng (Supabase Studio, PostgREST, trang `/sinh`) chạy trên giao diện, chưa có lệnh `make` —
-xem [mục này](#ngoài-4-nguyên-lý-ứng-dụng-sinh-từ-bảng--thêm-trường-trước-hội-đồng). Màn xem quy trình BPMN của một
+Màn ứng dụng sinh từ bảng (Supabase Studio, PostgREST, trang `/sinh`) chạy trên giao diện —
+xem [mục này](#ngoài-4-nguyên-lý-ứng-dụng-sinh-từ-bảng--thêm-trường-trước-hội-đồng); danh sách của trang `/sinh` (tìm,
+lọc, phân trang, xóa dòng) có lệnh `make demo-sinh` (#659). Màn xem quy trình BPMN của một
 văn bản cũng chạy trên giao diện — xem [mục này](#ngoài-4-nguyên-lý-xem-quy-trình-bpmn-của-một-văn-bản). Màn
 giám sát quy trình (mọi phiên Flowable của đơn vị, đổi bước theo thời gian thực, đơn cũ v1 và đơn mới v2 cùng lúc)
 cũng vậy — xem [mục này](#ngoài-4-nguyên-lý-giám-sát-quy-trình--một-đơn-một-phiên-hai-bản-deploy).
@@ -603,7 +604,7 @@ tự nhúng các đoạn ở vòng nền rồi tìm lai (từ khóa + theo nghĩ
 
 **Trên giao diện** (`vanthu`, thanh bên → "Hỏi đáp"; hoặc nút "Hỏi trợ lý" ở Tìm kiếm): gõ "Điều kiện xét
 học bổng khuyến khích học tập là gì?" → không bật mô hình: khối "Câu trích nguyên văn" có "3,2", nguồn "[1] 88/CTSV ·
-tr. 1 · Phòng Công tác sinh viên", nút "Mở văn bản". Bật mô hình (như bản online): câu trả lời do mô hình viết là khối
+tr. 1 · Phòng Công tác sinh viên", nút "Mở văn bản". Bật mô hình: câu trả lời do mô hình viết là khối
 chính, câu trích nguyên văn mở bằng nút "Xem câu trích nguyên văn". Bấm nhãn nguồn "88/CTSV · tr. 1" → tệp PDF mở ngay
 dưới danh sách nguồn, đúng trang 1. "Mở văn bản" → nút "Hỏi về văn bản này" mở lại trang Hỏi đáp chỉ hỏi trong 88/CTSV.
 Đăng nhập `giangvienktpm`, hỏi lại → "Không tìm thấy văn bản nào bạn được xem có nội dung này". `truongkhoa` mở Sổ kiểm
@@ -1292,7 +1293,7 @@ repo ([`git_flow.md`](git_flow.md)).
 
 ### T-5 phút
 
-- [ ] Hỏi trợ lý một câu trên bản online để mô hình nằm sẵn trong RAM.
+- [ ] Máy trình diễn có mô hình thì hỏi trợ lý một câu để mô hình nằm sẵn trong RAM.
 - [ ] Mỗi tài khoản sẽ dùng (văn thư, lãnh đạo, `giamkhao`) mở trong một hồ sơ trình duyệt riêng hoặc một trình duyệt
       khác — các cửa sổ ẩn danh dùng chung phiên đăng nhập; mở sẵn trang cần dùng, thêm tab `/xac-thuc` và "Hỏi đáp".
 - [ ] Terminal ở `/opt/moc` (máy dự phòng: thư mục mã nguồn), gõ sẵn lệnh của màn demo đầu tiên.

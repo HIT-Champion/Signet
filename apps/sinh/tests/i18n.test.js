@@ -216,7 +216,7 @@ test('tiếng Anh: câu báo theo mã trả lời của /rest/v1; WAF chặn kh�
     assert.equal(daSua({ ok: true, data: [] }).message,
       'This table or row no longer exists. Reload the page to get the new description.')
     for (const key of Object.values(LOI)) assert.doesNotMatch(t(key), VIET, key)
-    assert.equal(t('list.more', { shown: 50, total: 120 }), 'Showing the 50 newest of 120 rows.')
+    assert.equal(t('list.range', { from: 51, to: 100, total: 120 }), 'Rows 51–100 of 120, newest first.')
   } finally {
     setLocale('vi')
   }

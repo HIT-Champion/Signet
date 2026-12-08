@@ -21,22 +21,51 @@
 import { t } from './i18n.js'
 
 export const API = '/rest/v1'
-// shortcut: chỉ tải PAGE dòng mới nhất, không phân trang; bảng lớn hơn thì thêm nút "xem thêm" theo Content-Range
+// số dòng một trang của danh sách (#659: phân trang bằng limit, offset; tổng số dòng theo Content-Range)
 export const PAGE = 50
 
 const tableUrl = (table) => `/${encodeURIComponent(table)}`
+const soNguyen = (v) => Number.isSafeInteger(v) && v > 0
+
+// Ký tự có nghĩa trong or=(…) của PostgREST (dấu phẩy, ngoặc tách điều kiện; nháy kép, \ trích dẫn, \ cũng là ký tự
+// thoát của LIKE; {} mảng) đổi thành * (khớp chuỗi bất kỳ): chữ người gõ không đổi được cấu trúc bộ lọc, không thành
+// lỗi cú pháp. shortcut: không bọc giá trị trong nháy kép (cách PostgREST cho phép) vì nháy kép trong tham số dễ bị
+// luật SQLi của WAF chặn; kết quả có thể thừa dòng chỉ khác ở đúng các ký tự đó. Cần khớp đúng thì bọc nháy, kiểm
+// qua WAF
+const tuTim = (q) => q.replace(/[,()\x22\\{}]/g, '*')     // \x22 là nháy kép
 
 export const duong = {
   spec: () => '/',
-  // created_at là cột chuẩn khung CSDL thêm vào mọi bảng
-  rows: (table) => `${tableUrl(table)}?order=created_at.desc&limit=${PAGE}`,
+  /** Một trang danh sách (#659): mới nhất trước theo created_at (cột chuẩn khung CSDL thêm vào mọi bảng), khóa chính
+   *  phá hòa để dòng cùng created_at không nhảy trang; offset là dòng đầu. cot, giaTri: lọc cột bằng giá trị; q, tim:
+   *  chữ nằm trong một cột bất kỳ của tim (ilike, không phân biệt hoa thường). */
+  rows: (table, { key = null, offset = 0, cot = '', giaTri = '', q = '', tim = [] } = {}) => {
+    const order = key ? `created_at.desc,${encodeURIComponent(key)}.desc` : 'created_at.desc'
+    let path = `${tableUrl(table)}?order=${order}&limit=${PAGE}&offset=${offset}`
+    if (cot && giaTri.trim()) path += `&${encodeURIComponent(cot)}=eq.${encodeURIComponent(giaTri.trim())}`
+    const chu = tuTim(q.trim())
+    if (chu && tim.length) path += `&or=${encodeURIComponent(`(${tim.map((c) => `${c}.ilike.*${chu}*`).join(',')})`)}`
+    return path
+  },
   create: (table) => tableUrl(table),
   row: (table, key, value) => `${tableUrl(table)}?${encodeURIComponent(key)}=eq.${encodeURIComponent(String(value))}`,
+  // xóa đúng một dòng (#659) theo id số nguyên dương; khóa khác thì null, trang không có nút Xóa
+  xoa: (table, id) => (soNguyen(id) ? `${tableUrl(table)}?id=eq.${id}` : null),
   // mẫu in của bảng (#586, hợp đồng K4); bản cài chưa có bảng mau_in thì PostgREST trả 404
   mau: (table) => `/mau_in?bang=eq.${encodeURIComponent(table)}&select=id,ten`,
 }
 
-const soNguyen = (v) => Number.isSafeInteger(v) && v > 0
+/** Dòng đầu (offset), số dòng đang hiện, tổng (null: không biết) → số thứ tự dòng đầu, dòng cuối đang hiện và offset
+ *  của trang trước, trang sau (null: không có). Không biết tổng thì có trang sau khi trang này đầy. */
+export function trang(offset, shown, total) {
+  const more = total === null ? shown === PAGE : offset + shown < total
+  return {
+    tu: shown ? offset + 1 : 0,
+    den: offset + shown,
+    truoc: offset > 0 ? Math.max(0, offset - PAGE) : null,
+    sau: more ? offset + PAGE : null,
+  }
+}
 
 /** Đường in PDF một dòng theo mẫu (svc-files, #586): /api/sinh/<bảng>/<id>/pdf?mau=<id mẫu>. svc-files chỉ nhận id
  *  là số nguyên dương: khóa khác (uuid) thì null, trang không hiện nút In. */
@@ -45,16 +74,20 @@ export function duongIn(table, id, mau) {
   return `/api/sinh/${encodeURIComponent(table)}/${id}/pdf?mau=${mau}`
 }
 
-/** Một lời gọi → [địa chỉ, tham số của fetch]. Ghi thì xin PostgREST trả lại dòng đã ghi; đọc danh sách (đường có
- *  limit=, duong.rows) thì xin tổng số dòng (Content-Range). Truy vấn gộp của báo cáo không xin: đếm thêm chỉ tốn
- *  thời gian trong statement_timeout. */
+/** Một lời gọi → [địa chỉ, tham số của fetch]. Ghi, xóa thì xin PostgREST trả lại dòng đã đổi (xóa: mảng rỗng là không
+ *  dòng nào mất, daSua báo); đọc danh sách (đường có limit=, duong.rows) thì xin tổng số dòng (Content-Range). Truy vấn
+ *  gộp của báo cáo không xin: đếm thêm chỉ tốn thời gian trong statement_timeout. DELETE chỉ đi theo đúng dạng của
+ *  duong.xoa (#659): lệnh xóa không bộ lọc xóa mọi dòng của đơn vị, nên ném lỗi chứ không bao giờ gửi. */
 export function yeuCau(token, method, path, data) {
+  if (method === 'DELETE' && !/^\/[^/?]+\?id=eq\.[1-9]\d*$/.test(path)) throw new Error(`DELETE ${path}: no id=eq.`)
   const headers = { Authorization: `Bearer ${token}`, Accept: 'application/json' }
   const init = { method, headers, cache: 'no-store' }
   if (data !== undefined) {
     headers['Content-Type'] = 'application/json'
     headers.Prefer = 'return=representation'
     init.body = JSON.stringify(data)
+  } else if (method === 'DELETE') {
+    headers.Prefer = 'return=representation'
   } else if (method === 'GET' && /[?&]limit=/.test(path)) {
     headers.Prefer = 'count=exact'
   }
@@ -110,8 +143,8 @@ export function loiIn(status, body) {
   return docTraLoi(status, body).message
 }
 
-/** Sửa một dòng: PostgREST trả mảng dòng đã ghi. Mảng rỗng là không có dòng nào khớp mà người dùng được ghi (đã
- *  xóa, hay RLS không cho), báo như 404. */
+/** Sửa, xóa một dòng: PostgREST trả mảng dòng đã đổi. Mảng rỗng là không có dòng nào khớp mà người dùng được ghi
+ *  (đã xóa, hay RLS không cho), báo như 404. */
 export function daSua(kq) {
   if (kq.ok && Array.isArray(kq.data) && !kq.data.length) return { ok: false, status: 404, message: t(LOI[404]) }
   return kq

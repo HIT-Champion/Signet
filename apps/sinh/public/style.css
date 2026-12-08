@@ -97,8 +97,14 @@ h1:focus-visible, h2:focus-visible { outline: 2px solid var(--focus); outline-of
 .the-dau { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
 .nut-dong { display: flex; gap: 0.5rem; flex-wrap: wrap; }
 .in { display: inline-flex; gap: 0.5rem; align-items: center; }
-.chon-mau { min-height: 44px; max-width: 14rem; padding: 0.5rem 0.65rem; border: 1px solid #8a8466;
-  border-radius: 0.5rem; background: #fff; color: var(--stone-900); }
+.chon-mau, .loc input, .loc select { min-height: 44px; max-width: 14rem; padding: 0.5rem 0.65rem;
+  border: 1px solid #8a8466; border-radius: 0.5rem; background: #fff; color: var(--stone-900); }
+/* tìm, lọc, phân trang (#659) */
+.loc { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: flex-end; margin-bottom: 1rem; }
+.o-loc { display: grid; gap: 0.35rem; }
+.o-loc label { font-weight: 600; font-size: 0.875rem; }
+.trang { display: flex; justify-content: space-between; gap: 0.75rem; margin-top: 0.75rem; }
+.btn:disabled, .loc input:disabled { opacity: 0.6; cursor: not-allowed; }
 .gio { color: var(--stone-600); font-size: 0.875rem; margin: 0.25rem 0 0; }
 .nhan { display: inline-block; padding: 0.1rem 0.6rem; border-radius: 1rem; font-size: 0.875rem; font-weight: 600; }
 .nhan-cho { background: var(--amber-50); color: var(--amber-800); border: 1px solid #fcd34d; }

@@ -11,6 +11,8 @@ Mỗi thay đổi một dòng, kèm số issue hoặc PR trên GitHub; chi tiế
 ### Đã thêm
 - Đồng bộ tài khoản và đăng xuất giữa các tab cùng hồ sơ trình duyệt; bỏ phiên, bản nháp cũ khi đổi tài khoản trước
   khi xác thực lại qua SSO, không chia sẻ token giữa tab (#668).
+- Trang `/sinh`: xóa từng dòng (hỏi lại, luôn theo `id`), phân trang, lọc một cột theo giá trị, tìm trong các
+  cột chữ; `make demo-sinh` chạy các thao tác đó qua cổng trong CI (#659).
 - `moc app remove <tên> --purge-workflow` xóa hẳn quy trình, đơn, lịch sử của ứng dụng trong Flowable, dùng được cả
   với ứng dụng đã gỡ; gỡ không cờ vẫn chỉ tạm dừng, giữ lịch sử (#325).
 
