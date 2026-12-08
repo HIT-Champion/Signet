@@ -39,8 +39,6 @@ PREFIX = "sinh-"
 # mang trong id thì Task.process_key rỗng và việc không còn nhận ra là của quy trình này
 MAX_KEY = 22
 MAX_NAME = 200
-ROLE_STEP = {"manager": "Trưởng bộ phận duyệt", "director": "Lãnh đạo đơn vị duyệt",
-             "tenant_admin": "Quản trị đơn vị duyệt"}
 
 # bố cục DI: hàng chính ở y 100 (giữa việc), kết thúc "Không duyệt" ngay dưới gateway của bước
 TASK_W, TASK_H, GW, EV = 120, 80, 50, 36
@@ -74,7 +72,7 @@ def parse_note(note: str) -> tuple[str, list[dict[str, Any]]]:
 
 
 def step_names(roles: list[str], steps: list[dict[str, Any]]) -> list[str]:
-    """Nhãn tiếng Việt của từng bước: nhãn trong đặc tả khi vai khớp, không thì theo vai."""
+    """Nhãn tiếng Việt của từng bước: nhãn trong đặc tả khi vai khớp, không thì "Duyệt bước N"."""
     out = []
     for i, vai in enumerate(roles):
         spec = steps[i] if i < len(steps) else {}
@@ -82,7 +80,7 @@ def step_names(roles: list[str], steps: list[dict[str, Any]]) -> list[str]:
         vi = nhan.get("vi") if isinstance(nhan, dict) else nhan
         same = spec.get("vai") == vai
         out.append(str(vi).strip()[:MAX_NAME] if same and isinstance(vi, str) and vi.strip()
-                   else ROLE_STEP.get(vai, f"Duyệt bước {i + 1}"))
+                   else f"Duyệt bước {i + 1}")
     return out
 
 

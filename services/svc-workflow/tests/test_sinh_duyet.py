@@ -542,7 +542,7 @@ def test_long_table_names_keep_a_short_key_and_notes_parse_loosely():
     assert parse_note("") == ("", [])
     assert parse_note("Tên\nduyet: không phải json") == ("Tên", [])
     assert step_names(["manager", "director"], [{"vai": "director", "nhan": {"vi": "Sai vai"}}]) == [
-        "Trưởng bộ phận duyệt", "Lãnh đạo đơn vị duyệt"]
+        "Duyệt bước 1", "Duyệt bước 2"]
     xml = build("thu", 'Tên <có> "đặc biệt" & lạ', ["manager"], [])
     parse(xml)
     assert layout_xml(xml)["nodes"]["kq1"]["kind"] == "exclusiveGateway"
