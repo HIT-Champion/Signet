@@ -78,6 +78,7 @@ GROUPS = {
     "/api/sinh/{bang}/{row_id}/pdf": ("loi", "Ứng dụng sinh từ bảng"),
     "/api/sinh/tu-van": ("loi", "Ứng dụng sinh từ bảng"),
     "/api/workflow/sinh/duyet/{bang}/{dong}": ("loi", "Ứng dụng sinh từ bảng"),
+    "/api/workflow/sinh/so-do/{bang}/{dong}": ("loi", "Ứng dụng sinh từ bảng"),
     "/api/status": ("loi", "Trạng thái và mốc neo (không cần token)"),
     "/api/verify/anchor-key.pem": ("loi", "Trạng thái và mốc neo (không cần token)"),
     "/api/documents/{document_id}/preview": ("van-phong", "Văn bản"),
