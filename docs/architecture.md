@@ -1221,8 +1221,8 @@ Câu nào của QĐ cũ đã lệch với hiện trạng thì ghi ở bảng dư
 
 ### QĐ-016: Quản trị đơn vị tự chọn mô hình viết câu trả lời cho đơn vị mình
 
-> **Trạng thái:** đề xuất (#658), chưa có mã; làm sau `v1.6.0`. Mở rộng #430: nơi nhận câu hỏi và đoạn căn cứ không
-> còn chỉ do người vận hành đặt cho cả máy.
+> **Trạng thái:** đề xuất (#658), chưa gộp vào `develop`; làm sau `v1.6.0`. Mở rộng #430: nơi nhận câu hỏi và đoạn căn
+> cứ không còn chỉ do người vận hành đặt cho cả máy.
 
 - **Bối cảnh:** mô hình viết câu trả lời (Hỏi đáp; tư vấn tạo ứng dụng, QĐ-015) đặt một lần cho cả máy trong `.env`
   (`MOC_ASK_API`, `MOC_ASK_API_URL`, `MOC_ASK_MODEL`, khóa qua két, #430). Đổi mô hình phải sửa `.env` và khởi động lại
@@ -1238,9 +1238,10 @@ Câu nào của QĐ cũ đã lệch với hiện trạng thì ghi ở bảng dư
     (`sinh_tu_van.py`). Câu hỏi của đơn vị này không bao giờ tới endpoint của đơn vị khác.
   - Mô hình nhúng không đổi theo đơn vị: Meilisearch có một bộ nhúng cho mỗi chỉ mục và các đơn vị dùng chung chỉ mục;
     nhúng theo đơn vị phải tách chỉ mục.
-  - Khóa chỉ ghi: không trả về trình duyệt, chỉ báo "đã đặt". Mã hóa bằng transit của OpenBao, `tenant_id` làm ngữ cảnh
-    dẫn xuất khóa, nên bản mã của đơn vị này không giải được dưới đơn vị khác. CSDL chỉ giữ bản mã; nhật ký và sổ
-    kiểm toán không có khóa, không có thân phản hồi của endpoint.
+  - Khóa chỉ ghi: không trả về trình duyệt, chỉ báo "đã đặt". Mã hóa như tệp của văn bản hạn chế (`sealed.py`): két
+    OpenBao cấp một khóa dữ liệu (`transit/datakey`), khóa API được mã hóa AES-256-GCM với AAD gắn `tenant_id`, nên bản
+    mã chép sang đơn vị khác không mở được. CSDL chỉ giữ khóa dữ liệu đã bọc và bản mã; nhật ký và sổ kiểm toán không
+    có khóa, không có thân phản hồi của endpoint.
   - Chặn SSRF ở mỗi lần gọi, không chỉ lúc lưu: chỉ `https`; phân giải tên, từ chối địa chỉ nội bộ, loopback,
     link-local, rồi nối đúng địa chỉ vừa kiểm (không phân giải lại, chặn DNS rebinding); không theo chuyển hướng; bỏ
     qua `HTTP(S)_PROXY`; giới hạn cỡ và thời gian của `/models`. Máy chủ mô hình trong mạng nội bộ chỉ được dùng khi
