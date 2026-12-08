@@ -594,7 +594,8 @@
       "generating": "Writing an answer.",
       "answered": "The assistant has answered.",
       "extractOnly": "No model answer — showing the verbatim quote."
-    }
+    },
+    "modelHost": "Written by the model at {host}"
   },
   "assign": {
     "suggest": {
@@ -878,7 +879,9 @@
     "documentIncoming": "Incoming document from {name} (within the system)",
     "opsAlert": "Operations alert: {message}",
     "opsResolved": "Alert resolved: {message}",
-    "flowMessage": "Automation: {title}"
+    "flowMessage": "Automation: {title}",
+    "aiUnitChanged": "Tenant administrator changed the AI model: {target}",
+    "aiDefault": "server default"
   },
   "channels": {
     "title": "Notification channels",
@@ -2107,5 +2110,41 @@
     "title": "Your session has changed",
     "detail": "This tab was cleared following a sign-out request in another tab. This page will follow the next sign-in. Unsent drafts in this tab were cleared to prevent submitting as another account.",
     "login": "Sign in"
+  },
+  "unitAi": {
+    "title": "Organization AI model",
+    "subtitle": "Set your own language model (OpenAI-compatible API) for the organization’s Q&A assistant.",
+    "open": "AI model",
+    "denied": "Only tenant administrators can set the organization’s AI model.",
+    "off": "The server does not let organizations set their own AI model (the operator enables MOC_ASK_UNIT_API).",
+    "defaultModel": "Using the server default model: {model}",
+    "noDefault": "The server has no default model configured.",
+    "current": "Using the organization model at {host} · {model}",
+    "updated": "Updated {at}",
+    "updatedBy": "Updated {at} by {name}",
+    "warnTitle": "Data sent to the model",
+    "warnSend": "Questions and the supporting document passages of this organization will be sent to this endpoint.",
+    "warnMask": "Masking only hides ID card numbers, phone numbers, emails and bank account numbers; names and addresses are not masked.",
+    "warnRestricted": "Restricted documents are never sent.",
+    "warnAudit": "Every change is written to the audit log and the organization’s leaders are notified.",
+    "endpoint": "Endpoint",
+    "endpointPlaceholder": "https://server/v1",
+    "key": "API key",
+    "keyHint": "Leave empty to keep the saved key (only works when the server stays the same).",
+    "keySaved": "Key saved",
+    "noKey": "The endpoint needs no key",
+    "model": "Model",
+    "fetchModels": "Fetch model list",
+    "pickModel": "Pick a model from the list",
+    "noModels": "The endpoint returned no models: type the model name.",
+    "test": "Test",
+    "save": "Save",
+    "reset": "Back to server default",
+    "busy": "Waiting for the server…",
+    "testOk": "The model answered in {ms} ms and supports JSON Schema.",
+    "testNoSchema": "The model answered in {ms} ms but does not support JSON Schema.",
+    "testFailed": "The model did not answer: check the endpoint, key and model name.",
+    "saved": "Organization model saved.",
+    "resetDone": "Back to the server default model."
   }
 }

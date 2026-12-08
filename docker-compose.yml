@@ -539,6 +539,10 @@ services:
       # khóa MOC_ASK_API_KEY đến từ két, không ở đây. Nhúng, trích yếu vẫn ở Ollama. Mặc định ollama
       MOC_ASK_API: ${MOC_ASK_API:-ollama}
       MOC_ASK_API_URL: ${MOC_ASK_API_URL:-}
+      # #658: true cho quản trị đơn vị tự đặt API mô hình của đơn vị mình (khóa mã hóa bằng két, lưu trong CSDL);
+      # MOC_ASK_UNIT_HOSTS: host nội bộ được phép, cách nhau dấu phẩy (mặc định chỉ địa chỉ công khai). Mặc định tắt
+      MOC_ASK_UNIT_API: ${MOC_ASK_UNIT_API:-false}
+      MOC_ASK_UNIT_HOSTS: ${MOC_ASK_UNIT_HOSTS:-}
       # openai: nhúng (tìm theo nghĩa) qua API ngoài chuẩn OpenAI ở MOC_EMBED_API_URL (cả Azure AI Foundry), tên mô
       # hình ở MOC_EMBED_API_MODEL, MOC_EMBED_API_DIMS rỗng thì không gửi số chiều; khóa MOC_EMBED_API_KEY đến từ két,
       # không ở đây. Mặc định ollama (MOC_AI_EMBED_MODEL)

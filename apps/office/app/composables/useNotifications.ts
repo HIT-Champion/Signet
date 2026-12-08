@@ -66,14 +66,21 @@ export function describeNotification(t: Translate, n: Pick<RealtimeMessage, 'kin
     // trong flow, Vue hiện dạng chữ thường; không có nội dung thì hiện văn bản gắn kèm
     case 'flow.message':
       return { title: t('notify.flowMessage', { title: d.title ?? '' }), detail: d.text || doc, note: '' }
+    // mô hình AI riêng của đơn vị (#658): quản trị đơn vị đặt, đổi hay bỏ — gửi lãnh đạo đơn vị
+    case 'ai.unit_changed': {
+      const target = [d.host || t('notify.aiDefault'), d.model].filter(Boolean).join(' · ')
+      return { title: t('notify.aiUnitChanged', { target }), detail: '', note: '' }
+    }
     default:
       return { title: n.kind, detail: doc, note }
   }
 }
 
-// Bấm vào thông báo (chuông, toast): văn bản gắn kèm; cảnh báo vận hành mở trang trạng thái hệ thống
+// Bấm vào thông báo (chuông, toast): văn bản gắn kèm; cảnh báo vận hành mở trang trạng thái hệ thống, đổi mô hình
+// AI của đơn vị mở trang Mô hình AI
 export function notificationLink(n: Pick<RealtimeMessage, 'kind' | 'document_id'>): string | undefined {
   if (n.document_id) return `/van-ban/${n.document_id}`
+  if (n.kind === 'ai.unit_changed') return '/ung-dung/mo-hinh-ai'
   return n.kind === 'ops.alert' ? '/trang-thai' : undefined
 }
 

@@ -685,6 +685,10 @@ onBeforeUnmount(() => {
                   >
                     {{ t(turn.result.route === 'viec_cua_toi' ? 'assist.openInbox' : 'assist.openList') }}
                   </NuxtLink>
+                  <!-- #658: câu trả lời do mô hình riêng của đơn vị viết thì nói rõ máy chủ của mô hình -->
+                  <p v-if="turn.result.model_host" class="sg-answer-note" data-testid="ask-model-host">
+                    {{ t('assist.modelHost', { host: turn.result.model_host }) }}
+                  </p>
                   <!-- F4.4: chữ gửi mô hình đã che, mô hình viết nhãn [SĐT-1] thay cho số -->
                   <p v-if="hasMask(blocks(turn.result).model!.text)" class="sg-answer-note" data-testid="ask-masked">
                     {{ t('assist.maskedNote') }}

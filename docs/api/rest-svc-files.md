@@ -6,7 +6,7 @@
 Tải tệp lên qua trạm kiểm dịch ClamAV, tải xuống theo quyền, tìm văn bản. Gọi qua cổng APISIX với token Bearer do
 Keycloak cấp (docs/api/README.md).
 
-OpenAPI 3.1.0, 23 thao tác:
+OpenAPI 3.1.0, 28 thao tác:
 
 | Thao tác | Tóm tắt |
 |---|---|
@@ -14,6 +14,11 @@ OpenAPI 3.1.0, 23 thao tác:
 | `POST /api/documents/ask` | Hỏi đáp trên kho văn bản: câu trích nguyên văn có nguồn, tùy chọn câu trả lời do mô hình viết |
 | `GET /api/sinh/{bang}/{row_id}/pdf` | In một dòng của bảng sinh theo mẫu in (#586) |
 | `POST /api/sinh/tu-van` | Tư vấn tạo ứng dụng sinh từ lời mô tả (#637) |
+| `GET /api/ai/don-vi` | Mô hình AI của đơn vị (#658) |
+| `POST /api/ai/don-vi` | Lưu mô hình AI của đơn vị (#658) |
+| `POST /api/ai/don-vi/mo-hinh` | Liệt kê mô hình của một endpoint chuẩn OpenAI (#658) |
+| `POST /api/ai/don-vi/thu` | Thử một mô hình: một lượt chat có JSON Schema (#658) |
+| `POST /api/ai/don-vi/xoa` | Bỏ mô hình riêng, về mặc định của máy (#658) |
 | `POST /api/files` | Tải tệp lên: quét ClamAV, sạch mới lưu |
 | `POST /api/imports/{kind}` | Nạp lô: gửi tệp NDJSON/CSV nhiều văn bản đến (kèm zip tệp đính kèm), xử lý nền |
 | `GET /api/imports/{job_id}` | Trạng thái một lô nạp: đã nhận, đang chờ, đạt, trùng, lỗi |
@@ -131,6 +136,69 @@ Trả về:
 | 403 | Không phải quản trị đơn vị |  |
 | 503 | `ai_unavailable`, `ai_timeout`, `rest_unavailable` |  |
 | 422 | Dữ liệu gửi lên sai kiểu, thiếu trường | `application/json` `HTTPValidationError` |
+
+## `GET /api/ai/don-vi`
+
+Mô hình AI của đơn vị (#658)
+
+Chỉ quản trị đơn vị. Không bao giờ trả khóa API, chỉ `co_khoa`.
+
+Trả về:
+
+| Mã | Nghĩa | Nội dung |
+|---|---|---|
+| 200 | Thành công | `application/json` `object` |
+
+## `POST /api/ai/don-vi`
+
+Lưu mô hình AI của đơn vị (#658)
+
+Đổi host thì phải nhập khóa mới. Ghi sổ kiểm toán, báo lãnh đạo đơn vị.
+
+Thân yêu cầu `application/json`: kiểu `ModelIn`.
+
+Trả về:
+
+| Mã | Nghĩa | Nội dung |
+|---|---|---|
+| 200 | Thành công | `application/json` `object` |
+| 422 | Dữ liệu gửi lên sai kiểu, thiếu trường | `application/json` `HTTPValidationError` |
+
+## `POST /api/ai/don-vi/mo-hinh`
+
+Liệt kê mô hình của một endpoint chuẩn OpenAI (#658)
+
+Thân yêu cầu `application/json`: kiểu `UnitIn`.
+
+Trả về:
+
+| Mã | Nghĩa | Nội dung |
+|---|---|---|
+| 200 | Thành công | `application/json` `object` |
+| 422 | Dữ liệu gửi lên sai kiểu, thiếu trường | `application/json` `HTTPValidationError` |
+
+## `POST /api/ai/don-vi/thu`
+
+Thử một mô hình: một lượt chat có JSON Schema (#658)
+
+Thân yêu cầu `application/json`: kiểu `ModelIn`.
+
+Trả về:
+
+| Mã | Nghĩa | Nội dung |
+|---|---|---|
+| 200 | Thành công | `application/json` `object` |
+| 422 | Dữ liệu gửi lên sai kiểu, thiếu trường | `application/json` `HTTPValidationError` |
+
+## `POST /api/ai/don-vi/xoa`
+
+Bỏ mô hình riêng, về mặc định của máy (#658)
+
+Trả về:
+
+| Mã | Nghĩa | Nội dung |
+|---|---|---|
+| 200 | Thành công | `application/json` `object` |
 
 ## `POST /api/files`
 
@@ -786,6 +854,14 @@ Số liệu văn bản đã nộp lưu của đơn vị: DuckDB đọc các bả
 | `vai` | `"nguoi", "tro_ly"` | ✓ |  |
 | `noi_dung` | `string` | ✓ |  |
 
+### `ModelIn`
+
+| Trường | Kiểu | Bắt buộc | Mô tả |
+|---|---|:-:|---|
+| `endpoint` | `string` | ✓ |  |
+| `khoa` | `string hoặc null` |  |  |
+| `model` | `string` | ✓ |  |
+
 ### `ReadField`
 
 | Trường | Kiểu | Bắt buộc | Mô tả |
@@ -931,6 +1007,13 @@ Trạng thái vận hành, công khai: chỉ chữ cố định và trạng thá
 |---|---|:-:|---|
 | `lich_su` | `Luot[]` | ✓ |  |
 | `dac_ta` | `object hoặc null` |  |  |
+
+### `UnitIn`
+
+| Trường | Kiểu | Bắt buộc | Mô tả |
+|---|---|:-:|---|
+| `endpoint` | `string` | ✓ |  |
+| `khoa` | `string hoặc null` |  |  |
 
 ### `UnreadablePackageOut`
 

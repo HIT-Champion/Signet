@@ -139,6 +139,19 @@ class NullAi:
         return None
 
 
+JSON_ONLY = ("Chỉ trả về đúng MỘT đối tượng JSON hợp lệ theo JSON Schema dưới đây, "
+             "không markdown, không chữ nào ngoài JSON:\n")
+REASONING_TOKENS = 12000    # phần nghĩ ẩn của mô hình suy luận (đo 07/12: 3–6 nghìn token cho một lượt tư vấn)
+
+
+def _unfenced(text: str) -> str:
+    """Gỡ vỏ ```json … ``` mà vài máy chủ trung gian bọc quanh JSON khi bỏ qua ``response_format``."""
+    t = text.strip()
+    if t.startswith("```") and t.endswith("```") and "\n" in t:
+        return t[t.index("\n") + 1:-3].strip()
+    return text
+
+
 def _masked(messages: list[dict[str, str]]) -> tuple[list[dict[str, str]], int]:
     """Message gửi ``/api/chat`` với ``content`` đã che (nhãn trơn), và số chỗ phải che thêm ở lối ra."""
     out: list[dict[str, str]] = []
@@ -347,12 +360,14 @@ class OpenAiChat:
     embed_available = False
 
     def __init__(self, url: str, model: str, key: str = "", transport: httpx2.AsyncBaseTransport | None = None, *,
-                 interval_s: float = PROBE_INTERVAL_S) -> None:
+                 interval_s: float = PROBE_INTERVAL_S, trust_env: bool = True) -> None:
         self.chat_model = model or None
         self.interval_s = interval_s
         self._ready: bool | None = None
         headers = {"Authorization": f"Bearer {key}"} if key else {}
-        self._http = httpx2.AsyncClient(base_url=url, timeout=10.0, transport=transport, headers=headers)
+        # trust_env=False: mô hình của đơn vị (#658) không đi qua proxy của môi trường, chỉ qua transport đã ghim IP
+        self._http = httpx2.AsyncClient(base_url=url, timeout=10.0, transport=transport, headers=headers,
+                                        trust_env=trust_env)
 
     @property
     def chat_available(self) -> bool:
@@ -401,14 +416,18 @@ class OpenAiChat:
             log.warning(json.dumps({"event": "office.assist.pii_at_egress", "masked": masked}, ensure_ascii=False))
         # strict: mọi khóa của schema đều bắt buộc, không thêm khóa lạ — đúng như grounding.FORMAT
         schema = {**format, "additionalProperties": False}
+        # máy chủ trung gian hay bỏ qua response_format (#658): nhắc lại schema ngay trong lời nhắc
+        hint = {"role": "system", "content": JSON_ONLY + json.dumps(schema, ensure_ascii=False)}
         body: dict[str, Any] = {
-            "model": self.chat_model, "messages": messages, "stream": False,
+            "model": self.chat_model, "messages": [*messages, hint], "stream": False,
             "response_format": {"type": "json_schema", "json_schema": {"name": "tra_loi", "strict": True,
                                                                        "schema": schema}},
         }
-        for ours, theirs in (("temperature", "temperature"), ("num_predict", "max_tokens"), ("seed", "seed")):
+        for ours, theirs in (("temperature", "temperature"), ("seed", "seed")):
             if ours in options:
                 body[theirs] = options[ours]
+        if "num_predict" in options:    # mô hình suy luận tính cả phần nghĩ ẩn vào max_tokens
+            body["max_tokens"] = options["num_predict"] + REASONING_TOKENS
         timeout_s = max(timeout_s, 0.1)
         try:
             r = await asyncio.wait_for(self._http.post("/chat/completions", json=body, timeout=timeout_s), timeout_s)
@@ -421,10 +440,15 @@ class OpenAiChat:
         if r.status_code != 200:
             return ChatResult(None, "model_unavailable")
         try:
-            content = r.json()["choices"][0]["message"]["content"]
-        except (ValueError, KeyError, IndexError, TypeError):
+            choice = r.json()["choices"][0]
+            content, cut = choice["message"]["content"], choice.get("finish_reason") == "length"
+        except (ValueError, KeyError, IndexError, TypeError, AttributeError):
             return ChatResult(None, "model_rejected")
-        return ChatResult(content, None) if isinstance(content, str) else ChatResult(None, "model_rejected")
+        if cut:     # mô hình suy luận tiêu hết max_tokens cho phần nghĩ ẩn: content rỗng hoặc JSON cụt
+            log.warning(json.dumps({"event": "office.assist.chat_cut", "model": self.chat_model, "where": "external"},
+                                   ensure_ascii=False))
+            return ChatResult(None, "model_rejected")
+        return ChatResult(_unfenced(content), None) if isinstance(content, str) else ChatResult(None, "model_rejected")
 
 
 def _rows(data: object) -> list[object] | None:
