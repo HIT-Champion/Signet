@@ -42,6 +42,8 @@ const loading = ref(false)
 const failure = ref('')
 const leader = computed(() => isAppLeader(claims.value?.role))
 const builder = computed(() => canBuildForms(claims.value?.role))
+// mô hình AI riêng của đơn vị (#658): chỉ quản trị đơn vị
+const unitAdmin = computed(() => claims.value?.role === 'tenant_admin')
 const groups = computed(() => appCatalog(t, rows.value, coreVersion.value, optional.value))
 
 // đường kiểm của ứng dụng tùy chọn chưa cài có thể treo tới khi cổng hết hạn (đo 31/10: /wiki/health.php > 40 giây
@@ -123,6 +125,9 @@ const sections = computed(() => [
       </NuxtLink>
       <NuxtLink v-if="builder" to="/ung-dung/dung-form" class="btn-secondary" data-testid="open-form-builder">
         {{ t('formBuilder.open') }}
+      </NuxtLink>
+      <NuxtLink v-if="unitAdmin" to="/ung-dung/mo-hinh-ai" class="btn-secondary" data-testid="open-unit-ai">
+        {{ t('unitAi.open') }}
       </NuxtLink>
       <button class="btn-secondary" :disabled="loading" @click="load">{{ t('app.refresh') }}</button>
     </PageHeader>

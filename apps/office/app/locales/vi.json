@@ -595,7 +595,8 @@
       "generating": "Đang soạn câu trả lời.",
       "answered": "Trợ lý đã trả lời.",
       "extractOnly": "Không có câu trả lời của mô hình — đang hiện câu trích nguyên văn."
-    }
+    },
+    "modelHost": "Viết bởi mô hình tại {host}"
   },
   "assign": {
     "suggest": {
@@ -879,7 +880,9 @@
     "documentIncoming": "Văn bản đến liên thông từ {name}",
     "opsAlert": "Cảnh báo vận hành: {message}",
     "opsResolved": "Hết cảnh báo: {message}",
-    "flowMessage": "Tự động: {title}"
+    "flowMessage": "Tự động: {title}",
+    "aiUnitChanged": "Quản trị đơn vị đổi mô hình AI: {target}",
+    "aiDefault": "mặc định của máy"
   },
   "channels": {
     "title": "Kênh thông báo",
@@ -2143,5 +2146,41 @@
       "not_found": "Cảnh báo này không còn bị tắt (đã hết hạn hoặc đã bật lại): làm mới trang",
       "not_mutable": "Cảnh báo về đường gửi cảnh báo không tắt được"
     }
+  },
+  "unitAi": {
+    "title": "Mô hình AI của đơn vị",
+    "subtitle": "Đặt mô hình ngôn ngữ riêng (API tương thích OpenAI) cho trợ lý Hỏi đáp của đơn vị.",
+    "open": "Mô hình AI",
+    "denied": "Chỉ quản trị đơn vị được đặt mô hình AI cho đơn vị.",
+    "off": "Máy chủ chưa cho đơn vị tự đặt mô hình AI (người vận hành bật MOC_ASK_UNIT_API).",
+    "defaultModel": "Đang dùng mô hình mặc định của máy: {model}",
+    "noDefault": "Máy chưa cấu hình mô hình mặc định.",
+    "current": "Đang dùng mô hình riêng tại {host} · {model}",
+    "updated": "Cập nhật lúc {at}",
+    "updatedBy": "Cập nhật lúc {at} bởi {name}",
+    "warnTitle": "Dữ liệu gửi tới mô hình",
+    "warnSend": "Câu hỏi và các đoạn văn bản dùng làm căn cứ của đơn vị sẽ được gửi tới endpoint này.",
+    "warnMask": "Che dữ liệu chỉ ẩn số CCCD, số điện thoại, email và số tài khoản ngân hàng; không che họ tên, địa chỉ.",
+    "warnRestricted": "Văn bản hạn chế không bao giờ được gửi đi.",
+    "warnAudit": "Mỗi lần thay đổi đều được ghi vào sổ kiểm toán và báo cho lãnh đạo đơn vị.",
+    "endpoint": "Endpoint",
+    "endpointPlaceholder": "https://máy-chủ/v1",
+    "key": "Khóa API",
+    "keyHint": "Để trống để giữ khóa đã lưu (chỉ dùng được khi không đổi máy chủ).",
+    "keySaved": "Đã lưu khóa",
+    "noKey": "Endpoint không cần khóa",
+    "model": "Mô hình",
+    "fetchModels": "Lấy danh sách mô hình",
+    "pickModel": "Chọn mô hình trong danh sách",
+    "noModels": "Endpoint không trả về mô hình nào: hãy gõ tên mô hình.",
+    "test": "Thử",
+    "save": "Lưu",
+    "reset": "Về mặc định của máy",
+    "busy": "Đang chờ máy chủ…",
+    "testOk": "Mô hình trả lời sau {ms} ms, dùng được JSON Schema.",
+    "testNoSchema": "Mô hình trả lời sau {ms} ms nhưng không dùng được JSON Schema.",
+    "testFailed": "Mô hình không trả lời được, hãy kiểm tra endpoint, khóa và tên mô hình.",
+    "saved": "Đã lưu mô hình của đơn vị.",
+    "resetDone": "Đã về mô hình mặc định của máy."
   }
 }

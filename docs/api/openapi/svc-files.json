@@ -264,6 +264,191 @@
         ]
       }
     },
+    "/api/ai/don-vi": {
+      "get": {
+        "summary": "Mô hình AI của đơn vị (#658)",
+        "description": "Chỉ quản trị đơn vị. Không bao giờ trả khóa API, chỉ `co_khoa`.",
+        "operationId": "get_unit_api_ai_don_vi_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Get Unit Api Ai Don Vi Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "post": {
+        "summary": "Lưu mô hình AI của đơn vị (#658)",
+        "description": "Đổi host thì phải nhập khóa mới. Ghi sổ kiểm toán, báo lãnh đạo đơn vị.",
+        "operationId": "save_api_ai_don_vi_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModelIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Save Api Ai Don Vi Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/ai/don-vi/mo-hinh": {
+      "post": {
+        "summary": "Liệt kê mô hình của một endpoint chuẩn OpenAI (#658)",
+        "operationId": "models_api_ai_don_vi_mo_hinh_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UnitIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Models Api Ai Don Vi Mo Hinh Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/ai/don-vi/thu": {
+      "post": {
+        "summary": "Thử một mô hình: một lượt chat có JSON Schema (#658)",
+        "operationId": "test_api_ai_don_vi_thu_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModelIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Test Api Ai Don Vi Thu Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/ai/don-vi/xoa": {
+      "post": {
+        "summary": "Bỏ mô hình riêng, về mặc định của máy (#658)",
+        "operationId": "drop_api_ai_don_vi_xoa_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Drop Api Ai Don Vi Xoa Post"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/files": {
       "post": {
         "summary": "Tải tệp lên: quét ClamAV, sạch mới lưu",
@@ -2876,6 +3061,40 @@
         ],
         "title": "Luot"
       },
+      "ModelIn": {
+        "properties": {
+          "endpoint": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 9,
+            "title": "Endpoint"
+          },
+          "khoa": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 4000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Khoa"
+          },
+          "model": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Model"
+          }
+        },
+        "type": "object",
+        "required": [
+          "endpoint",
+          "model"
+        ],
+        "title": "ModelIn"
+      },
       "ReadField": {
         "properties": {
           "value": {
@@ -3716,6 +3935,33 @@
           "lich_su"
         ],
         "title": "TuVanIn"
+      },
+      "UnitIn": {
+        "properties": {
+          "endpoint": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 9,
+            "title": "Endpoint"
+          },
+          "khoa": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 4000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Khoa"
+          }
+        },
+        "type": "object",
+        "required": [
+          "endpoint"
+        ],
+        "title": "UnitIn"
       },
       "UnreadablePackageOut": {
         "properties": {

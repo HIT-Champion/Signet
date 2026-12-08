@@ -36,6 +36,7 @@ from pydantic import BaseModel, Field
 
 from .assist.ai import AiClient
 from .auth import Principal
+from .unit_ai import UnitAi, unit_scope
 
 BUDGET_S = 85.0             # cổng APISIX đợi svc-files 100 giây
 MAX_SPEC_CHARS = 80_000     # đặc tả gửi lại mô hình; 3 mẫu in 20 000 ký tự vẫn lọt
@@ -140,7 +141,8 @@ def parse(content: str | None) -> dict[str, Any] | None:
             "dac_ta": out["dac_ta"]}
 
 
-def install(app: FastAPI, *, rest: httpx2.AsyncClient, ai: AiClient, principal: Callable[..., Principal]) -> None:
+def install(app: FastAPI, *, rest: httpx2.AsyncClient, ai: AiClient, principal: Callable[..., Principal],
+            units: UnitAi | None = None) -> None:
     async def preview(dac_ta: dict[str, Any], who: Principal, request: Request) -> dict[str, Any]:
         headers = {"Authorization": f"Bearer {who.token}", "Content-Profile": "sinh_tao",
                    "X-Request-Id": request.state.request_id}
@@ -182,6 +184,10 @@ def install(app: FastAPI, *, rest: httpx2.AsyncClient, ai: AiClient, principal: 
             raise _error(403, "forbidden", "Chỉ quản trị đơn vị tạo được ứng dụng")
         if body.dac_ta is not None and len(json.dumps(body.dac_ta, ensure_ascii=False)) > MAX_SPEC_CHARS:
             raise _error(422, "spec_too_large", "Đặc tả quá dài")
+        async with unit_scope(units, who.tenant_id):       # mô hình của đơn vị nếu có (#658)
+            return await advise(body, request, who)
+
+    async def advise(body: TuVanIn, request: Request, who: Principal) -> dict[str, Any]:
         if not ai.chat_available:
             raise _error(503, "ai_unavailable", "Máy chủ chưa có mô hình ngôn ngữ cho trợ lý")
         deadline = time.monotonic() + BUDGET_S

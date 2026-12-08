@@ -70,7 +70,7 @@ NHOM: dict[str, str] = {
     "svc_files/imports/parse.py": LOI, "svc_files/imports/spool.py": LOI,
     "svc_files/hasura.py": DANG, "svc_files/lineage.py": DANG, "svc_files/sealed.py": DANG,
     "svc_files/search.py": DANG, "svc_files/signing.py": DANG, "svc_files/sinh_print.py": DANG,
-    "svc_files/sinh_tu_van.py": DANG,
+    "svc_files/sinh_tu_van.py": DANG, "svc_files/unit_ai.py": DANG,
     "svc_files/texts.py": DANG,
     "svc_files/vntext.py": DANG, "svc_files/imports/api.py": DANG, "svc_files/imports/store.py": DANG,
     "svc_files/assist/ai.py": DANG, "svc_files/assist/answer.py": DANG,

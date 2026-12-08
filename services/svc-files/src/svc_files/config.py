@@ -143,6 +143,10 @@ class Settings:
     ask_api: str = "ollama"
     ask_api_url: str = ""
     ask_api_key: str = field(default="", repr=False)
+    # #658: quản trị đơn vị tự đặt API chuẩn OpenAI cho đơn vị mình (unit_ai.py). Công tắc của người vận hành, mặc định
+    # tắt; ask_unit_hosts: host nội bộ được phép (máy chủ mô hình trong mạng đơn vị), ngoài ra chỉ địa chỉ công khai
+    ask_unit_api: bool = False
+    ask_unit_hosts: tuple[str, ...] = ()
     ask_model_timeout_s: float = 40.0
     # bước ý định bằng mô hình (assist/intent.py): mô hình chọn đường trước khi tìm; tắt, lỗi hay quá hạn thì dùng bộ
     # định tuyến luật (assist/route.py)
@@ -285,6 +289,9 @@ class Settings:
                 ask_api=(env.get("MOC_ASK_API") or "ollama").strip().lower(),
                 ask_api_url=(env.get("MOC_ASK_API_URL") or "").strip().rstrip("/"),
                 ask_api_key=(env.get("MOC_ASK_API_KEY") or "").strip(),
+                ask_unit_api=_flag("MOC_ASK_UNIT_API", env.get("MOC_ASK_UNIT_API", "false")),
+                ask_unit_hosts=tuple(h.strip().lower() for h in (env.get("MOC_ASK_UNIT_HOSTS") or "").split(",")
+                                     if h.strip()),
                 ask_context_chars=int(env.get("MOC_ASK_CONTEXT_CHARS", "2800")),
                 ask_concurrency=int(env.get("MOC_ASK_CONCURRENCY", "1")),
                 ask_queue_s=float(env.get("MOC_ASK_QUEUE_S", "20")),

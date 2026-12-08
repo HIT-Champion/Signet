@@ -56,6 +56,7 @@ const SCREEN_KEYS: Record<string, string> = {
   '/ung-dung': 'apps.nav',
   '/ung-dung/dung-form': 'formBuilder.title',
   '/ung-dung/tao-tu-mo-ta': 'sinhBuilder.title',
+  '/ung-dung/mo-hinh-ai': 'unitAi.title',
   '/cam-bien': 'nav.sensors',
   '/canh-bao': 'nav.alerts',
 }
