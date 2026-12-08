@@ -23,6 +23,7 @@ sổ các lần tạo ở sinh_khung, người dùng không đụng được.
 from __future__ import annotations
 
 import json
+import pathlib
 import uuid
 
 import pytest
@@ -207,3 +208,14 @@ def test_only_tao_is_executable_by_users():
     assert sql("select proowner::regrole, prosecdef from pg_proc where oid = 'sinh_tao.tao'::regproc") \
         == [["moc_studio", "t"]]
 
+
+
+# Thư viện mẫu của trợ lý tạo ứng dụng (#661): trợ lý đưa đặc tả mẫu cho người dùng làm điểm bắt đầu, nên mỗi mẫu
+# phải qua được đúng bộ kiểm của hàm tạo
+MAU = pathlib.Path(__file__).resolve().parents[2] / "services/svc-files/src/svc_files/sinh_mau.json"
+
+
+@pytest.mark.parametrize("mau", json.loads(MAU.read_text(encoding="utf-8")), ids=lambda m: m["ma"])
+def test_assistant_templates_pass_the_checker(world, mau):
+    out = tao(world.admin_a, mau["dac_ta"], thu=True)
+    assert out["ok"] is True, out

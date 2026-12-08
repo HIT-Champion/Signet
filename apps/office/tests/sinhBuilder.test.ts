@@ -18,26 +18,36 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import {
-  SINH_ERRORS, canCreateSinh, createSinhBuilder, newSinhBuilder, parseSpec, readPlan, sinhHttpError, sinhPath,
+  MAX_TURNS, SINH_ERRORS, canCreateSinh, createSinhBuilder, createSummary, draftTitle, newSinhBuilder, parseSpec,
+  readAdvice, readDraft, readDrafts, readPlan, sampleReports, sinhHttpError, sinhPath, specColumns, trimHistory,
 } from '../app/utils/sinhBuilder.ts'
 import { formSchema } from '../app/lib/sinh-openapi.js'
-import type { BuilderTransport } from '../app/utils/sinhBuilder.ts'
+import type { BuilderTransport, Turn } from '../app/utils/sinhBuilder.ts'
 
 const spec = { phien_ban: 1, bang: 'muon_phong', cot: [] }
 const plan = () => ({ ok: true, bang: 'muon_phong', duong_dan: '/sinh/#/muon_phong', thao_tac: ['Create table'],
   sql: 'create table', loi: [], xem_truoc: { description: 'Room loans', required: ['id', 'phong'],
     properties: { id: { type: 'integer', description: '<pk/>' }, phong: { type: 'string', description: 'Room' } } } })
+// Dạng cũ (#638, chưa có khóa của #661): trang vẫn phải chạy
 const advice = () => ({ ...plan(), giai_thich: 'Room loans form', goi_y: [], cau_hoi: [],
   chua_ho_tro: [], dac_ta: spec })
 const read = (file: string) => readFileSync(new URL(file, import.meta.url), 'utf8')
-function setup(transport?: BuilderTransport) {
+const drafted: BuilderTransport = async (path) => path.endsWith('nhap_luu') ? { ok: true, id: 'd1' }
+  : path.endsWith('nhap_ds') ? { ok: true, nhap: [] } : { ok: true }
+// Lời gọi rpc/nhap_* (nháp) ghi riêng vào saves để các test cũ vẫn đếm đúng lời gọi tư vấn, kiểm thử, tạo
+function setup(transport?: BuilderTransport, drafts: BuilderTransport = drafted) {
   const state = newSinhBuilder()
   const calls: { path: string; body: any }[] = []
+  const saves: { path: string; body: any }[] = []
   const builder = createSinhBuilder(state, async (path, body, signal) => {
+    if (path.includes('/rpc/nhap_')) {
+      saves.push({ path, body })
+      return drafts(path, body, signal)
+    }
     calls.push({ path, body })
     return transport ? transport(path, body, signal) : path.includes('tu-van') ? advice() : plan()
   })
-  return { state, calls, builder }
+  return { state, calls, saves, builder }
 }
 function deferred() {
   let resolve!: (value: unknown) => void
@@ -95,25 +105,42 @@ test('changed specification cannot reuse an approval, even if changed outside th
   await builder.create()
   assert.equal(calls.length, 1)
 })
-test('latest request and full bounded history are sent on refinement', async () => {
+test('history and current specification are sent on refinement; the first request describes the app', async () => {
   const { builder, state, calls } = setup()
   await builder.consult('Rooms')
   await builder.consult('Add attendees')
   assert.equal(calls[1].body.lich_su.length, 3)
   assert.deepEqual(calls[1].body.dac_ta, spec)
-  assert.equal(state.description, 'Add attendees')
+  assert.equal(state.description, 'Rooms')
   assert.equal(state.accepted, false)
 })
-test('blank, oversized messages, history and invalid JSON do not send requests', async () => {
+test('at most 40 turns are sent and saved; the oldest go first but the first request stays', async () => {
+  const turns = (n: number): Turn[] => Array.from({ length: n }, (_, i) => ({
+    vai: i % 2 ? 'tro_ly' : 'nguoi', noi_dung: `t${i}`,
+  }))
+  assert.equal(trimHistory(turns(MAX_TURNS)).length, MAX_TURNS)
+  const trimmed = trimHistory(turns(45))
+  assert.equal(trimmed.length, MAX_TURNS)
+  assert.equal(trimmed[0]!.noi_dung, 't0')
+  assert.equal(trimmed[1]!.noi_dung, 't6')
+  assert.equal(trimmed.at(-1)!.noi_dung, 't44')
+  const { builder, state, calls, saves } = setup()
+  state.history = turns(50)
+  await builder.consult('One more')
+  await builder.saved()
+  assert.equal(calls[0].body.lich_su.length, MAX_TURNS)
+  assert.equal(calls[0].body.lich_su[0].noi_dung, 't0')
+  assert.equal(calls[0].body.lich_su.at(-1).noi_dung, 'One more')
+  assert.equal(state.history.length, 52)
+  assert.equal(saves[0].body.lich_su.length, MAX_TURNS)
+  assert.equal(saves[0].body.lich_su.at(-1).vai, 'tro_ly')
+})
+test('blank, oversized messages and invalid JSON do not send requests', async () => {
   const { builder, state, calls } = setup()
   await builder.consult(' ')
   assert.equal(state.error, 'message_limit')
   await builder.consult('x'.repeat(4001))
   assert.equal(calls.length, 0)
-  state.history = Array.from({ length: 20 }, () => ({ vai: 'nguoi', noi_dung: 'x' }))
-  await builder.consult('Rooms')
-  assert.equal(state.error, 'history_limit')
-  state.history = []
   builder.edit('{')
   await builder.preview()
   assert.equal(state.error, 'invalid_json')
@@ -132,7 +159,7 @@ test('late advice after cancellation cannot replace a newer response', async () 
   await builder.consult('New')
   old.resolve(advice())
   await pending
-  assert.equal(state.advice?.giai_thich, 'New response')
+  assert.equal(state.advice?.loi_nhan, 'New response')
   assert.equal(state.busy, null)
 })
 test('double clicks do not send parallel creation requests; create cannot be cancelled in the UI', async () => {
@@ -209,6 +236,21 @@ test('all transport and plan errors have translations in both languages', () => 
     const dict = JSON.parse(read(`../app/locales/${lang}.json`)).sinhBuilder
     for (const code of SINH_ERRORS) assert.equal(typeof dict.error[code], 'string')
     for (const code of codes) assert.equal(typeof dict.planError[code], 'string')
+    for (const code of ['save', 'full', 'list', 'delete']) assert.equal(typeof dict.draftError[code], 'string')
+    for (const key of ['title', 'purpose', 'enters', 'views', 'fields', 'reports', 'prints']) {
+      assert.equal(typeof dict.card[key], 'string')
+    }
+  }
+})
+test('main-flow Vietnamese text avoids technical words; JSON only in the advanced section', () => {
+  const dict = JSON.parse(read('../app/locales/vi.json')).sinhBuilder
+  const technical = new Set(['advanced', 'spec', 'sql', 'beforeCreate', 'error', 'planError'])
+  const words = /\b(bảng|cột|kiểu|json|schema|enum)\b/iu
+  for (const [key, value] of Object.entries(dict)) {
+    if (technical.has(key)) continue
+    for (const text of typeof value === 'string' ? [value] : Object.values(value as Record<string, string>)) {
+      assert.equal(words.test(text), false, `${key}: ${text}`)
+    }
   }
 })
 test('HTML gateway failures retain HTTP meaning; creation 429 can be retried after waiting', async () => {
@@ -232,4 +274,212 @@ test('HTML gateway failures retain HTTP meaning; creation 429 can be retried aft
   await builder.create()
   assert.equal(calls.length, 3)
   assert.equal(state.created, '/sinh/#/muon_phong')
+})
+
+// #661: dạng trả lời mới, xem trước bằng dòng mẫu, nháp ở máy chủ
+const fullSpec = { phien_ban: 1, bang: 'muon_phong', nhan: { vi: 'Mượn phòng', en: 'Room loans' }, cot: [
+  { ten: 'loai', nhan: { vi: 'Loại phòng', en: 'Room type' }, kieu: 'mot_lua_chon',
+    lua_chon: ['Hội trường', 'Phòng học', 'Phòng họp'] },
+  { ten: 'ngay', nhan: { vi: 'Ngày mượn', en: '' }, kieu: 'ngay' },
+  { ten: 'so_nguoi', nhan: { vi: 'Số người' }, kieu: 'so_nguyen' },
+  { ten: 'may_chieu', nhan: { vi: 'Máy chiếu', en: 'Projector' }, kieu: 'dung_sai' },
+], bao_cao: [
+  { ten: 'Theo loại', nhom: 'loai', phep_tinh: 'đếm', cot_so: null, kieu_hien: 'cột' },
+  { ten: 'Người theo tháng', nhom: 'ngay', phep_tinh: 'tổng', cot_so: 'so_nguoi', kieu_hien: 'bảng' },
+  { ten: 'Trung bình', nhom: 'loai', phep_tinh: 'trung bình', cot_so: 'so_nguoi', kieu_hien: 'tròn' },
+  { ten: 'Sai nhóm', nhom: 'khong_co', phep_tinh: 'đếm', cot_so: null, kieu_hien: 'cột' },
+  { ten: 'Sai cột số', nhom: 'loai', phep_tinh: 'tổng', cot_so: 'khong_co', kieu_hien: 'cột' },
+], mau_in: [{ ten: 'Phiếu', noi_dung: '# Phiếu' }] }
+const rows = [
+  { loai: 'Phòng học', ngay: '2026-12-01', so_nguoi: 30, may_chieu: true },
+  { loai: 'Hội trường', ngay: '2026-11-20', so_nguoi: 100, may_chieu: false },
+  { loai: 'Phòng học', ngay: '2026-12-05', so_nguoi: 40 },
+  { loai: 'Phòng học', ngay: '2026-11-02', so_nguoi: 'x' },
+  { loai: null, ngay: '2026-12-09', so_nguoi: 5 },
+]
+const agentic = () => ({ ...plan(), dang: 'de_xuat', loi_nhan: 'Em đề xuất ứng dụng Mượn phòng.',
+  giai_thich: 'Em đề xuất ứng dụng Mượn phòng.', goi_y: [], cau_hoi: [], chua_ho_tro: [], dac_ta: fullSpec,
+  lua_chon: [{ nhan: 'Được', gia_tri: 'dong_y' }], thay_doi: ['Đã thêm ô «Số người»'], du_lieu_mau: rows,
+  tom_tat: { muc_dich: 'Theo dõi mượn phòng', ai_nhap: 'Giáo vụ', ai_xem: 'Cả khoa', thong_tin: ['Ngày mượn — ngày'],
+    bao_cao: ['Đếm số lượt theo Loại phòng'], mau_in: ['Phiếu'] },
+  da_co: [{ loai: 'ung_dung', ten: 'nghi_phep', nhan: 'Đơn nghỉ phép', duong_dan: '/nghi-phep' }],
+  buoc: [{ cong_cu: 'ung_dung_da_co', tom_tat: 'Đã xem 3 ứng dụng của đơn vị' }], mau: null })
+
+test('replies of the old backend still read; missing new keys are empty', () => {
+  const { advice: old, plan: checked } = readAdvice(advice())
+  assert.equal(old.loi_nhan, 'Room loans form')
+  assert.deepEqual([old.lua_chon, old.thay_doi, old.du_lieu_mau, old.da_co, old.buoc], [[], [], [], [], []])
+  assert.equal(old.tom_tat, null)
+  assert.equal(checked?.ok, true)
+  const { advice: next } = readAdvice(agentic())
+  assert.equal(next.tom_tat?.ai_xem, 'Cả khoa')
+  assert.deepEqual(next.thay_doi, ['Đã thêm ô «Số người»'])
+  assert.equal(next.du_lieu_mau.length, 5)
+  assert.equal(next.buoc[0]!.tom_tat, 'Đã xem 3 ứng dụng của đơn vị')
+  const partial = readAdvice({ loi_nhan: 'Hello', giai_thich: 'Old', tom_tat: { muc_dich: 'X', thong_tin: 'bad' } })
+  assert.equal(partial.advice.loi_nhan, 'Hello')
+  assert.deepEqual(partial.advice.tom_tat, { muc_dich: 'X', ai_nhap: '', ai_xem: '', thong_tin: [], bao_cao: [],
+    mau_in: [] })
+  assert.equal(partial.plan, null)
+  for (const bad of [null, [], {}, { loi_nhan: ' ' }, { loi_nhan: 'x', dac_ta: [] }, { loi_nhan: 'x', dac_ta: 'x' },
+    { loi_nhan: 'x', ok: true, loi: [] }, { loi_nhan: 'x', ok: false }]) {
+    assert.throws(() => readAdvice(bad), /invalid_response/)
+  }
+})
+test('choices are capped at four; existing-app links must be internal; empty steps are dropped', () => {
+  const { advice: a } = readAdvice({ loi_nhan: 'Ai được xem?', ok: null, dac_ta: null,
+    lua_chon: [{ nhan: 'A' }, { nhan: ' ' }, 'B', { nhan: 'C' }, { nhan: 'D' }, { nhan: 'E' }, { nhan: 'F' }],
+    da_co: ['https://evil.test', '//evil.test', 'javascript:alert(1)', '/\\evil.test', '/sinh/#/don_nghi', '']
+      .map((duong_dan, i) => ({ loai: 'sinh', ten: `t${i}`, nhan: `App ${i}`, duong_dan })),
+    buoc: [{ cong_cu: 'tim_mau', tom_tat: ' ' }, { cong_cu: 'tim_mau', tom_tat: 'Đã tìm 2 mẫu' }] })
+  assert.deepEqual(a.lua_chon.map((c) => c.nhan), ['A', 'C', 'D', 'E'])
+  assert.deepEqual(a.da_co.map((e) => e.duong_dan), ['/sinh/#/don_nghi'])
+  assert.deepEqual(a.buoc.map((b) => b.tom_tat), ['Đã tìm 2 mẫu'])
+})
+test('a question reply keeps the current specification and cannot be accepted', async () => {
+  const question = { dang: 'hoi', loi_nhan: 'Ai được xem các đơn?', giai_thich: 'Ai được xem các đơn?',
+    lua_chon: [{ nhan: 'Cả khoa', gia_tri: 'khoa' }], dac_ta: null, ok: null, xem_truoc: null, loi: [] }
+  const { builder, state, calls } = setup(async () => question)
+  await builder.consult('Rooms')
+  assert.equal(state.plan, null)
+  assert.equal(state.draft, '')
+  assert.equal(state.advice?.lua_chon[0]!.nhan, 'Cả khoa')
+  builder.accept()
+  assert.equal(state.accepted, false)
+  await builder.consult('Cả khoa')
+  assert.deepEqual(calls[1].body.lich_su.map((t: Turn) => t.noi_dung),
+    ['Rooms', 'Ai được xem các đơn?', 'Cả khoa'])
+  assert.equal(calls[1].body.dac_ta, null)
+})
+test('sample reports count, sum and average sample rows like /sinh; invalid reports are skipped', () => {
+  const reports = sampleReports(fullSpec, rows, 'vi')
+  assert.deepEqual(reports.map((r) => r.ten), ['Theo loại', 'Người theo tháng', 'Trung bình'])
+  assert.deepEqual(reports[0]!.rows, [{ nhan: 'Hội trường', giaTri: 1 }, { nhan: 'Phòng học', giaTri: 3 },
+    { nhan: 'Phòng họp', giaTri: 0 }])
+  assert.equal(reports[0]!.max, 3)
+  assert.deepEqual(reports[1]!.rows, [{ nhan: '11/2026', giaTri: 100 }, { nhan: '12/2026', giaTri: 75 }])
+  assert.deepEqual(reports[2]!.rows.map((r) => r.giaTri), [100, 35, 0])
+  assert.deepEqual(sampleReports(null, rows, 'vi'), [])
+  assert.deepEqual(sampleReports(fullSpec, [], 'vi')[0]!.rows.map((r) => r.giaTri), [0, 0, 0])
+  assert.deepEqual(sampleReports({ ...fullSpec, bao_cao: [{ ...fullSpec.bao_cao[2], phep_tinh: 'trung bình' }] },
+    rows, 'vi')[0]!.rows.map((r) => r.giaTri), [100, 35, 0])
+})
+test('sample columns and the creation question use plain labels in the current language', () => {
+  assert.deepEqual(specColumns(fullSpec, 'en').map((c) => c.nhan), ['Room type', 'Ngày mượn', 'Số người', 'Projector'])
+  assert.deepEqual(specColumns({ cot: [{ ten: 'x' }, { nhan: { vi: 'No name' } }, 'bad'] }, 'vi'),
+    [{ ten: 'x', nhan: 'x', kieu: '', lua_chon: [] }])
+  assert.deepEqual(createSummary(fullSpec, 'en'), { name: 'Room loans', fields: 4, reports: 5, prints: 1 })
+  assert.deepEqual(createSummary(null, 'vi'), { name: '', fields: 0, reports: 0, prints: 0 })
+})
+test('draft titles are the first request, whitespace folded, at most 60 characters', () => {
+  assert.equal(draftTitle([{ vai: 'tro_ly', noi_dung: 'Hi' }, { vai: 'nguoi', noi_dung: '  Track\n room  loans ' }]),
+    'Track room loans')
+  const long = draftTitle([{ vai: 'nguoi', noi_dung: 'x'.repeat(100) }])
+  assert.equal(long.length, 60)
+  assert.ok(long.endsWith('…'))
+})
+test('each reply saves the turn as a draft; the draft id is reused, created apps record the table', async () => {
+  const { builder, state, saves } = setup()
+  await builder.consult('Rooms')
+  await builder.saved()
+  assert.deepEqual(saves[0], { path: '/rest/v1/rpc/nhap_luu', body: {
+    id: null, tieu_de: 'Rooms', lich_su: state.history, dac_ta: spec, bang: null,
+  } })
+  assert.equal(state.draftId, 'd1')
+  builder.accept()
+  await builder.create()
+  await builder.saved()
+  assert.equal(saves.length, 2)
+  assert.equal(saves[1]!.body.id, 'd1')
+  assert.equal(saves[1]!.body.bang, 'muon_phong')
+})
+test('saving waits for the previous save so a new draft is not created twice', async () => {
+  const first = deferred()
+  let n = 0
+  const { builder, saves, state } = setup(undefined, async (path) => path.endsWith('nhap_luu') && ++n === 1
+    ? first.promise : { ok: true, id: 'd7' })
+  await builder.consult('Rooms')
+  await builder.consult('Add date')
+  assert.equal(saves.length, 1)
+  first.resolve({ ok: true, id: 'd7' })
+  await builder.saved()
+  assert.equal(saves.length, 2)
+  assert.equal(saves[1]!.body.id, 'd7')
+  assert.equal(state.draftId, 'd7')
+})
+test('save failures are reported quietly and never stop the conversation', async () => {
+  let reply: unknown = new Error('network')
+  const { builder, state, calls } = setup(undefined, async () => {
+    if (reply instanceof Error) throw reply
+    return reply
+  })
+  await builder.consult('Rooms')
+  await builder.saved()
+  assert.equal(state.draftError, 'save')
+  assert.equal(state.error, '')
+  reply = { ok: false, loi: [{ ma: 'qua_han_muc', duong: '', thong_bao: '' }] }
+  await builder.consult('Add date')
+  await builder.saved()
+  assert.equal(state.draftError, 'full')
+  assert.equal(state.history.length, 4)
+  assert.equal(calls.length, 2)
+  reply = { ok: true, id: 'd3' }
+  await builder.consult('Add room')
+  await builder.saved()
+  assert.equal(state.draftError, '')
+})
+test('drafts can be listed, resumed with a fresh dry run and deleted', async () => {
+  const history = [{ vai: 'nguoi', noi_dung: 'Rooms' }, { vai: 'tro_ly', noi_dung: 'Room loans form' }]
+  const { builder, state, calls, saves } = setup(undefined, async (path, body: any) => {
+    if (path.endsWith('nhap_ds')) return { ok: true, nhap: [
+      { id: 'd1', tieu_de: 'Rooms', cap_nhat: '2026-12-08T10:00:00Z', bang: null },
+      { id: 'd2', tieu_de: 'Cars', cap_nhat: '2026-12-07T10:00:00Z', bang: 'dang_ky_xe' }, { tieu_de: 'no id' }] }
+    if (path.endsWith('nhap_doc')) return { ok: true, nhap: { id: body.id, tieu_de: 'Rooms', lich_su: history,
+      dac_ta: spec, bang: null, cap_nhat: '' } }
+    if (path.endsWith('nhap_xoa')) return { ok: body.id === 'd1' }
+    return { ok: true, id: body.id ?? 'new' }
+  })
+  await builder.listDrafts()
+  assert.deepEqual(state.drafts.map((d) => [d.id, d.bang]), [['d1', null], ['d2', 'dang_ky_xe']])
+  await builder.openDraft('d1')
+  assert.deepEqual(state.history, history)
+  assert.equal(state.draftId, 'd1')
+  assert.deepEqual(calls.at(-1), { path: '/rest/v1/rpc/tao', body: { dac_ta: spec, mo_ta: 'Rooms', thu: true } })
+  assert.equal(state.plan?.ok, true)
+  await builder.consult('Add date')
+  await builder.saved()
+  assert.equal(saves.at(-1)!.body.id, 'd1')
+  await builder.deleteDraft('d2')
+  assert.equal(state.draftError, 'delete')
+  assert.equal(state.drafts.length, 2)
+  await builder.deleteDraft('d1')
+  assert.deepEqual(state.drafts.map((d) => d.id), ['d2'])
+  assert.equal(state.draftId, null)
+  assert.equal(state.draftError, '')
+})
+test('broken draft responses are rejected', async () => {
+  for (const bad of [null, { ok: false, nhap: [] }, { ok: true }]) assert.throws(() => readDrafts(bad))
+  for (const bad of [{ ok: true, nhap: { id: 'd', lich_su: [] } },
+    { ok: true, nhap: { id: 'd', lich_su: [{ vai: 'he_thong', noi_dung: 'x' }] } },
+    { ok: true, nhap: { id: 'd', lich_su: [{ vai: 'nguoi', noi_dung: 'x' }], dac_ta: [] } }]) {
+    assert.throws(() => readDraft(bad), /invalid_response/)
+  }
+  const { builder, state } = setup(undefined, async () => ({ ok: true, nhap: 'x' }))
+  await builder.listDrafts()
+  assert.equal(state.draftError, 'list')
+  await builder.openDraft('d1')
+  assert.equal(state.error, 'invalid_response')
+  assert.deepEqual(state.history, [])
+})
+test('switching account drops pending draft work of the previous account', async () => {
+  const held = deferred()
+  const { builder, state, saves } = setup(undefined, async () => held.promise)
+  await builder.consult('Rooms')
+  await builder.consult('Add date')
+  builder.reset()
+  held.resolve({ ok: true, id: 'old' })
+  await builder.saved()
+  assert.equal(saves.length, 1)
+  assert.equal(state.draftId, null)
+  assert.deepEqual(state.history, [])
 })

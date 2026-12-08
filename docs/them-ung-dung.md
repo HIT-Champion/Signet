@@ -854,11 +854,49 @@ tả, hàm CSDL `sinh_tao.tao` kiểm, xem trước rồi tạo (#637, [`archite
    mọi lần gọi trả `ok: false` mã `tat`.
 2. `POST /api/sinh/tu-van` với `{"lich_su": [{"vai": "nguoi", "noi_dung": "<lời mô tả>"}], "dac_ta": null}`. Trả
    `giai_thich`, `goi_y`, `cau_hoi`, `chua_ho_tro`, `dac_ta` và kết quả xem trước (`ok`, `thao_tac`, `sql`,
-   `xem_truoc`, `loi`). Hỏi tiếp thì gửi lại cả `lich_su` (vai `nguoi`, `tro_ly`, tối đa 20 lượt) cùng `dac_ta` đang có.
+   `xem_truoc`, `loi`), cùng các khóa của trợ lý (#661, dưới đây). Hỏi tiếp thì gửi lại cả `lich_su` (vai `nguoi`,
+   `tro_ly`, tối đa 40 lượt) cùng `dac_ta` đang có.
 3. `POST /rest/v1/rpc/tao` với header `Content-Profile: sinh_tao` và thân `{"dac_ta": …, "mo_ta": "…", "thu": true}`
    để xem trước một đặc tả đã sửa tay: hàm chạy thật trong giao dịch con rồi hủy.
 4. Đúng ý thì gọi lại với `"thu": false`. Kết quả `ok: true` kèm `duong_dan` (`/sinh/#/<bảng>`); bảng hiện trên menu
    `/sinh` của mọi đơn vị, mỗi đơn vị chỉ thấy dòng của mình.
+
+Trợ lý hỏi từng bước như người tư vấn (#661): mỗi lượt trả một trong bốn dạng ở `dang` — `hoi` (một câu hỏi, 2–4
+`lua_chon` bấm được), `de_xuat` (đặc tả đầu tiên), `bao_thay_doi` (đặc tả đã sửa theo ý người dùng), `cach_tam`
+(việc chưa hỗ trợ, ví dụ quy trình duyệt, kèm cách làm tạm như một ô chọn "Tình trạng duyệt"; `lua_chon` luôn là
+`dong_y`, `khong`). Lời nhắn ở `loi_nhan` (cũng là `giai_thich`). Lời dặn mô hình (`TRO_LY` trong `sinh_tu_van.py`):
+nói bằng lời thường, không thuật ngữ CSDL; hỏi tối đa 5 câu trước đề xuất đầu tiên, người dùng bảo cứ làm thì đề xuất
+luôn và nói rõ điều đã giả định; chỉ đưa cách làm tạm vào đặc tả khi người dùng đồng ý; không hỏi thông tin cá nhân.
+Trong một lượt, mô hình được gọi tối đa 4 lần ba công cụ chỉ đọc:
+
+- `ung_dung_da_co`: ứng dụng trong Danh mục (đọc bằng token người gọi) và bảng `sinh` đơn vị đã tạo còn tồn tại
+  (`sinh_tao.da_tao`), lọc theo từ khóa; lượt đầu máy chủ tự chạy cùng `tim_mau` để trợ lý biết trước.
+- `tim_mau`: tìm trong thư viện 10 mẫu (`services/svc-files/src/svc_files/sinh_mau.json`: mượn phòng, công tác, đề
+  tài NCKH, thiết bị, minh chứng kiểm định, coi thi, góp ý, báo hỏng, đăng ký xe, khen thưởng), so từ khóa bỏ dấu.
+- `kiem_thu`: xem trước một đặc tả qua `sinh_tao.tao` với `thu: true` bằng token người gọi.
+
+Cả lượt gói trong 85 giây; hết số lần hay sắp hết giờ thì mô hình phải trả lời ngay. Mô hình trả sai định dạng hai lần
+liền thì trợ lý quay về cách cũ (một lần gọi ra thẳng đặc tả, `dang` = `de_xuat`). Đặc tả đề xuất luôn được xem trước
+trước khi trả; còn lỗi của đặc tả và còn giờ thì mô hình được sửa một lần. Máy chủ tự tính, không để mô hình viết:
+`tom_tat` (thẻ tóm tắt: mục đích, ai nhập, ai xem, các ô thông tin, báo cáo, mẫu in), `thay_doi` (đổi gì so với
+`dac_ta` gửi lên),
+`du_lieu_mau` (5 dòng ví dụ theo kiểu từng ô). Thêm `da_co` (ứng dụng giống yêu cầu đã có), `mau` (mẫu trợ lý
+dựa vào), `buoc` (các bước trợ lý đã làm trong lượt).
+
+Nháp hội thoại lưu trong CSDL theo đúng đơn vị và người trong token, mỗi người tối đa 20 nháp; gọi qua `/rest/v1/rpc/`
+với header `Content-Profile: sinh_tao`, chỉ quản trị đơn vị gọi được:
+
+| Hàm | Thân | Trả |
+|-----|------|-----|
+| `nhap_luu` | `{id?, tieu_de, lich_su, dac_ta?, bang?}`; không `id` là nháp mới | `{ok, id, loi}` |
+| `nhap_ds` | `{}` | `{ok, nhap: [{id, tieu_de, cap_nhat, bang}], loi}`, mới nhất trước |
+| `nhap_doc` | `{id}` | `{ok, nhap: {id, tieu_de, lich_su, dac_ta, bang, cap_nhat}, loi}` |
+| `nhap_xoa` | `{id}` | `{ok, loi}` |
+| `da_tao` | `{}` | `{ok, bang: [{bang, nhan, gioi_thieu, luc}], loi}`, bảng đơn vị đã tạo còn tồn tại |
+
+Nháp không có, hay của người khác, đều trả mã `khong_co`; quá 20 nháp trả `qua_han_muc`. `tieu_de` 1–120 ký tự,
+`lich_su` 1–40 lượt `{vai, noi_dung}` (nội dung tối đa 4 000 ký tự), `dac_ta` tối đa 80 000 ký tự, `bang` theo luật
+tên bảng dưới đây.
 
 Đặc tả `app-spec` v1: `phien_ban` = 1; `bang`, `cot[].ten` chữ thường không dấu, số, `_`, 2–30 ký tự, không có tiền
 tố `pg_`, không là từ khóa dành riêng; `bang` khác `rpc`, `cot[].ten` không trùng cột chuẩn (`id`, `tenant_id`,
@@ -870,13 +908,17 @@ chọn); `bat_buoc`, `khong_trung`; tối đa 5 báo cáo (mục 8.6) và 3 mẫ
 Giới hạn:
 
 - Chỉ thêm: không sửa, không xóa bảng đã tạo; việc đó vẫn qua Studio (mục 8.1).
+- Trợ lý chỉ đọc và xem trước, không tự tạo bảng: tạo vẫn là bước 4 do người dùng gọi.
 - Mỗi đơn vị tối đa 3 bảng trong 24 giờ (`toi_da_moi_ngay`); mỗi lần tạo ghi vào `sinh_khung.tao_lan`.
 - Lời mô tả qua cùng máy khách với Hỏi đáp: che số giấy tờ, điện thoại, email, số tài khoản, **không che tên người và
   địa chỉ**. Không nhập thông tin cá nhân vào lời mô tả.
 - Chưa hỗ trợ: chọn nhiều giá trị, giá trị mặc định, min/max, luật ngày, liên kết bảng, quyền theo vai, quy trình
   duyệt, thông báo, tệp đính kèm, trường tính toán.
 
-Kiểm: `db/tests/test_sinh_tao.py` (quyền, công tắc, hạn mức, tên cấm, xem trước không để lại gì);
-`services/svc-files/tests/test_sinh_tu_van.py`; `scripts/kiem_sinh.py` qua WAF với token thật (văn thư bị từ chối,
+Kiểm: `db/tests/test_sinh_tao.py` (quyền, công tắc, hạn mức, tên cấm, xem trước không để lại gì, mọi mẫu của thư
+viện qua được hàm); `db/tests/test_sinh_tro_ly.py` (nháp chỉ của đúng người, đúng đơn vị; hạn mức; `da_tao`);
+`services/svc-files/tests/test_sinh_tu_van.py` (vòng công cụ với mô hình giả theo kịch bản, giới hạn bước, quay về
+cách cũ); `services/svc-files/tests/test_sinh_tro_ly.py` (thư viện mẫu, tóm tắt, thay đổi, dữ liệu mẫu);
+`scripts/kiem_sinh.py` qua WAF với token thật (văn thư bị từ chối,
 công tắc không lộ qua `/rest/v1`, mẫu in 13 650 ký tự lọt CRS, form xem trước trùng mô tả PostgREST sau khi tạo);
 trang: `apps/office/tests/sinhBuilder.test.ts`, `tests/e2e/sinh-builder.spec.ts` (giả hai API, không tạo bảng).
