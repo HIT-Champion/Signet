@@ -66,7 +66,7 @@ test('đọc văn bản đến: tác tử điền sẵn, văn thư sửa rồi v
   for (const key of ['symbol', 'issued_on', 'issuer_name']) {
     await expect(clerk.getByTestId(`suggest-${key}`)).toContainText('Gợi ý')
   }
-  await expect(clerk.getByTestId('suggest-note')).toContainText('bấm lưu là văn thư xác nhận')
+  await expect(clerk.getByTestId('suggest-note')).toContainText('đối chiếu với bản gốc trước khi lưu')
   await shot(clerk, '29-doc-van-ban-goi-y')
 
   // 2. Văn thư sửa số ký hiệu (thêm hậu tố để không trùng lần chạy trước): nhãn thành "Đã sửa"; đọc lại không đè
@@ -91,7 +91,7 @@ test('đọc văn bản đến: tác tử điền sẵn, văn thư sửa rồi v
   await director.getByRole('link', { name: 'Sổ kiểm toán' }).click()
   await director.getByRole('tab', { name: 'Tệp' }).click()
   const entry = director.getByTestId('audit-table').locator('tr', { hasText: 'Đọc văn bản, gợi ý thông tin tiếp nhận' }).first()
-  await expect(entry).toContainText('(tác tử)')
+  await expect(entry).toContainText('(tự động)')
   await expect(entry).toContainText('Cách đọc: lớp chữ PDF')
   await expect(entry).toContainText('Trường đọc được:')
   for (const key of ['symbol', 'issuer_name', 'summary']) {
