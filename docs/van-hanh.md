@@ -717,6 +717,40 @@ rồi `docker compose up -d`. Khóa giữ như `MOC_ASK_API_KEY` (mục trên): 
   Nhật ký: `office.assist.ai_ready`, `office.assist.ai_unavailable` (có `"kind": "embed"`) và
   `office.assist.embed_failed` đều có `"where": "external"`, không có khóa.
 
+### Mô hình riêng của từng đơn vị
+
+Hai mục trên đặt một mô hình cho cả máy. Bật thêm công tắc dưới đây thì quản trị đơn vị tự chọn mô hình viết câu trả
+lời cho đơn vị mình (#658, QĐ-016 trong [`architecture.md`](architecture.md)). Đặt trong `.env`:
+
+```
+MOC_ASK_UNIT_API=true
+MOC_ASK_UNIT_HOSTS=<host nội bộ được phép, cách nhau dấu phẩy; để trống nếu chỉ dùng địa chỉ công khai>
+```
+
+rồi `docker compose up -d`. Quản trị đơn vị mở **Ứng dụng → Mô hình AI** (`/ung-dung/mo-hinh-ai`), nhập endpoint
+chuẩn OpenAI và khóa, chọn mô hình trong danh sách endpoint trả về (danh sách rỗng thì gõ tên), **Thử** rồi **Lưu**.
+Lưu thì endpoint phải trả lời `/models` trước; đổi sang host khác phải nhập lại khóa. **Về mặc định của máy** bỏ cấu
+hình của đơn vị.
+
+- **Cái gì rời máy:** với người dùng của đơn vị đó, câu hỏi cùng đoạn căn cứ của Hỏi đáp và lời trò chuyện ở trang Tạo
+  ứng dụng (QĐ-015) đi tới endpoint đơn vị chọn, **đã che** như mục trên; họ tên, địa chỉ không được che. Đơn vị khác
+  không bị ảnh hưởng. Tìm theo nghĩa vẫn dùng bộ nhúng của máy (mỗi chỉ mục một bộ nhúng).
+- **Không lùi về mặc định:** mô hình của đơn vị không trả lời, hoặc không đọc được cấu hình (két, CSDL lỗi), thì trợ lý
+  trích đoạn căn cứ như khi không có mô hình. Cấu hình đọc lại mỗi 30 giây; mô hình lỗi thì dò lại `/models` sau 60
+  giây.
+- **Tắt công tắc:** trang báo máy chủ chưa cho đơn vị tự đặt, API lưu, thử trả `409 unit_api_off`. Cấu hình đã lưu
+  còn trong CSDL nhưng không dùng: mọi đơn vị về mô hình mặc định của máy, nên nếu máy đặt `MOC_ASK_API=openai` thì
+  câu hỏi của đơn vị từng tự chọn mô hình sẽ tới endpoint của người vận hành.
+- **Khóa:** chỉ ghi, không bao giờ trả về trình duyệt (trang chỉ hiện "Đã lưu khóa"). Két cấp một khóa dữ liệu, khóa
+  API mã hóa AES-256-GCM với AAD gắn đơn vị, như tệp của văn bản hạn chế; bảng `core.tenant_ai` chỉ giữ khóa dữ liệu đã
+  bọc và bản mã. Két không chạy thì lượt hỏi của đơn vị có mô hình riêng chạy không mô hình.
+- **Chặn SSRF:** chỉ `https://`. Mỗi lần nối, `svc-files` phân giải tên rồi nối thẳng tới IP vừa kiểm; IP phải là
+  địa chỉ công khai, trừ host ghi trong `MOC_ASK_UNIT_HOSTS` (máy chủ mô hình trong mạng của đơn vị). Không theo chuyển
+  hướng, không dùng proxy của biến môi trường; `/models` tối đa 256 KiB trong 8 giây, lượt thử tối đa 30 giây.
+- **Dấu vết:** mỗi lần lưu hay bỏ, sổ kiểm toán ghi `ai.unit_changed` (host, mô hình, có đổi khóa không; không có
+  khóa) và lãnh đạo đơn vị nhận chuông. Dòng `assistant.answered` ghi thêm `model_host`, host đã nhận chữ. Nhật ký
+  `office.assist.unit_ai_failed` chỉ có đơn vị và loại lỗi, không có thân phản hồi của endpoint.
+
 ## Trang trạng thái hệ thống
 
 `<MOC_PUBLIC_URL>/trang-thai` là trang công khai, không cần đăng nhập: người dùng tự xem Signet có đang chạy bình

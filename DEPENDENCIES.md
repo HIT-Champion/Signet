@@ -22,7 +22,8 @@ dưới đây bằng `make copyright`; `scripts/tests/test_copyright_txt.py` bá
    phạm vi: giấy phép dễ dãi tương đương một giấy phép OSI (PSF-2.0 là phần đầu của Python-2.0; MIT-CMU là một dạng
    HPND), hoặc dữ liệu, công cụ chỉ chạy lúc dựng (CC-BY-4.0, CC0-1.0). Không thành phần nào, kể cả tùy chọn, được đòi
    phần mềm nguồn đóng (#452). Bước viết câu trả lời gọi được một mô hình đóng qua API mở chuẩn OpenAI khi đơn vị bật
-   (#430, mục Dịch vụ quanh dự án bên dưới); gói phát hành, bản tự cài và bản online của đội không cần mô hình đó.
+   (#430, mục Dịch vụ quanh dự án bên dưới); gói phát hành và bản tự cài không cần mô hình đó. Trên bản online của đội,
+   một đơn vị tự khai mô hình ngoài cho đơn vị mình (#658).
 
 ## Cách đọc
 
@@ -505,6 +506,6 @@ demo của đội, hoặc là lựa chọn của đơn vị cài đặt:
   chế trong chỉ mục của trợ lý, câu hỏi và trích yếu văn bản đến, che như trên, rời máy
   ([`docs/van-hanh.md`](docs/van-hanh.md), mục Nhúng qua API ngoài); mô hình phía đích do đơn vị chọn và tự chịu trách
   nhiệm. Gói phát hành và bản tự cài giữ mặc định, nhúng bằng Qwen3-Embedding trong Ollama tại chỗ; bản online
-  (v1.6.0, kiểm ngày 07/12/2026) không nhúng, trợ lý chỉ tìm theo từ khóa.
+  (kiểm ngày 08/12/2026) không nhúng, trợ lý chỉ tìm theo từ khóa; mô hình riêng của đơn vị (#658) chỉ viết câu trả lời.
 - **Nơi tải về:** image từ Docker Hub, Quay.io; trọng số mô hình từ thư viện của Ollama, nguồn gốc là Hugging Face (mục
   Trí tuệ nhân tạo).

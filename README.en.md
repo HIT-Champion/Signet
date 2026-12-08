@@ -293,16 +293,17 @@ python3 scripts/seed.py                 # sample data, first time only
 
 **Online:** <https://signet.htechcs.com> runs the latest release on the team's machine, reaching the Internet through
 Cloudflare Tunnel; `.github/workflows/ban-online.yml` checks daily that it runs the newest tag. Trial accounts are sent
-with the contest submission; the repository does not publish passwords. The online site runs `v1.6.0` plus the
-unreleased #658 change (`/api/status` reports `1.6.0-658.8674cb1`, checked 08/12/2026). Other unreleased features (the
-"Chưa phát hành" section of [`CHANGELOG.md`](CHANGELOG.md)) are available when you install from source. The machine
-behind the online site has no local AI model (`/api/status` shows the AI assistant off). Since 07/12/2026 the School of
-ICT (Trường Công nghệ thông tin và Truyền thông) has set its own external OpenAI-compatible model (#658): in that unit,
-Q&A questions with their supporting passages and the descriptions typed on the Create app page go to that model's
-server, with ID numbers, phone numbers, emails and account numbers masked; names and addresses are not masked. Units
-without their own model get keyword search with quoted supporting passages, no written answers, and no text sent out.
-Your own installation uses local Ollama by default, or an external OpenAI-compatible API when the organisation turns it
-on (`MOC_ASK_API=openai`, #430; per-unit models with `MOC_ASK_UNIT_API`, #658; [`DEPENDENCIES.md`](DEPENDENCIES.md)).
+with the contest submission; the repository does not publish passwords. The online site runs `v1.6.0` plus unreleased
+changes under trial, #658 among them (`/api/status` reports `1.6.0-hot.<commit>`, checked 08/12/2026). Other unreleased
+features (the "Chưa phát hành" section of [`CHANGELOG.md`](CHANGELOG.md)) are available when you install from source.
+The machine behind the online site has no local AI model (`/api/status` shows the AI assistant off). Since 07/12/2026
+the School of ICT (Trường Công nghệ thông tin và Truyền thông) has set its own external OpenAI-compatible model (#658):
+in that unit, Q&A questions with their supporting passages and the descriptions typed on the Create app page go to that
+model's server, with ID numbers, phone numbers, emails and account numbers masked; names and addresses are not masked.
+Units without their own model get keyword search with quoted supporting passages, no written answers, and no text sent
+out. Your own installation uses local Ollama by default, or an external OpenAI-compatible API when the organisation
+turns it on (`MOC_ASK_API=openai`, #430; per-unit models with `MOC_ASK_UNIT_API`, #658;
+[`DEPENDENCIES.md`](DEPENDENCIES.md)).
 
 **Your own installation:** the shared password of the sample accounts is the value of `MOC_DEMO_PASSWORD` in `.env`.
 Clerks, unit directors, team and division heads, and unit administrators must use two-factor authentication: after
