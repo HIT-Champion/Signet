@@ -5004,9 +5004,10 @@ def sinh() -> None:
         for offset, want in ((0, SINH_PAGE), (SINH_PAGE, SINH_ROWS - SINH_PAGE)):
             path = sinh_rows(t, offset=offset, q=mark, **page)
             status, body, total = sinh_call(clerk, "GET", path)
-            if status != 200 or not isinstance(body, list) or len(body) != want or total != SINH_ROWS:
-                raise DemoFailed(f"GET {path} → {status}, {len(body or [])} dòng, tổng {total}; cần 200, {want} dòng, "
-                                 f"tổng {SINH_ROWS}")
+            # PostgREST trả 206 khi count=exact mà trang chỉ chứa một phần các dòng khớp
+            if status not in (200, 206) or not isinstance(body, list) or len(body) != want or total != SINH_ROWS:
+                raise DemoFailed(f"GET {path} → {status}, {len(body or [])} dòng, tổng {total}; cần 200/206, {want} "
+                                 f"dòng, tổng {SINH_ROWS}")
             seen += body
             ok(f"offset={offset}: {len(body)} dòng, Content-Range tổng {total}")
         keys = [(r["created_at"], r["id"]) for r in seen]
