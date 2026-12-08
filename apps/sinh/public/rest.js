@@ -18,11 +18,14 @@
 // trình duyệt: test bằng node --test. Token Keycloak của người dùng; PostgREST đặt vai trò, đơn vị từ claim, RLS của
 // khung CSDL lọc dòng. Không có vai trò ẩn danh: thiếu token là 401.
 
+import { CHO } from './duyet.js'
 import { t } from './i18n.js'
 
 export const API = '/rest/v1'
 // số dòng một trang của danh sách (#659: phân trang bằng limit, offset; tổng số dòng theo Content-Range)
 export const PAGE = 50
+// shortcut: ô liên kết nạp tối đa chừng này dòng của bảng đích (#663); bảng lớn hơn thì cần ô tìm thay ô chọn
+export const LIEN_KET = 1000
 
 const tableUrl = (table) => `/${encodeURIComponent(table)}`
 const soNguyen = (v) => Number.isSafeInteger(v) && v > 0
@@ -38,11 +41,16 @@ export const duong = {
   spec: () => '/',
   /** Một trang danh sách (#659): mới nhất trước theo created_at (cột chuẩn khung CSDL thêm vào mọi bảng), khóa chính
    *  phá hòa để dòng cùng created_at không nhảy trang; offset là dòng đầu. cot, giaTri: lọc cột bằng giá trị; q, tim:
-   *  chữ nằm trong một cột bất kỳ của tim (ilike, không phân biệt hoa thường). */
-  rows: (table, { key = null, offset = 0, cot = '', giaTri = '', q = '', tim = [] } = {}) => {
+   *  chữ nằm trong một cột bất kỳ của tim (ilike, không phân biệt hoa thường). cho: {buoc, nguoi} lọc "Chờ tôi
+   *  duyệt" (#664): dòng Chờ duyệt đang ở bước của vai mình, không do mình tạo (người tạo không tự duyệt). */
+  rows: (table, { key = null, offset = 0, cot = '', giaTri = '', q = '', tim = [], cho = null } = {}) => {
     const order = key ? `created_at.desc,${encodeURIComponent(key)}.desc` : 'created_at.desc'
     let path = `${tableUrl(table)}?order=${order}&limit=${PAGE}&offset=${offset}`
     if (cot && giaTri.trim()) path += `&${encodeURIComponent(cot)}=eq.${encodeURIComponent(giaTri.trim())}`
+    if (cho) {
+      path += `&trang_thai=eq.${encodeURIComponent(CHO)}&buoc_duyet=eq.${Number(cho.buoc)}`
+        + `&created_by=neq.${encodeURIComponent(cho.nguoi)}`
+    }
     const chu = tuTim(q.trim())
     if (chu && tim.length) path += `&or=${encodeURIComponent(`(${tim.map((c) => `${c}.ilike.*${chu}*`).join(',')})`)}`
     return path
@@ -53,6 +61,9 @@ export const duong = {
   xoa: (table, id) => (soNguyen(id) ? `${tableUrl(table)}?id=eq.${id}` : null),
   // mẫu in của bảng (#586, hợp đồng K4); bản cài chưa có bảng mau_in thì PostgREST trả 404
   mau: (table) => `/mau_in?bang=eq.${encodeURIComponent(table)}&select=id,ten`,
+  // dòng của bảng đích một ô liên kết (#663): id và cột nhãn (cotNhan, tên cột đã kiểm), theo nhãn
+  lienKet: (table, nhan) => `${tableUrl(table)}?select=id${nhan ? `,${nhan}` : ''}&order=${nhan || 'id'}.asc`
+    + `&limit=${LIEN_KET}`,
 }
 
 /** Dòng đầu (offset), số dòng đang hiện, tổng (null: không biết) → số thứ tự dòng đầu, dòng cuối đang hiện và offset
@@ -128,6 +139,10 @@ export const LOI = Object.freeze({
 export function docTraLoi(status, body) {
   if (status >= 200 && status < 300) return { ok: true, data: body }
   const code = typeof body?.code === 'string' ? body.code : null
+  // câu của trigger duyệt (sinh_khung.duyet, #664) viết cho người dùng: hiện nguyên văn
+  if (typeof body?.message === 'string' && /^duy\u1ec7t: /.test(body.message)) {
+    return { ok: false, status, code, message: body.message }
+  }
   if (status === 403 && body === null) return { ok: false, status, code, message: t('error.blocked') }
   const key = LOI[status] || (status >= 500 ? LOI[500] : '')
   return { ok: false, status, code, message: key ? t(key) : t('error.rejected', { status }) }
@@ -167,6 +182,16 @@ function claims(token) {
 export function tenNguoi(token) {
   const c = claims(token)
   return c?.name || c?.preferred_username || ''
+}
+
+const CLAIMS = 'https://hasura.io/jwt/claims'
+
+/** Vai và người trong token (claim của Hasura, như sinh_khung.claim đọc) → {vai, nguoi}, thiếu thì chuỗi rỗng. Chỉ để
+ *  hiện nút Duyệt, lọc "Chờ tôi duyệt" (#664); trigger duyệt kiểm lại bằng chính token. */
+export function toi(token) {
+  const h = claims(token)?.[CLAIMS]
+  const chu = (v) => (typeof v === 'string' ? v : '')
+  return { vai: chu(h?.['x-hasura-default-role']), nguoi: chu(h?.['x-hasura-user-id']) }
 }
 
 /** Thời điểm theo giờ Việt Nam, dạng 26/10/2026 14:05; sai thì rỗng. */

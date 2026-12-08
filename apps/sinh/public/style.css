@@ -105,6 +105,16 @@ h1:focus-visible, h2:focus-visible { outline: 2px solid var(--focus); outline-of
 .o-loc label { font-weight: 600; font-size: 0.875rem; }
 .trang { display: flex; justify-content: space-between; gap: 0.75rem; margin-top: 0.75rem; }
 .btn:disabled, .loc input:disabled { opacity: 0.6; cursor: not-allowed; }
+.o-chon label { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 44px; cursor: pointer; }
+.loc .o-chon input { min-height: 0; width: 1.15rem; height: 1.15rem; padding: 0; accent-color: var(--brand-700); }
+/* duyệt (#664): nhãn trạng thái, ý kiến, hai nút của người duyệt */
+.duyet { display: grid; gap: 0.5rem; justify-items: start; margin-top: 0.75rem; padding-top: 0.75rem;
+  border-top: 1px solid #d9ddd4; }
+.duyet p { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
+.o-duyet { display: grid; gap: 0.35rem; width: 100%; }
+.o-duyet label { font-weight: 600; font-size: 0.875rem; }
+.o-duyet textarea { width: 100%; min-height: 44px; padding: 0.5rem 0.65rem; border: 1px solid #8a8466;
+  border-radius: 0.5rem; background: #fff; color: var(--stone-900); resize: vertical; }
 .gio { color: var(--stone-600); font-size: 0.875rem; margin: 0.25rem 0 0; }
 .nhan { display: inline-block; padding: 0.1rem 0.6rem; border-radius: 1rem; font-size: 0.875rem; font-weight: 600; }
 .nhan-cho { background: var(--amber-50); color: var(--amber-800); border: 1px solid #fcd34d; }
