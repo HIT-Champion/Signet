@@ -1246,6 +1246,7 @@
     "archiveHint": "Closed case files not archived by hand are archived automatically after a set delay (365 days by default).",
     "room": {
       "title": "Reading room",
+      "logged": "Each opening is recorded in the audit log.",
       "loading": "Reading the package from the cold store…",
       "verified": "Manifest matches the hash stored in the database",
       "hidden": "{n} more documents in the package you may not read.",

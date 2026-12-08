@@ -1246,6 +1246,7 @@
     "archiveHint": "Hồ sơ đã đóng mà chưa nộp lưu sẽ được tự nộp lưu sau một thời hạn (mặc định 365 ngày).",
     "room": {
       "title": "Phòng đọc",
+      "logged": "Mỗi lần mở được ghi vào sổ kiểm toán.",
       "loading": "Đang đọc gói từ kho lạnh…",
       "verified": "Manifest khớp băm ghi trong CSDL",
       "hidden": "Còn {n} văn bản trong gói bạn không có quyền đọc.",
