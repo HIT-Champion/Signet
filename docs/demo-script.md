@@ -44,8 +44,9 @@ gửi mô hình và trong nhật ký (`make demo-che-pii`, F4.4) là bằng ch�
 [mục này](#ngoài-4-nguyên-lý-che-thông-tin-cá-nhân--make-demo-che-pii). Màn cảnh báo vận hành ra chuông của quản trị
 đơn vị (`make demo-canh-bao`, F3.13, dưới hai phút) là bằng chứng cho cụm ⑥ — xem
 [mục cuối](#ngoài-4-nguyên-lý-cảnh-báo-vận-hành-ra-chuông--make-demo-canh-bao).
-Màn ứng dụng sinh từ bảng (Supabase Studio, PostgREST, trang `/sinh`) chạy trên giao diện, chưa có lệnh `make` —
-xem [mục này](#ngoài-4-nguyên-lý-ứng-dụng-sinh-từ-bảng--thêm-trường-trước-hội-đồng). Màn xem quy trình BPMN của một
+Màn ứng dụng sinh từ bảng (Supabase Studio, PostgREST, trang `/sinh`) chạy trên giao diện —
+xem [mục này](#ngoài-4-nguyên-lý-ứng-dụng-sinh-từ-bảng--thêm-trường-trước-hội-đồng); danh sách của trang `/sinh` (tìm,
+lọc, phân trang, xóa dòng) có lệnh `make demo-sinh` (#659). Màn xem quy trình BPMN của một
 văn bản cũng chạy trên giao diện — xem [mục này](#ngoài-4-nguyên-lý-xem-quy-trình-bpmn-của-một-văn-bản). Màn
 giám sát quy trình (mọi phiên Flowable của đơn vị, đổi bước theo thời gian thực, đơn cũ v1 và đơn mới v2 cùng lúc)
 cũng vậy — xem [mục này](#ngoài-4-nguyên-lý-giám-sát-quy-trình--một-đơn-một-phiên-hai-bản-deploy).

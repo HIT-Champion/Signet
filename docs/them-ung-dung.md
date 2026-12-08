@@ -642,10 +642,11 @@ duyệt.
 
 ## 8. Sinh từ bảng: Studio, PostgREST và trang `/sinh`
 
-Dùng khi ứng dụng chủ yếu là một bảng dữ liệu của đơn vị: xem danh sách, thêm, sửa, xem báo cáo theo nhóm (8.6), in
-phiếu (8.7). Không viết manifest, image, client Keycloak, migration hay metadata Hasura. Thành phần: Studio và
-postgres-meta của Supabase (profile `studio`, tắt mặc định), PostgREST (dịch vụ `rest`), một khung bằng SQL của đội và
-trang `/sinh` ([`architecture.md`](architecture.md) QĐ-014); in phiếu dùng `svc-files` của lõi.
+Dùng khi ứng dụng chủ yếu là một bảng dữ liệu của đơn vị: xem danh sách (tìm, lọc, phân trang), thêm, sửa, xóa, xem
+báo cáo theo nhóm (8.6), in phiếu (8.7). Không viết manifest, image, client Keycloak, migration hay metadata Hasura.
+Thành phần: Studio và postgres-meta của Supabase (profile `studio`, tắt mặc định), PostgREST (dịch vụ `rest`), một
+khung bằng SQL của đội và trang `/sinh` ([`architecture.md`](architecture.md) QĐ-014); in phiếu dùng `svc-files` của
+lõi.
 
 ### 8.1. Các bước
 
@@ -656,12 +657,15 @@ trang `/sinh` ([`architecture.md`](architecture.md) QĐ-014); in phiếu dùng `
    dùng kiểu enum của PostgreSQL (trong Studio: Database → Enumerated Types): OpenAPI của PostgREST chỉ ghi danh sách
    giá trị cho kiểu enum; cột có `CHECK` hiện thành ô chữ.
 3. Khung tự thêm cột chuẩn, bật RLS theo đơn vị, gắn sổ kiểm toán (8.2). PostgREST nạp lại lược đồ ngay.
-4. Người dùng mở `/sinh/`: dòng đầu của mô tả bảng là tên trên menu, phần còn lại là lời giới thiệu. Danh sách (50 dòng
-   mới nhất) và biểu mẫu thêm, sửa dựng từ OpenAPI của `GET /rest/v1/` qua `schema-form.js` (chép từ `apps/nghi-phep`).
-   Cột chuẩn và khóa chính một cột không có ô nhập; cột json, mảng chưa có ô. Dòng đầu mô tả cột là nhãn, các dòng sau
-   là gợi ý dưới ô. Bảng kiểu cột → ô nhập: [`apps/sinh/README.md`](../apps/sinh/README.md). Cột `NOT NULL` không có giá
-   trị mặc định là bắt buộc. Thêm một cột trong Studio rồi quay lại tab `/sinh` thì ô nhập mới hiện ngay, chữ đã gõ giữ
-   nguyên; không sửa mã, không khởi động lại dịch vụ nào.
+4. Người dùng mở `/sinh/`: dòng đầu của mô tả bảng là tên trên menu, phần còn lại là lời giới thiệu. Danh sách và
+   biểu mẫu thêm, sửa dựng từ OpenAPI của `GET /rest/v1/` qua `schema-form.js` (chép từ `apps/nghi-phep`). Danh sách
+   mới nhất trước, mỗi trang 50 dòng (`limit`, `offset`, tổng theo `Content-Range` của `Prefer: count=exact`); ô tìm
+   so chữ trong mọi cột chữ (`or=(cột.ilike.*chữ*)`), ô lọc so một cột với một giá trị (`eq`); nút Xóa gửi
+   `DELETE /rest/v1/<bảng>?id=eq.<id>` sau khi người dùng xác nhận (#659). `make demo-sinh` gửi đúng các yêu cầu đó
+   qua cổng và kiểm kết quả. Cột chuẩn và khóa chính một cột không có ô nhập; cột json, mảng chưa có ô. Dòng đầu mô tả
+   cột là nhãn, các dòng sau là gợi ý dưới ô. Bảng kiểu cột → ô nhập: [`apps/sinh/README.md`](../apps/sinh/README.md).
+   Cột `NOT NULL` không có giá trị mặc định là bắt buộc. Thêm một cột trong Studio rồi quay lại tab `/sinh` thì ô nhập
+   mới hiện ngay, chữ đã gõ giữ nguyên; không sửa mã, không khởi động lại dịch vụ nào.
 
 Trang `/sinh` là một ứng dụng cài bằng manifest như mọi ứng dụng khác (`apps/sinh`, client `app-sinh`, schema riêng
 rỗng `trang_sinh`, #564): cài một lần bằng `python3 scripts/moc.py app install apps/sinh/app.yaml`; gỡ thì bảng trong
@@ -712,7 +716,7 @@ tắc (mục 8.8). Hàm không nhận SQL và chỉ thêm, không sửa, không 
 
 | Cần | Đường |
 |---|---|
-| Một bảng dữ liệu của đơn vị: danh sách, thêm, sửa, báo cáo theo nhóm, in phiếu | Mục 8 |
+| Một bảng dữ liệu của đơn vị: danh sách, thêm, sửa, xóa, báo cáo theo nhóm, in phiếu | Mục 8 |
 | Quy trình duyệt (BPMN, form) | Manifest có `workflow` (mục 1.10) |
 | Máy chủ riêng, nghe sự kiện của lõi, giao diện riêng | Manifest (mục 1) |
 | Thành phần đi cùng mọi bản cài của lõi | Làm tay (mục 3) |
@@ -726,9 +730,16 @@ tắc (mục 8.8). Hàm không nhận SQL và chỉ thêm, không sửa, không 
 - Mọi vai trò người dùng có cùng quyền đọc, ghi trong đơn vị (khung cấp `select`, `insert`, `update`, `delete` cho
   cả năm vai trò). Muốn hẹp hơn (vd chỉ lãnh đạo sửa) thì người vận hành thêm trong Studio một policy dạng
   `RESTRICTIVE`: policy permissive thêm sau không thu hẹp được, vì `moc_mo` đã mở cả đơn vị.
-- Trang `/sinh/` chưa xóa dòng, chưa phân trang (chỉ 50 dòng mới nhất), lọc hay tìm; cột mảng chỉ đọc, trừ mảng
-  enum có cột thường cùng kiểu enum trong schema `sinh`; gợi ý dưới ô một thứ tiếng; ô chọn để trống thì không gửi,
-  nên lúc sửa không xóa về trống được
+- Trang `/sinh/` chỉ xóa từng dòng, và chỉ ở bảng có khóa chính là cột `id` kiểu số nguyên (mặc định của Studio):
+  bảng khác không có nút Xóa, trang ghi lý do. Dòng đã xóa không lấy lại được trên trang; sổ kiểm toán ghi lần xóa.
+- Ô tìm chỉ so các cột chữ (không enum, ngày, `uuid`, json). Dấu phẩy, ngoặc, nháy kép, `\`, `{}` trong chữ tìm được
+  đổi thành ký tự đại diện (không bọc nháy kép vì WAF dễ chặn), nên kết quả có thể thừa dòng chỉ khác ở đúng các ký
+  tự đó. Chữ tìm giống câu lệnh SQL có thể bị WAF chặn, trang báo cổng bảo mật chặn.
+- Ô lọc so một cột với đúng một giá trị: chưa có khoảng (ngày, số), nhiều giá trị, cột ngày giờ, json, mảng. Cột có
+  tên khác chữ thường không dấu, số, `_` không tìm, không lọc được. Tổng số dòng đếm chính xác mỗi lần tải trang, nên
+  bảng rất lớn tải chậm hơn.
+- Cột mảng chỉ đọc, trừ mảng enum có cột thường cùng kiểu enum trong schema `sinh`; gợi ý dưới ô một thứ tiếng; ô
+  chọn để trống thì không gửi, nên lúc sửa không xóa về trống được
   ([`apps/sinh/README.md`](../apps/sinh/README.md) mục "Chưa làm").
 - Báo cáo (8.6): một cột nhóm, một phép tính; chưa lọc theo khoảng ngày hay giá trị trong khai báo, chưa xuất tệp; chỉ
   trên bảng `sinh`, không trên dữ liệu Văn phòng điện tử.
@@ -736,7 +747,8 @@ tắc (mục 8.8). Hàm không nhận SQL và chỉ thêm, không sửa, không 
   bảng có khóa chính `id` kiểu số nguyên. Mọi vai trò trong đơn vị sửa được khai báo báo cáo và mẫu in.
 - Hai kiểu API: Văn phòng điện tử và lõi dùng GraphQL, ứng dụng sinh dùng REST.
 - Chặn `PATCH`, `DELETE` không kèm bộ lọc là luật WAF, chỉ có khi `MOC_WAF=On`; ở `DetectionOnly` hay `Off`, một lệnh
-  `DELETE` không lọc xóa mọi dòng của đơn vị người gọi trong bảng đó.
+  `DELETE` không lọc gọi thẳng API xóa mọi dòng của đơn vị người gọi trong bảng đó. Trang `/sinh` không bao giờ gửi
+  lệnh như vậy: `DELETE` không đúng dạng `?id=eq.<id>` thì `rest.js` dừng trước khi gửi.
 
 ### 8.6. Báo cáo khai báo bằng dữ liệu
 
