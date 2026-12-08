@@ -78,6 +78,10 @@
       "duyetDonVi": "Duyệt và ký văn bản",
       "chinhSua": "Sửa dự thảo theo ý kiến",
       "phatHanh": "Cấp số và phát hành"
+    },
+    "sinh": {
+      "buoc1": "Duyệt bước 1",
+      "buoc2": "Duyệt bước 2"
     }
   },
   "event": {
@@ -115,6 +119,10 @@
     "sourceCode": "Mã xác thực của bên gửi: {code}"
   },
   "inbox": {
+    "sinhRow": "Duyệt dòng #{row} của ứng dụng {table}",
+    "sinhApprove": "Duyệt",
+    "sinhReject": "Từ chối",
+    "sinhOpen": "Xem dòng trong ứng dụng",
     "title": "Hộp việc",
     "empty": "Không còn việc nào chờ bạn.",
     "received": "Nhận lúc",
@@ -882,6 +890,7 @@
     "opsResolved": "Hết cảnh báo: {message}",
     "flowMessage": "Tự động: {title}",
     "aiUnitChanged": "Quản trị đơn vị đổi mô hình AI: {target}",
+    "sinhApproval": "Có dòng chờ bạn duyệt (bước {step}/{total})",
     "aiDefault": "mặc định của máy"
   },
   "channels": {
