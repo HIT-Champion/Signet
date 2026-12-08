@@ -294,7 +294,7 @@ python3 scripts/seed.py                 # sample data, first time only
 **Online:** <https://signet.htechcs.com> runs the latest release on the team's machine, reaching the Internet through
 Cloudflare Tunnel; `.github/workflows/ban-online.yml` checks daily that it runs the newest tag. Trial accounts are sent
 with the contest submission; the repository does not publish passwords. The online site runs `v1.6.0` plus unreleased
-changes under trial, #658 among them (`/api/status` reports `1.6.0-hot.649daf7`, checked 08/12/2026). Other unreleased
+changes under trial, #658 among them (`/api/status` reports `1.6.0-hot.<commit>`, checked 08/12/2026). Other unreleased
 features (the "Chưa phát hành" section of [`CHANGELOG.md`](CHANGELOG.md)) are available when you install from source.
 The machine behind the online site has no local AI model (`/api/status` shows the AI assistant off). Since 07/12/2026
 the School of ICT (Trường Công nghệ thông tin và Truyền thông) has set its own external OpenAI-compatible model (#658):
