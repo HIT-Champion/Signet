@@ -37,6 +37,12 @@ Mỗi thay đổi một dòng, kèm số issue hoặc PR trên GitHub; chi tiế
   thường trong tóm tắt, thay đổi, dữ liệu mẫu (#663).
 - Trợ lý tạo ứng dụng dùng duyệt một, hai bước thật thay cho ô "Tình trạng duyệt" tự làm; mẫu mượn phòng, công tác, đề
   tài NCKH có duyệt (#664).
+
+- Trang `/sinh` vẽ ô theo luật cột: chọn nhiều, giới hạn số, mặc định, ngày sau một ngày khác, ô chọn dòng liên kết
+  hiện tên (#663).
+- Trang `/sinh` có nút Duyệt, Từ chối kèm ý kiến cho đúng vai, nhãn trạng thái từng dòng và lọc "Chờ tôi duyệt" (#664).
+- Duyệt dòng của ứng dụng tạo từ mô tả chạy trên quy trình Flowable: việc vào "Việc của tôi", báo người có vai của
+  bước, lịch sử duyệt trên `/sinh`, phiên hiện ở Giám sát quy trình (#664).
 - Trợ lý và trang Tạo ứng dụng sửa, gỡ ứng dụng đơn vị đã tạo: đọc bản đang chạy, xem trước rồi lưu bản sửa, gỡ
   sau khi gõ đúng tên ứng dụng (#662).
 

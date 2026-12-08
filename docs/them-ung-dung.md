@@ -1070,7 +1070,24 @@ Kiểm: `db/tests/test_sinh_sua.py` (từng thay đổi được và bị từ c
   bước đang chờ, người tạo dòng không tự duyệt, người duyệt không sửa ô khác trong cùng lần. Đã duyệt ở bước 1 của
   hai bước thì sang bước 2, vẫn Chờ duyệt; Từ chối kết thúc.
 - Dòng đã có kết quả chỉ quản trị đơn vị sửa, xóa được; kết quả không đổi lại được.
-- Duyệt nằm trong khung, không qua Flowable: bảng sinh đi qua PostgREST và RLS, không qua động cơ quy trình.
+- Duyệt chạy trên động cơ quy trình (migration `1792281605600_sinh_duyet_quy_trinh`): mỗi dòng có một phiên của
+  quy trình Flowable dùng chung `sinh-duyet` (`services/svc-workflow/processes/sinh/sinh-duyet.bpmn20.xml`), một hay
+  hai việc duyệt, nhóm ứng viên `t:<đơn vị>:<vai của bước>`, businessKey `<đơn vị>:<bảng>:<id>`. CSDL vẫn là nơi
+  kiểm: thêm dòng, quyết định một bước, xóa dòng còn chờ thì trigger ghi thêm một dòng vào hàng
+  `core.sinh_duyet_viec` trong cùng giao dịch; svc-workflow (`sinh_duyet.py`) đọc hàng theo thứ tự (mỗi
+  `MOC_SINH_DUYET_INTERVAL_S` giây, mặc định 3) rồi đưa Flowable theo: khởi chạy phiên, hoàn thành việc của bước vừa
+  quyết với người nhận việc là người duyệt, hủy phiên của dòng đã xóa. Flowable chưa lên thì dòng hàng chờ vòng sau.
+- Duyệt từ **Việc của tôi** (Action `completeTask`, kết quả `duyet` hay `tu_choi`, `data.y_kien` tùy chọn) hay từ nút
+  của `/sinh` (`POST /api/workflow/sinh/duyet/<bảng>/<id>`, token client `app-sinh`): svc-workflow ghi quyết định qua
+  PostgREST bằng chính token của người duyệt, nên trigger kiểm như mọi lần ghi, rồi hoàn thành việc trong Flowable
+  cùng lượt. Trigger từ chối thì không chạm tới quy trình. Ai ghi thẳng `/rest/v1` cũng qua đúng trigger, quy trình
+  theo sau qua hàng.
+- Việc đang chờ: người có vai của bước trong đơn vị (trừ người tạo dòng) nhận thông báo `sinh.duyet` ở chuông; việc
+  hiện trong **Việc của tôi** của trưởng phòng, lãnh đạo đơn vị (quản trị đơn vị không có hộp việc, duyệt ở `/sinh`).
+- Lịch sử duyệt: `GET` cùng đường trả từng bước từ lịch sử Flowable (bước, vai, người, kết quả, ý kiến, lúc nhận,
+  lúc xong), cho người đọc được dòng đó qua PostgREST. **Giám sát quy trình** (`/quy-trinh`, lãnh đạo đơn vị) hiện
+  phiên của đơn vị mình, vẽ sơ đồ từ BPMN DI (bước đang chờ, bước đã xong) và người làm từng bước.
+- Dòng đang chờ từ trước migration được đưa vào hàng lúc nâng cấp, nên cũng có phiên quy trình.
 - `sua` thêm duyệt được khi bảng chưa có dòng nào; đổi nhãn bước được; đổi vai, thêm bớt bước hay bỏ duyệt thì
   `khong_sua_duoc`. `xoa` bỏ cả kiểu `<bang>_trang_thai`.
 
@@ -1079,13 +1096,15 @@ Trên `/sinh` (`apps/sinh/public/duyet.js`), bảng có dòng `duyet:` không c�
 - Mỗi dòng có nhãn trạng thái: Chờ duyệt kèm bước N/M và nhãn bước, Đã duyệt hay Từ chối; thêm lần duyệt gần nhất và
   ý kiến nếu có.
 - Người có vai của bước đang chờ, không phải người tạo dòng, thấy ô ý kiến (không bắt buộc) và hai nút **Duyệt**,
-  **Từ chối**. Mỗi lần bấm là `PATCH /rest/v1/<bảng>?id=eq.<id>` chỉ có `trang_thai` (kèm `y_kien_duyet`). Trigger
-  từ chối thì trang báo nguyên câu của trigger, vd "duyệt: người tạo dòng không tự duyệt".
+  **Từ chối**. Mỗi lần bấm là `POST /api/workflow/sinh/duyet/<bảng>/<id>` với `{"ket_qua": "duyet" | "tu_choi",
+  "y_kien"?}`. Trigger từ chối thì trang báo nguyên câu của trigger, vd "duyệt: người tạo dòng không tự duyệt".
+- Mục **Lịch sử duyệt** của mỗi dòng (mở ra mới tải) liệt kê từng bước: người, kết quả, giờ, ý kiến, hay đang chờ.
 - Ô **Chờ tôi duyệt** ở phần tìm, lọc (chỉ hiện khi vai của mình duyệt một bước) lọc dòng `trang_thai` Chờ duyệt,
   `buoc_duyet` là bước của vai mình, `created_by` khác mình.
 - Dòng đã có kết quả không có nút Sửa, Xóa, trừ với quản trị đơn vị.
 - Vai, người đọc từ claim Hasura của token chỉ để hiện nút; trigger mới là nơi kiểm.
 
 Kiểm: `db/tests/test_sinh_duyet.py` (luồng hai bước, từng lần duyệt bị từ chối, đặc tả sai, khung giữ trigger, sửa
-thêm duyệt); `apps/sinh/tests/duyet.test.js` (khi nào có nút, thân `PATCH`, đường lọc Chờ tôi duyệt, câu của
-trigger).
+thêm duyệt, hàng việc cho svc-workflow); `services/svc-workflow/tests/test_sinh_duyet.py` (hàng → quy trình, thông
+báo, duyệt qua PostgREST, Flowable lỗi, hộp việc, Giám sát quy trình); `apps/sinh/tests/duyet.test.js` (khi nào có
+nút, thân yêu cầu duyệt, lịch sử, đường lọc Chờ tôi duyệt, câu của trigger); `apps/office/tests/sinhApproval.test.ts`.

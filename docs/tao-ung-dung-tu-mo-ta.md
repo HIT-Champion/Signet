@@ -64,7 +64,8 @@ Luật WAF đã nới cho 40 lượt, cho thân `rpc/nhap_luu` (#661) và `rpc/s
 do trong hội thoại, đặc tả và mẫu in. Trang xử lý được lỗi cổng nhưng không thay cấu hình để khắc phục. Không coi kiểm
 thử giao diện giả lập là bằng chứng đã chạy mô hình thật qua cổng thành công.
 
-Một ứng dụng là một bảng, có thể kèm báo cáo, mẫu in, luật cột và duyệt một, hai bước theo app-spec v1. Chưa có duyệt
+Một ứng dụng là một bảng, có thể kèm báo cáo, mẫu in, luật cột và duyệt một, hai bước theo app-spec v1 (duyệt chạy
+trên quy trình Flowable, việc vào **Việc của tôi**, xem [them-ung-dung.md](them-ung-dung.md) mục 8.11). Chưa có duyệt
 quá hai bước, quyền xem, sửa khác nhau theo vai trò, tệp đính kèm, trường tính toán; trợ lý chỉ đề xuất cách làm tạm.
 Sửa ứng dụng đã tạo chỉ trong các thay đổi an toàn với dữ liệu đã có (bước 7). Cấu trúc dùng chung mọi đơn vị; mỗi đơn
 vị chỉ xem, nhập dữ liệu của mình theo RLS. Trang này không thay thế Studio hoặc công cụ thiết kế một hệ thống nhiều
