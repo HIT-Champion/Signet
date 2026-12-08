@@ -17,7 +17,6 @@ SPDX-License-Identifier: Apache-2.0
 
 -->
 <script setup lang="ts">
-definePageMeta({ layout: false })
 const auth = useAuth()
 const failed = ref(false)
 const retrying = ref(false)

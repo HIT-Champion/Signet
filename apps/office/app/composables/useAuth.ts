@@ -112,7 +112,7 @@ async function followSession(n: SessionNotice, version: number) {
   } finally {
     // Đăng xuất ở tab khác phải ở lại màn công khai, không SSO lại trước khi logout server hoàn tất.
     const returnTo =
-      path !== '/dang-nhap' && path !== '/phien-dang-nhap'
+      path !== '/dang-nhap'
         ? path + window.location.search + window.location.hash
         : '/'
     const kind = latestNotice?.kind ?? n.kind
@@ -121,7 +121,7 @@ async function followSession(n: SessionNotice, version: number) {
     } catch {
       /* giữ đường đi an toàn */
     }
-    window.location.replace(kind === 'logout' ? '/phien-dang-nhap' : sessionReturnTo(returnTo))
+    window.location.replace(kind === 'logout' ? '/dang-nhap?session=changed' : sessionReturnTo(returnTo))
   }
 }
 
@@ -272,7 +272,7 @@ export function useAuth() {
         } catch {
           /* không chuyển nơi lưu token */
         }
-        window.location.replace('/phien-dang-nhap')
+        window.location.replace('/dang-nhap?session=changed')
       }
     }
   }

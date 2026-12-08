@@ -18,7 +18,6 @@
 // (công khai). Quản trị đơn vị mở trang văn bản thì về sổ kiểm toán (utils/adminRoutes.ts).
 export default defineNuxtRouteMiddleware(async (to) => {
   if (to.path.replace(/\/$/, '') === '/dang-nhap') return
-  if (to.path.replace(/\/$/, '') === '/phien-dang-nhap') return
   if (to.path === '/xac-thuc' || to.path.startsWith('/xac-thuc/')) return
   if (to.path.replace(/\/$/, '') === '/trang-thai') return
   const auth = useAuth()

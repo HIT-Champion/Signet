@@ -35,7 +35,7 @@ test('session: same-profile tabs follow logout and a different account without s
     await expect(a.getByRole('button', { name: 'Đăng xuất', exact: true })).toBeVisible()
     await a.evaluate(() => sessionStorage.setItem('moc-draft:test-old-user', 'old account draft'))
     await b.getByRole('button', { name: 'Đăng xuất', exact: true }).click()
-    await expect(a).toHaveURL(/\/phien-dang-nhap$/)
+    await expect(a).toHaveURL(/\/dang-nhap?session=changed$/)
     await expect(a.getByRole('heading', { name: 'Phiên đăng nhập đã thay đổi' })).toBeVisible()
     expect(await a.evaluate(() => sessionStorage.getItem('moc-draft:test-old-user'))).toBeNull()
     await b.locator('#username').fill('giamkhao')

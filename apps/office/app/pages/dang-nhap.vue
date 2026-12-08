@@ -22,9 +22,12 @@ definePageMeta({ layout: false })
 
 const auth = useAuth()
 const router = useRouter()
+const route = useRoute()
+const waiting = computed(() => route.query.session === 'changed' && !route.query.code)
 const failed = ref(false)
 
 onMounted(async () => {
+  if (waiting.value) return
   try {
     await router.replace(await auth.finishLogin())
   } catch {
@@ -34,7 +37,8 @@ onMounted(async () => {
 </script>
 
 <template>
-  <main class="flex min-h-screen items-center justify-center px-5 py-10">
+  <SessionChanged v-if="waiting" />
+  <main v-else class="flex min-h-screen items-center justify-center px-5 py-10">
     <section class="w-full max-w-md" aria-labelledby="callback-title">
       <div class="moc-public-wordmark mb-7 justify-center">
         <img src="/brand/signet-symbol.svg" alt="" class="h-9 w-9">

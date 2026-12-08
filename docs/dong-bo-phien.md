@@ -10,10 +10,12 @@ riêng cho mỗi vai trò. Cửa sổ ẩn danh chung một phiên có thể v�
   Tab giữ tài khoản khác bỏ phiên cũ, tải lại document và xác thực qua SSO Keycloak.
   Danh tính/quyền lấy từ token do SSO cấp, không lấy từ tin nhắn giữa tab.
 - Trang xác thực văn bản công khai và trạng thái hệ thống giữ nguyên, không bị chuyển vào SSO.
-- Đăng xuất: tab khác bỏ phiên và ở trang công khai `/phien-dang-nhap`. Trang này tiếp tục nghe
+- Đăng xuất: tab khác bỏ phiên và ở trang công khai `/dang-nhap?session=changed`. Trang này tiếp tục nghe
   sự kiện đăng nhập để theo tài khoản tiếp theo, tránh tự SSO lại khi logout server chưa xong.
 - Nếu gửi đăng xuất tới SSO thất bại, tab gửi báo chưa hoàn tất và cho thử đăng xuất lại,
   không dùng nút đăng nhập để âm thầm phục hồi cookie SSO còn sống.
+  Tab khác đã nhận yêu cầu logout trước khi biết lỗi, nên vẫn hiện màn chờ thông thường;
+  nếu người dùng bấm đăng nhập ở đó khi cookie SSO còn sống thì SSO có thể đăng nhập lại.
 - Trước khi đổi phiên, giao diện cũ bị vô hiệu hóa và ẩn; bản nháp trình duyệt `moc-draft:*` và
   lịch sử chat cục bộ được xóa theo chính sách đăng xuất. Nội dung chưa lưu sẽ mất, không tự
   chuyển sang tài khoản khác. Dữ liệu đã lưu phía máy chủ giữ nguyên theo quyền người dùng.
