@@ -226,7 +226,7 @@ async function save() {
 
 <template>
   <div>
-    <PageHeader :title="t('hpdi.title')" :subtitle="t('hpdi.subtitle')">
+    <PageHeader :title="t('hpdi.title')">
       <button v-if="allowed && leader" class="btn-secondary" :disabled="loading" @click="load">
         {{ t('app.refresh') }}
       </button>

@@ -140,7 +140,7 @@
       "done": "Done",
       "all": "All"
     },
-    "overdueHint": "Incoming not finished (including awaiting registration or direction) and past the deadline, longest overdue first. The Overdue figure on the Overview page leaves out restricted documents.",
+    "overdueHint": "Longest overdue first.",
     "number": "No.",
     "symbol": "Reference",
     "issuer": "Issuer",
@@ -151,7 +151,6 @@
   },
   "receive": {
     "title": "Receive an incoming document",
-    "subtitle": "Upload the electronic copy, enter the document details, then register.",
     "details": "Document details",
     "file": "Document file",
     "drop": "Drop a PDF or image here, or click to choose",
@@ -192,7 +191,7 @@
       "cached": "result of an earlier read",
       "empty": "No details found — please enter them manually.",
       "restricted": "Restricted documents are not read automatically.",
-      "confirmNote": "Fields tagged Suggested were prefilled by the document reader agent. Check them against the original before saving — saving means the clerk confirms them.",
+      "confirmNote": "Fields tagged Suggested were prefilled: check them against the original before saving.",
       "offer": "Suggestion: {value}",
       "use": "Use",
       "useFor": "Use suggestion: {value}",
@@ -252,8 +251,8 @@
       "medium": "Suggested (unsure)",
       "model": "Suggested by model",
       "edited": "Edited",
-      "hint": "Prefilled by the document reader agent ({source}, {confidence}). Check it against the original before saving.",
-      "editedHint": "Edited by the clerk. The agent read: {value}",
+      "hint": "Prefilled ({source}, {confidence}). Check it against the original before saving.",
+      "editedHint": "Edited by the clerk. The system read: {value}",
       "source": {
         "rule": "read by rules",
         "model": "written by a language model"
@@ -327,7 +326,7 @@
     "sealed": "Encrypted",
     "sealedHint": "Stored encrypted. Downloads are stamped with the viewer’s name and every opening is written to the audit log",
     "viewers": "Who can read",
-    "viewersHint": "Only the receiver and the people listed below can read this document. Whoever must handle the next step is added automatically; people added still need the usual role-based access (department, assigned work).",
+    "viewersHint": "Only the receiver and the people listed below can read this document.",
     "viewersEmpty": "Nobody yet.",
     "viewerPick": "Choose a person",
     "viewerAdd": "Grant access",
@@ -352,8 +351,8 @@
       "sourceCode": "Sender’s verification code",
       "hashMatch": "SHA-256 matches the issued copy",
       "hashMismatch": "SHA-256 does NOT match the sender’s issued copy — report it to the administrator",
-      "fromHint": "An outgoing document of another unit on Signet, delivered here when the sender issued it. The file is a copy of the issued PDF; open the verification page to compare.",
-      "manualHint": "The clerk registered this document from paper or email; the sender's in-system dispatch arrived later and was only linked, so the attached file is the one the clerk uploaded. Open the verification page to compare it with the issued copy."
+      "fromHint": "An outgoing document of another unit, delivered when the sender issued it.",
+      "manualHint": "Registered by the clerk from paper or email; the attached file is the clerk's upload."
     },
     "publicSource": {
       "label": "Public source",
@@ -370,7 +369,6 @@
     "process": {
       "title": "Process diagram",
       "label": "BPMN process diagram of this document. The list of steps is right below the diagram.",
-      "hint": "The Flowable process of this document: steps passed or waiting, branches taken, deadline timers fired.",
       "loading": "Loading the diagram…",
       "none": "This document has no process yet.",
       "done": "Passed",
@@ -448,7 +446,7 @@
   },
   "assist": {
     "title": "Ask the documents",
-    "intro": "The assistant only searches documents you are allowed to see; restricted documents are never included. Every point cites a reference number and page so you can check it.",
+    "intro": "The assistant only searches documents you may see, never restricted ones.",
     "emptyTitle": "What would you like to ask?",
     "suggestTitle": "Try asking",
     "suggest": {
@@ -609,7 +607,7 @@
   "assign": {
     "suggest": {
       "title": "Assignment suggestion",
-      "searching": "No assignment suggestion yet — when the agent is on, it usually arrives within seconds…",
+      "searching": "Waiting for an assignment suggestion…",
       "unit": "Lead unit",
       "due": "Suggested deadline",
       "dueDays": "{date} ({n} day, as for similar documents) | {date} ({n} days, as for similar documents)",
@@ -620,7 +618,7 @@
       "applyHint": "Only fills in the lead unit and deadline in the form below; nothing is assigned yet.",
       "kept": "As suggested",
       "changed": "Differs from suggestion",
-      "note": "The agent only suggests; the director decides. The suggestion is recorded in the audit log.",
+      "note": "The system only suggests; the director decides.",
       "nothing": "No assignment suggestion: {reason}.",
       "nothingPlain": "No assignment suggestion.",
       "confidence": {
@@ -716,7 +714,6 @@
   "compose": {
     "title": "Draft an outgoing document",
     "editTitle": "Edit draft",
-    "subtitle": "The text is typeset as a PDF following Decree 30/2020; the clerk assigns the number and date when issuing.",
     "type": "Document type",
     "summary": "Subject",
     "summaryHint": "10–500 characters",
@@ -740,12 +737,11 @@
     "restored": "Restored your unsaved draft.",
     "notEditable": "This draft can no longer be edited: it was submitted, or you are not its author.",
     "units": "Send within the system",
-    "unitsHint": "Once issued, the document goes straight to the clerks of the selected units, with the issued PDF. Ticking a unit adds its name to the recipients.",
+    "unitsHint": "Once issued, the document goes to the clerks of the selected units.",
     "unitsRestricted": "Restricted documents are not sent to other units: their files can only be opened in your own unit."
   },
   "verify": {
     "title": "Verify a document",
-    "subtitle": "Check that a document issued through Signet is genuine and unaltered.",
     "code": "Verification code",
     "codeHint": "10 characters printed next to the QR code, e.g. ABCDE-23456",
     "lookup": "Look up",
@@ -779,7 +775,7 @@
     },
     "anchors": {
       "title": "Audit log anchors",
-      "text": "The system regularly copies anchors of its hash-chained audit log off the server, each signed by the key vault. Anyone can check those signatures with this public key (OpenSSL 3) without trusting the server.",
+      "text": "Audit log anchors are copied off the server and signed. Anyone can check them with this public key (OpenSSL 3).",
       "download": "Download the anchor signing public key",
       "fingerprint": "SHA-256 fingerprint (the key field in the anchor file)"
     },
@@ -789,7 +785,6 @@
   },
   "health": {
     "title": "System status",
-    "subtitle": "Operational state of Signet's components. Refreshes automatically, no sign-in needed.",
     "overall": {
       "ok": "All components operational",
       "degraded": "Some components are having problems",
@@ -849,10 +844,9 @@
     "rateLimited": "Status loaded too often in one minute; the page will retry in a few seconds.",
     "unreachable": "Could not load the status: the API gateway may be down. The page will retry.",
     "stale": "Showing the result of the previous load.",
-    "note": "This page only shows the overall state — no host names, addresses or business figures. Detailed metrics (API gateway traffic and latency) are on the Grafana dashboard for operators.",
     "openData": {
       "title": "Public data sources",
-      "hint": "Snapshots of public data, shipped with the source code together with the URL, fetch date, reuse basis and SHA-256 of every file. The system never calls a source at run time: if a source goes offline, the checked snapshot is still used.",
+      "hint": "Checked snapshots of public data, shipped with the source code.",
       "state": {
         "ok": "Fresh",
         "stale": "Out of date",
@@ -922,10 +916,8 @@
   },
   "audit": {
     "title": "Audit log",
-    "subtitle": "Every data change in your organisation, linked into a SHA-256 hash chain: editing or deleting a row in secret is detected.",
     "anchored": "The chain is anchored outside the database up to row #{id}, at {at}.",
     "notAnchored": "The chain has not been anchored outside the database yet.",
-    "how": "Each anchor copies the hash of the newest row to write-locked storage that nobody can delete or change, administrators included. Server administrators check the whole chain with make audit.",
     "group": {
       "all": "All",
       "documents": "Documents",
@@ -1148,7 +1140,7 @@
       "director": "Director",
       "tenant_admin": "Administrator"
     },
-    "agent": "{name} (agent)",
+    "agent": "{name} (automatic)",
     "agents": {
       "moc-doc-reader": "Document reader",
       "moc-assistant": "Q&A assistant",
@@ -1180,7 +1172,6 @@
   },
   "register": {
     "title": "Document registers",
-    "subtitle": "The columns of the statutory register template (Decree 30/2020/NĐ-CP, Appendix IV). Print on paper for signatures and the year-end closing.",
     "year": "Year",
     "yearOption": "Year {year}",
     "book": {
@@ -1192,12 +1183,10 @@
     "none": "The {year} register has no documents yet.",
     "continuous": "No gaps: numbers 01 to {last}.",
     "gaps": "Rows missing for numbers: {numbers}. Tell your system administrator before printing.",
-    "how": "Click a row to open the document. The Signature and Copies columns stay blank for handwriting on the printout. Every print is recorded in the audit log.",
     "masked": "{n} rows are restricted documents you cannot read: only number, dates and reference are shown."
   },
   "cases": {
     "title": "Case files",
-    "subtitle": "Gather processed documents into a case file, close it when the work is done, archive it to the write-locked cold store; the reading room shows archived case files (Decree 30/2020, Art. 28–31).",
     "create": "New case file",
     "creating": "Creating…",
     "created": "Case file {code} created",
@@ -1240,7 +1229,7 @@
     "removeConfirm": "Remove this document from the case? The document remains in the system.",
     "removed": "Document removed from the case file",
     "add": "Add documents",
-    "addHint": "Incoming documents already handled and outgoing documents already issued by your department or assigned to you; restricted documents and documents in another case file are not accepted.",
+    "addHint": "Handled or issued documents; restricted documents are not accepted.",
     "addOne": "Add to case file",
     "added": "Document added to the case file",
     "noCandidates": "No more documents can be added.",
@@ -1254,10 +1243,10 @@
     "archiving": "Archiving…",
     "archiveConfirm": "Archive case file {code} to the cold store? The package is write-locked until the end of its retention period and cannot be changed or deleted; the business database keeps only a short record.",
     "archivedOk": "Case file {code} archived: {documents} documents, {files} files",
-    "archiveHint": "Department heads archive their department's closed case files. Closed case files not archived by hand are archived by the system after the configured delay (365 days by default).",
+    "archiveHint": "Closed case files not archived by hand are archived automatically after a set delay (365 days by default).",
     "room": {
       "title": "Reading room",
-      "subtitle": "View only: the package is read back from the cold store and checked against the database hash first; PDF files carry your name and the time on every page; every opening is recorded in the audit log.",
+      "logged": "Each opening is recorded in the audit log.",
       "loading": "Reading the package from the cold store…",
       "verified": "Manifest matches the hash stored in the database",
       "hidden": "{n} more documents in the package you may not read.",
@@ -1297,7 +1286,6 @@
   },
   "board": {
     "title": "Overview",
-    "subtitle": "Document figures for your unit, computed when the page opens. Counts only; restricted documents appear as a single total, not broken down by status or department.",
     "forbidden": "Only unit leaders can view this page.",
     "open": "Incoming not finished",
     "openHint": "Awaiting registration, direction or processing",
@@ -1314,7 +1302,7 @@
     "noneDone": "No document has been finished yet",
     "byStatus": "Incoming documents by status",
     "byDepartment": "Incoming in progress by lead department",
-    "departmentHint": "Counts documents in progress only. Overdue documents still awaiting registration or direction appear only in the Overdue figure above, so the Overdue column can add up to less.",
+    "departmentHint": "Counts documents in progress only.",
     "processing": "Processing time by month finished",
     "outgoing": "Outgoing documents issued by month",
     "inTime": "On schedule",
@@ -1341,7 +1329,7 @@
   },
   "periodClose": {
     "title": "Close a reporting period",
-    "hint": "Close a past month: the figures are written once and cannot be changed or deleted; their hash goes into the audit log. Open and overdue incoming documents are counted when you close, not at the end of the month: close at the very start of the next month for figures closest to the end of the period.",
+    "hint": "Close a past month: the figures are written once and cannot be changed or deleted.",
     "month": "Month to close",
     "submit": "Close period",
     "confirm": "Close the figures for {month}? Once closed they cannot be changed or deleted.",
@@ -1396,9 +1384,8 @@
     "sent": "Feedback sent. Thank you!",
     "mineLink": "Feedback you sent",
     "pageTitle": "Feedback",
-    "pageSubtitle": "A 1–5 satisfaction level and a few words about the e-Office, sent with the Feedback button in the top bar; the current screen is attached automatically.",
     "summary": "Unit summary",
-    "sampleNote": "Sample unit (make seed): this feedback comes from people trying the system, not from users at a real unit.",
+    "sampleNote": "Sample unit: this feedback comes from people trying the system.",
     "none": "No feedback yet.",
     "average": "Average score",
     "count": "Feedback",
@@ -1415,9 +1402,8 @@
   },
   "metrics": {
     "title": "Metrics",
-    "subtitle": "Before / after metrics from spec §8, computed from your unit's data when the page opens. Counts and hours only; restricted documents are left out.",
     "forbidden": "Only unit leaders can view this page.",
-    "sampleNote": "Computed on sample data (make seed): the sample script runs every step within seconds, not at a real working pace.",
+    "sampleNote": "Computed on sample data, not a real working pace.",
     "table": "The four indicators of spec §8",
     "indicator": "Indicator",
     "before": "Before",
@@ -1485,7 +1471,6 @@
   },
   "monitor": {
     "title": "Process monitor",
-    "subtitle": "Every Flowable process instance of your unit: documents and requests of all apps",
     "forbidden": "Only unit directors and tenant administrators can open this page.",
     "filter": "Filter by state",
     "state": {
@@ -1530,14 +1515,12 @@
   "lineage": {
     "nav": "Data lineage",
     "title": "Data lineage",
-    "subtitle": "Which view each Overview chart reads and which tables each view reads — computed from the database catalog when the page opens, not declared by hand — plus the latest archiving run and public data loads. Names of tables, views and edges only, no document data.",
     "source": "Data source",
     "sourceOf": "Data source: {chart}",
     "kpis": "Summary cards",
     "chart": "Chart",
     "allCharts": "All charts",
     "graph": "Lineage graph",
-    "graphHint": "Data flows left to right: public source → load → table; table → view → chart; table → Parquet → archive package. Dashed: the last archiving step writing back to the database. Hover a node to see its full name.",
     "kind": {
       "chart": "Chart",
       "view": "View",
@@ -1654,7 +1637,6 @@
   },
   "hpdi": {
     "title": "H-P-D-I self-assessment",
-    "subtitle": "Leaders assess the organisation's digital maturity across four spaces: Human, Process, Data, Intelligence.",
     "forbidden": "Only unit and department leaders can use this page.",
     "intro": "Each question has 5 levels: pick the one that best describes what actually happens in the organisation today, not what you would like. A space's score is the average of its questions. Next to each space are figures Signet measures from the organisation's own data, for comparison.",
     "disclaimer": "The questions were written by the Signet team, based on the H-P-D-I definitions in the OLP 2026 theme introduction and the DX-OS course book (sources at the bottom). This is a self-assessment tool, not an official government index, and it does not convert to a DTI score.",
@@ -1766,13 +1748,12 @@
   "apps": {
     "nav": "Applications",
     "title": "Application catalog",
-    "subtitle": "Applications running on the Signet core, sharing one sign-in",
     "builtinTitle": "Built into the core",
     "builtinHint": "Installed with the core, same version as the core.",
     "installedTitle": "Installed from a manifest",
-    "installedHint": "Added by the system administrator with moc app install, without changing core code.",
+    "installedHint": "Added later, without changing core code.",
     "removedTitle": "Removed",
-    "removedHint": "moc app remove took down the route, sign-in client and container; the application's data is kept.",
+    "removedHint": "Removed; the application's data is kept.",
     "none": {
       "builtin": "No built-in applications.",
       "installed": "No application has been installed from a manifest yet.",
@@ -1812,7 +1793,6 @@
   },
   "formBuilder": {
     "title": "Form builder",
-    "subtitle": "List the fields, preview the form, then download the JSON Schema file for the app's forms/ folder. The form reaches the system only when the app is installed with moc app install.",
     "open": "Build a form",
     "back": "App catalog",
     "onlyAdmin": "Only tenant administrators can use this page.",
@@ -1918,7 +1898,6 @@
   },
   "sensors": {
     "title": "Storage sensor map",
-    "subtitle": "Latest temperature of each room in the records storage against the alert threshold, with sensor data quality flags. Refreshes every 30 seconds.",
     "forbidden": "This page is for clerks, staff, department heads and unit directors.",
     "off": "Sensors are not enabled",
     "offHint": {
@@ -2223,7 +2202,6 @@
   },
   "opsAlerts": {
     "title": "Operational alerts",
-    "subtitle": "Who in your unit receives system alerts, and muting an alert for your unit once the issue is known",
     "recipients": "Alert recipients",
     "recipientsDefault": "Nobody chosen: every unit administrator gets alerts in the notification bell (and email, Zalo… if the installation has them on).",
     "recipientsChosen": "Only the people below get alerts; remove them all and every unit administrator gets them again.",
@@ -2233,7 +2211,7 @@
     "remove": "Remove",
     "removeLabel": "Remove {name} from alert recipients",
     "mutes": "Muted alerts",
-    "mutesHint": "Only your unit stops getting notifications of that alert, until the time you pick; other units and the server operator still get them. The two alerts about alert delivery (AlertDeliveryFailing, AlertmanagerDown) cannot be muted.",
+    "mutesHint": "Only your unit stops getting it, until the time you pick.",
     "alertname": "Alert (rule name)",
     "duration": "Mute for",
     "hours": "{n} hour | {n} hours",
@@ -2251,7 +2229,6 @@
   },
   "unitAi": {
     "title": "Organization AI model",
-    "subtitle": "Set your own language model (OpenAI-compatible API) for the organization’s Q&A assistant.",
     "open": "AI model",
     "denied": "Only tenant administrators can set the organization’s AI model.",
     "off": "The server does not let organizations set their own AI model (the operator enables MOC_ASK_UNIT_API).",

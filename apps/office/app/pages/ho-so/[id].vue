@@ -395,7 +395,7 @@ const lockedUntil = computed(() => {
 
         <section v-if="cf.status === 'archived'" class="moc-block" data-testid="reading-room">
           <h2 class="moc-block-title">{{ t('cases.room.title') }}</h2>
-          <p class="moc-block-hint">{{ t('cases.room.subtitle') }}</p>
+          <p class="moc-note">{{ t('cases.room.logged') }}</p>
           <p v-if="roomLoading" class="moc-loading mt-3">{{ t('cases.room.loading') }}</p>
           <div v-else-if="roomError" class="moc-state mt-3">
             <span>{{ roomError }}</span>

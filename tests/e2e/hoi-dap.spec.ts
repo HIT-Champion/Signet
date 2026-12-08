@@ -46,7 +46,7 @@ test('hỏi đáp: văn thư thấy câu trích nguyên văn và nguồn; giản
   await clerk.getByRole('link', { name: 'Hỏi trợ lý' }).click()
   await expect(clerk).toHaveURL(/\/hoi-dap\?q=/)
   await expect(clerk.getByRole('heading', { level: 1, name: 'Hỏi đáp văn bản' })).toBeVisible()
-  await expect(clerk.getByText('văn bản hạn chế không bao giờ được đưa vào')).toBeVisible()
+  await expect(clerk.getByText('không dùng văn bản hạn chế')).toBeVisible()
   await expect(clerk.getByLabel('Câu hỏi', { exact: true })).toHaveValue('học bổng')
   await expect(clerk.getByTestId('ask-turn')).toHaveCount(0)
 

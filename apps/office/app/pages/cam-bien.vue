@@ -103,7 +103,7 @@ const sensorFlags = (s: OtSensor) => knownFlags(s.flags)
 
 <template>
   <div>
-    <PageHeader :title="t('sensors.title')" :subtitle="t('sensors.subtitle')">
+    <PageHeader :title="t('sensors.title')">
       <button v-if="allowed" class="btn-secondary" :disabled="loading" @click="load">{{ t('app.refresh') }}</button>
     </PageHeader>
     <p v-if="!allowed" class="moc-empty">{{ t('sensors.forbidden') }}</p>

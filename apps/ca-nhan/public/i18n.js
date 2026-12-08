@@ -27,9 +27,7 @@ export const MESSAGES = Object.freeze({
     'page.title': 'Signet — Không gian cá nhân',
     'page.description': 'Signet — lưu trữ cá nhân theo P.A.R.A: Dự án, Lĩnh vực, Tài nguyên, Lưu trữ',
     'page.brand': 'Không gian cá nhân',
-    'page.footer': 'Tệp tải lên được trạm quét mã độc của lõi kiểm trước khi lưu; mỗi lần xếp, chuyển tệp vào sổ kiểm '
-      + 'toán chuỗi băm của đơn vị. Ứng dụng này không tự làm các việc đó — lõi Signet làm, cho mọi ứng dụng cắm vào '
-      + 'nó.',
+    'page.footer': 'Tệp được quét mã độc; mọi lần xếp, chuyển đều ghi sổ kiểm toán.',
     'nav.apps': 'Ứng dụng',
     'nav.office': 'Văn phòng điện tử',
     'nav.logout': 'Đăng xuất',
@@ -90,9 +88,7 @@ export const MESSAGES = Object.freeze({
     'page.title': 'Signet — Personal space',
     'page.description': 'Signet — personal storage by P.A.R.A: Projects, Areas, Resources, Archives',
     'page.brand': 'Personal space',
-    'page.footer': "Uploaded files are checked by the core's malware scanner before they are stored; every filing and "
-      + "every move is recorded in the unit's hash-chained audit log. This application does none of that itself — the "
-      + 'Signet core does it for every application plugged into it.',
+    'page.footer': 'Files are malware-scanned before storage; every filing and move is audited.',
     'nav.apps': 'Applications',
     'nav.office': 'e-Office',
     'nav.logout': 'Sign out',

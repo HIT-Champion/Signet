@@ -30,10 +30,8 @@ export const MESSAGES = Object.freeze({
     'page.description': 'Signet — gửi đơn nghỉ phép, trưởng phòng duyệt trên quy trình của lõi',
     'page.skip': 'Bỏ qua, tới nội dung chính',
     'page.brand': 'Đơn nghỉ phép',
-    'page.tagline': 'Signet · quy trình trên lõi',
-    'page.footer': 'Ứng dụng này không có máy chủ nghiệp vụ: đơn, việc duyệt, ai được thấy việc nào đều do động cơ '
-      + 'quy trình của lõi Signet giữ và kiểm. Mẫu đơn là tệp JSON Schema, quy trình là tệp BPMN nằm trong thư mục của '
-      + 'ứng dụng.',
+    'page.tagline': 'Signet',
+    'page.footer': 'Đơn và việc duyệt chạy trên quy trình của Signet.',
     'nav.apps': 'Ứng dụng',
     'nav.office': 'Văn phòng điện tử',
     'nav.logout': 'Đăng xuất',
@@ -168,10 +166,8 @@ export const MESSAGES = Object.freeze({
     'page.description': 'Signet — request leave and have it approved by your department head on the core workflow',
     'page.skip': 'Skip to main content',
     'page.brand': 'Leave requests',
-    'page.tagline': 'Signet · workflow on the core',
-    'page.footer': "This app has no business server of its own: requests, approval tasks and who may see each task are "
-      + "kept and checked by the Signet core's workflow engine. The forms are JSON Schema files and the workflow is a "
-      + "BPMN file in the app's folder.",
+    'page.tagline': 'Signet',
+    'page.footer': "Requests and approvals run on Signet's workflow.",
     'nav.apps': 'Applications',
     'nav.office': 'e-Office',
     'nav.logout': 'Sign out',

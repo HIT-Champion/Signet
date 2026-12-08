@@ -129,7 +129,7 @@ onMounted(load)
 
 <template>
   <div>
-    <PageHeader :title="t('opsAlerts.title')" :subtitle="t('opsAlerts.subtitle')">
+    <PageHeader :title="t('opsAlerts.title')">
       <button type="button" class="btn-secondary" :disabled="busy" @click="load">{{ t('app.refresh') }}</button>
     </PageHeader>
     <p v-if="failure" class="moc-state mb-6">{{ failure }}</p>

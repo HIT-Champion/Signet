@@ -119,7 +119,7 @@ const feedbackAverage = computed(() => averageRating(feedbackTotal.value))
 
 <template>
   <div>
-    <PageHeader :title="t('metrics.title')" :subtitle="t('metrics.subtitle')">
+    <PageHeader :title="t('metrics.title')">
       <button v-if="allowed" class="btn-secondary" :disabled="loading" @click="load">{{ t('app.refresh') }}</button>
     </PageHeader>
     <p v-if="!allowed" class="moc-empty">{{ t('metrics.forbidden') }}</p>

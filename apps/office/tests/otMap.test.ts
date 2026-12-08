@@ -132,7 +132,7 @@ test('nhiệt độ theo ngôn ngữ', () => {
 })
 
 test('đủ chữ hai thứ tiếng cho mọi phòng, mức, cờ, trạng thái của trang', () => {
-  const keys = ['nav.sensors', 'sensors.title', 'sensors.subtitle', 'sensors.forbidden', 'sensors.off',
+  const keys = ['nav.sensors', 'sensors.title', 'sensors.forbidden', 'sensors.off',
     'sensors.offHint.off', 'sensors.offHint.unavailable', 'sensors.plan', 'sensors.planLabel', 'sensors.corridor',
     'sensors.checkedAt', 'sensors.outside', 'sensors.outsideHint', 'sensors.count', 'sensors.legend',
     'sensors.threshold', 'sensors.flags', 'sensors.flagsNote', 'sensors.table', 'sensors.colRoom', 'sensors.colSensor',

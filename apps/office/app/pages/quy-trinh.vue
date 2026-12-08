@@ -151,7 +151,7 @@ function kindLabel(kind: string) {
 
 <template>
   <div>
-    <PageHeader :title="t('monitor.title')" :subtitle="t('monitor.subtitle')">
+    <PageHeader :title="t('monitor.title')">
       <button v-if="allowed" class="btn-secondary" @click="refresh">{{ t('app.refresh') }}</button>
     </PageHeader>
     <p v-if="!allowed" class="moc-empty">{{ t('monitor.forbidden') }}</p>

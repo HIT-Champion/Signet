@@ -30,10 +30,8 @@ export const MESSAGES = Object.freeze({
     'page.description': 'Signet — giảng viên đề nghị đổi lịch, dạy bù; trưởng bộ môn rồi lãnh đạo đơn vị duyệt',
     'page.skip': 'Bỏ qua, tới nội dung chính',
     'page.brand': 'Đổi, bù lịch giảng',
-    'page.tagline': 'Signet · ứng dụng ngành trên lõi',
-    'page.footer': 'Ứng dụng ngành này không có máy chủ nghiệp vụ: đề nghị, việc duyệt, ai được thấy việc nào đều do '
-      + 'động cơ quy trình của lõi Signet giữ và kiểm. Mẫu đề nghị là tệp JSON Schema, quy trình hai cấp duyệt là '
-      + 'tệp BPMN nằm trong thư mục của ứng dụng.',
+    'page.tagline': 'Signet',
+    'page.footer': 'Đề nghị và việc duyệt chạy trên quy trình của Signet.',
     'nav.apps': 'Ứng dụng',
     'nav.office': 'Văn phòng điện tử',
     'nav.logout': 'Đăng xuất',
@@ -152,10 +150,8 @@ export const MESSAGES = Object.freeze({
       + 'director approve it on the core workflow',
     'page.skip': 'Skip to main content',
     'page.brand': 'Teaching schedule changes',
-    'page.tagline': 'Signet · industry app on the core',
-    'page.footer': "This industry app has no business server of its own: requests, approval tasks and who may see "
-      + "each task are kept and checked by the Signet core's workflow engine. The forms are JSON Schema files and "
-      + "the two-step approval is a BPMN file in the app's folder.",
+    'page.tagline': 'Signet',
+    'page.footer': "Requests and approvals run on Signet's workflow.",
     'nav.apps': 'Applications',
     'nav.office': 'e-Office',
     'nav.logout': 'Sign out',

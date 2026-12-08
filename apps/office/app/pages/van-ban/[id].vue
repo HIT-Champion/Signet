@@ -806,7 +806,6 @@ watch([doc, locale], ([d]) => { if (d) crumb.value = d.symbol || t(outgoing.valu
               <span id="document-process-title" class="sg-block-title">{{ t('doc.process.title') }}</span>
             </summary>
             <div class="space-y-3 px-5 pb-5" :aria-busy="processState === 'loading'">
-              <p class="text-xs text-stone-500">{{ t('doc.process.hint') }}</p>
               <p v-if="processState === 'loading'" class="text-sm text-stone-500">{{ t('doc.process.loading') }}</p>
               <p v-else-if="processState === 'none'" class="text-sm text-stone-500">{{ t('doc.process.none') }}</p>
               <div v-else-if="processState === 'error'" class="text-sm text-red-700" role="alert">

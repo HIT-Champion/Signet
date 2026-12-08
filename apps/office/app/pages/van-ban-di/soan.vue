@@ -238,7 +238,7 @@ async function save() {
       </svg>
       {{ t('app.back') }}
     </NuxtLink>
-    <PageHeader :title="editId ? t('compose.editTitle') : t('compose.title')" :subtitle="t('compose.subtitle')">
+    <PageHeader :title="editId ? t('compose.editTitle') : t('compose.title')">
       <!-- đang sửa dự thảo: soạn văn bản mới ngay từ đầu trang. Không đặt tên truy cập trùng mục "Soạn văn bản đi" ở
            thanh bên (e2e bấm mục đó theo tên) -->
       <NuxtLink v-if="editId" to="/van-ban-di/soan" class="btn-secondary">{{ t('desk.compose') }}</NuxtLink>

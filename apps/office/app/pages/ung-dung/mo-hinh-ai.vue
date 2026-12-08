@@ -90,7 +90,7 @@ onMounted(() => {
 <template>
   <div>
     <NuxtLink to="/ung-dung" class="moc-back">{{ t('sinhBuilder.back') }}</NuxtLink>
-    <PageHeader :title="t('unitAi.title')" :subtitle="t('unitAi.subtitle')" />
+    <PageHeader :title="t('unitAi.title')" />
     <p v-if="!allowed" class="moc-state" role="alert" data-testid="unit-ai-denied">{{ t('unitAi.denied') }}</p>
     <template v-else>
       <p v-if="!info && !error" class="moc-loading">{{ t('app.loading') }}</p>

@@ -155,7 +155,7 @@ function anchored(row: Row) {
 
 <template>
   <div>
-    <PageHeader :title="t('audit.title')" :subtitle="t('audit.subtitle')" />
+    <PageHeader :title="t('audit.title')" />
 
     <div class="moc-block mb-5 flex items-start gap-3 text-sm" data-testid="audit-anchor">
       <svg
@@ -172,7 +172,6 @@ function anchored(row: Row) {
           {{ t('audit.anchored', { id: anchor.audit_id, at: fmtDateTime(anchor.anchored_at) }) }}
         </p>
         <p v-else class="font-semibold text-stone-900">{{ t('audit.notAnchored') }}</p>
-        <p class="mt-1 text-stone-600">{{ t('audit.how') }}</p>
       </div>
     </div>
 
