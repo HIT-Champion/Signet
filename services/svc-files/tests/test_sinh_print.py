@@ -93,6 +93,12 @@ def test_fill_escapes_values_and_template_text():
     assert "&lt;script&gt;alert(1)&lt;/script&gt;" in page and "&lt;img src=x onerror=alert(1)&gt;" in page
 
 
+def test_multi_choice_prints_as_a_list_of_words():
+    # cột chọn nhiều (#663) là mảng chữ; phần tử vẫn thoát HTML
+    assert sinh_print.fill("{{tb}}|{{rong}}", {"tb": ["Máy chiếu", "<b>Micro</b>"], "rong": []}) \
+        == "<p>Máy chiếu, &lt;b&gt;Micro&lt;/b&gt;|</p>"
+
+
 def test_fill_layout_dates_and_single_pass():
     # cột không có thì rỗng; giá trị chứa {{…}} không bị thay lần nữa
     assert sinh_print.fill(TEMPLATE, {**ROW, "noi_dung": "{{tieu_de}}"}) == (

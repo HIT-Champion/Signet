@@ -746,8 +746,8 @@ tạo qua `sinh_tao.sua`, `sinh_tao.xoa`, khi người vận hành đã bật c�
   tên khác chữ thường không dấu, số, `_` không tìm, không lọc được. Tổng số dòng đếm chính xác mỗi lần tải trang, nên
   bảng rất lớn tải chậm hơn.
 - Luật cột (8.9): ô liên kết của `/sinh` nạp tối đa 1 000 dòng của bảng đích; bảng đích lớn hơn thì dòng ngoài danh
-  sách đó không chọn được trên trang (dòng đang trỏ tới vẫn giữ khi sửa, hiện `#id`). Mẫu in vẫn in cột chọn nhiều
-  nguyên dạng mảng, cột liên kết là số `id` của dòng được trỏ tới.
+  sách đó không chọn được trên trang (dòng đang trỏ tới vẫn giữ khi sửa, hiện `#id`). Mẫu in nối các giá trị cột chọn
+  nhiều bằng dấu phẩy; cột liên kết vẫn in số `id` của dòng được trỏ tới.
 - Cột mảng chỉ đọc, trừ mảng enum có cột thường cùng kiểu enum trong schema `sinh` và cột chọn nhiều có dòng `luat:`
   (8.9); gợi ý dưới ô một thứ tiếng; ô chọn để trống thì không gửi, nên lúc sửa không xóa về trống được
   ([`apps/sinh/README.md`](../apps/sinh/README.md) mục "Chưa làm").
