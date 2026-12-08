@@ -18,6 +18,8 @@ Mỗi thay đổi một dòng, kèm số issue hoặc PR trên GitHub; chi tiế
   hết hạn các lệnh tắt có `createdBy` bắt đầu bằng `signet:` (`docs/van-hanh.md`, mục Cảnh báo) (#660).
 - Quản trị đơn vị tự đặt mô hình AI cho đơn vị mình (endpoint chuẩn OpenAI, khóa, mô hình chọn từ danh sách); công tắc
   `MOC_ASK_UNIT_API` mặc định tắt (#658).
+- Trang Tạo ứng dụng dẫn từng bước: lựa chọn bấm được, tóm tắt lời thường, danh sách và báo cáo với dữ liệu mẫu, nháp
+  lưu ở máy chủ để làm tiếp (#661).
 
 - Trang `/sinh`: xóa từng dòng (hỏi lại, luôn theo `id`), phân trang, lọc một cột theo giá trị, tìm trong các
   cột chữ; `make demo-sinh` chạy các thao tác đó qua cổng trong CI (#659).

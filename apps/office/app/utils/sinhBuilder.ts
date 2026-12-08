@@ -14,7 +14,10 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-// #637: trạng thái thuần, dùng cùng đường gọi cho trang và test; không lưu hội thoại vào trình duyệt.
+// #637, #661: trạng thái thuần, dùng cùng đường gọi cho trang và test. Hội thoại không lưu vào trình duyệt; bản nháp
+// lưu ở máy chủ qua rpc/nhap_* (sinh_tao, chỉ đúng người, đúng đơn vị trong token thấy).
+import { titleOf } from './chatHistory.ts'
+
 export type Spec = Record<string, unknown>
 export interface Turn { vai: 'nguoi' | 'tro_ly'; noi_dung: string }
 export interface BuildError { duong: string; ma: string; thong_bao: string }
@@ -27,13 +30,26 @@ export interface Plan {
   xem_truoc?: Record<string, unknown> | null
   loi: BuildError[]
 }
-export interface Advice extends Plan {
-  giai_thich: string
+export interface Choice { nhan: string; gia_tri: string }
+export interface Existing { loai: string; ten: string; nhan: string; duong_dan: string }
+export interface Summary {
+  muc_dich: string; ai_nhap: string; ai_xem: string; thong_tin: string[]; bao_cao: string[]; mau_in: string[]
+}
+// Lời trợ lý đã chuẩn hóa: khóa mới thiếu (máy chủ cũ) thì rỗng, loi_nhan lùi về giai_thich
+export interface Advice {
+  loi_nhan: string
+  lua_chon: Choice[]
   goi_y: string[]
   cau_hoi: string[]
   chua_ho_tro: string[]
-  dac_ta: Spec
+  tom_tat: Summary | null
+  thay_doi: string[]
+  du_lieu_mau: Record<string, unknown>[]
+  da_co: Existing[]
+  buoc: { cong_cu: string; tom_tat: string }[]
+  dac_ta: Spec | null
 }
+export interface DraftItem { id: string; tieu_de: string; cap_nhat: string; bang: string | null }
 export interface BuilderState {
   history: Turn[]
   draft: string
@@ -41,26 +57,48 @@ export interface BuilderState {
   advice: Advice | null
   plan: Plan | null
   accepted: boolean
-  busy: 'advice' | 'preview' | 'create' | null
+  busy: 'advice' | 'preview' | 'create' | 'open' | null
   error: string
   created: string
   uncertain: boolean
+  draftId: string | null
+  drafts: DraftItem[]
+  draftError: '' | 'save' | 'full' | 'list' | 'delete'
 }
 export const newSinhBuilder = (): BuilderState => ({
   history: [], draft: '', description: '', advice: null, plan: null, accepted: false,
-  busy: null, error: '', created: '', uncertain: false,
+  busy: null, error: '', created: '', uncertain: false, draftId: null, drafts: [], draftError: '',
 })
+export const MAX_TURNS = 40
+const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
+const str = (v: unknown) => typeof v === 'string' ? v : ''
+const texts = (v: unknown) => Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && !!x.trim()) : []
+const objects = (v: unknown) => Array.isArray(v) ? v.filter(isObject) : []
+const label = (v: unknown, lang: string) => isObject(v) ? str(v[lang]) || str(v.vi) : ''
+const isTurn = (v: unknown): v is Turn => isObject(v) && (v.vai === 'nguoi' || v.vai === 'tro_ly')
+  && typeof v.noi_dung === 'string'
 export function canCreateSinh(role: string | null | undefined) { return role === 'tenant_admin' }
 export function sinhPath(value: unknown, table: unknown): string {
   return typeof table === 'string' && /^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$/.test(table)
     && value === `/sinh/#/${table}` ? value : ''
 }
+/** Đường nội bộ tương đối ("/sinh/#/…", "/nghi-phep"); URL ngoài, "//máy", "javascript:" thành rỗng. */
+export function internalPath(value: unknown): string {
+  return typeof value === 'string' && /^\/(?![/\\])\S*$/.test(value) ? value : ''
+}
+/** Gửi, lưu tối đa MAX_TURNS lượt: bỏ lượt cũ nhất nhưng giữ lời đầu tiên (mục đích ban đầu). */
+export function trimHistory(history: Turn[], max = MAX_TURNS): Turn[] {
+  return history.length > max ? [history[0]!, ...history.slice(history.length - max + 1)] : history
+}
+export function draftTitle(history: Turn[]): string {
+  return titleOf(history.find((turn) => turn.vai === 'nguoi')?.noi_dung ?? '')
+}
 export function parseSpec(text: string): Spec {
   if (text.length > 80_000) throw new Error('spec_too_large')
   let value: unknown
   try { value = JSON.parse(text) } catch { throw new Error('invalid_json') }
-  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('invalid_json')
-  return value as Spec
+  if (!isObject(value)) throw new Error('invalid_json')
+  return value
 }
 export function readPlan(value: unknown): Plan {
   const p = value as Plan
@@ -71,8 +109,101 @@ export function readPlan(value: unknown): Plan {
   if (p.ok && (!p.bang || !p.xem_truoc || !Array.isArray(p.thao_tac))) throw new Error('invalid_response')
   return p
 }
+/** Trả lời của /api/sinh/tu-van → lời trợ lý và kết quả kiểm thử (null khi chưa có, như dạng "hoi" với ok = null). */
+export function readAdvice(value: unknown): { advice: Advice; plan: Plan | null } {
+  if (!isObject(value)) throw new Error('invalid_response')
+  const d = value
+  const message = str(d.loi_nhan).trim() ? str(d.loi_nhan) : str(d.giai_thich)
+  if (!message.trim() || (d.dac_ta != null && !isObject(d.dac_ta))) throw new Error('invalid_response')
+  const spec = isObject(d.dac_ta) ? d.dac_ta : null
+  if (spec) parseSpec(JSON.stringify(spec, null, 2))
+  const s = isObject(d.tom_tat) ? d.tom_tat : null
+  return {
+    plan: typeof d.ok === 'boolean' ? readPlan(d) : null,
+    advice: {
+      loi_nhan: message,
+      lua_chon: objects(d.lua_chon).map((c) => ({ nhan: str(c.nhan).trim(), gia_tri: str(c.gia_tri) }))
+        .filter((c) => c.nhan).slice(0, 4),
+      goi_y: texts(d.goi_y), cau_hoi: texts(d.cau_hoi), chua_ho_tro: texts(d.chua_ho_tro),
+      tom_tat: s && { muc_dich: str(s.muc_dich), ai_nhap: str(s.ai_nhap), ai_xem: str(s.ai_xem),
+        thong_tin: texts(s.thong_tin), bao_cao: texts(s.bao_cao), mau_in: texts(s.mau_in) },
+      thay_doi: texts(d.thay_doi),
+      du_lieu_mau: objects(d.du_lieu_mau),
+      da_co: objects(d.da_co).map((e) => ({ loai: str(e.loai), ten: str(e.ten), nhan: str(e.nhan) || str(e.ten),
+        duong_dan: internalPath(e.duong_dan) })).filter((e) => e.nhan && e.duong_dan),
+      buoc: objects(d.buoc).map((b) => ({ cong_cu: str(b.cong_cu), tom_tat: str(b.tom_tat).trim() }))
+        .filter((b) => b.tom_tat),
+      dac_ta: spec,
+    },
+  }
+}
+export function readDrafts(value: unknown): DraftItem[] {
+  if (!isObject(value) || value.ok !== true || !Array.isArray(value.nhap)) throw new Error('invalid_response')
+  return objects(value.nhap).filter((d) => str(d.id)).map((d) => ({
+    id: str(d.id), tieu_de: str(d.tieu_de), cap_nhat: str(d.cap_nhat), bang: str(d.bang) || null,
+  }))
+}
+export function readDraft(value: unknown) {
+  const d = isObject(value) && value.ok === true && isObject(value.nhap) ? value.nhap : null
+  if (!d || !str(d.id) || !Array.isArray(d.lich_su) || !d.lich_su.length || !d.lich_su.every(isTurn)
+    || (d.dac_ta != null && !isObject(d.dac_ta))) throw new Error('invalid_response')
+  return { id: str(d.id), lich_su: trimHistory(d.lich_su as Turn[]), dac_ta: isObject(d.dac_ta) ? d.dac_ta : null }
+}
+
+// Xem trước bằng du_lieu_mau (dòng giả máy chủ sinh): ô của đặc tả và báo cáo mẫu tính như /sinh (bao-cao.js)
+export interface Column { ten: string; nhan: string; kieu: string; lua_chon: string[] }
+export function specColumns(spec: Spec | null, lang: string): Column[] {
+  return objects(spec?.cot).filter((c) => str(c.ten)).map((c) => ({
+    ten: str(c.ten), nhan: label(c.nhan, lang) || str(c.ten), kieu: str(c.kieu), lua_chon: texts(c.lua_chon),
+  }))
+}
+const count = (v: unknown) => Array.isArray(v) ? v.length : 0
+/** Tham số của câu hỏi lại trước khi tạo: tên ứng dụng, số ô, số báo cáo, số mẫu in. */
+export function createSummary(spec: Spec | null, lang: string) {
+  return { name: label(spec?.nhan, lang) || str(spec?.bang), fields: count(spec?.cot), reports: count(spec?.bao_cao),
+    prints: count(spec?.mau_in) }
+}
+// Giá trị phep_tinh của đặc tả (đếm, tổng, trung bình), viết bằng \u như bao-cao.js vì test i18n coi chuỗi có dấu
+// trong mã là chữ giao diện chưa dịch
+const OPS: Record<string, 'count' | 'sum' | 'avg'> = {
+  '\u0111\u1ebfm': 'count', 't\u1ed5ng': 'sum', 'trung b\u00ecnh': 'avg',
+}
+export interface SampleReport { ten: string; rows: { nhan: string; giaTri: number }[]; max: number }
+/** Mỗi báo cáo của đặc tả → nhóm và giá trị tính trên dòng mẫu: nhóm lựa chọn theo thứ tự lua_chon (kể cả nhóm 0),
+ *  nhóm ngày gộp theo tháng MM/YYYY tăng dần; báo cáo trỏ tới ô không có hay phép tính lạ thì bỏ qua. */
+export function sampleReports(spec: Spec | null, rows: Record<string, unknown>[], lang: string): SampleReport[] {
+  const columns = new Map(specColumns(spec, lang).map((c) => [c.ten, c]))
+  const out: SampleReport[] = []
+  for (const r of objects(spec?.bao_cao)) {
+    const group = columns.get(str(r.nhom))
+    const op = OPS[str(r.phep_tinh).normalize('NFC')]
+    const field = str(r.cot_so)
+    if (!group || !op || (op !== 'count' && !columns.has(field))) continue
+    const month = group.kieu === 'ngay' || group.kieu === 'ngay_gio'
+    const groups = new Map<string, number[]>(group.kieu === 'mot_lua_chon' ? group.lua_chon.map((v) => [v, []]) : [])
+    for (const row of rows) {
+      const raw = row[group.ten]
+      if (raw === null || raw === undefined || raw === '') continue
+      const key = month ? /^\d{4}-\d{2}/.exec(String(raw))?.[0] : String(raw)
+      const x = op === 'count' ? 1 : typeof row[field] === 'number' ? row[field] as number : Number.NaN
+      if (!key || !Number.isFinite(x)) continue
+      groups.set(key, [...groups.get(key) ?? [], x])
+    }
+    const keys = [...groups.keys()]
+    if (month) keys.sort()
+    const values = keys.map((k) => {
+      const xs = groups.get(k)!
+      const sum = xs.reduce((a, b) => a + b, 0)
+      const value = op === 'count' ? xs.length : op === 'sum' ? sum : xs.length ? sum / xs.length : 0
+      return { nhan: month ? `${k.slice(5, 7)}/${k.slice(0, 4)}` : k, giaTri: Math.round(value * 100) / 100 }
+    })
+    out.push({ ten: str(r.ten) || group.nhan, rows: values, max: Math.max(0, ...values.map((x) => x.giaTri)) })
+  }
+  return out
+}
+
 export const SINH_ERRORS = [
-  'invalid_json', 'spec_too_large', 'history_limit', 'message_limit', 'invalid_response', 'network',
+  'invalid_json', 'spec_too_large', 'message_limit', 'invalid_response', 'network',
   'session', 'forbidden', 'blocked', 'rate_limited', 'unavailable', 'ai_unavailable', 'ai_timeout',
   'rest_unavailable', 'cancelled', 'timeout', 'create_unknown', 'invalid_request',
 ] as const
@@ -95,6 +226,10 @@ export function createSinhBuilder(state: BuilderState, request: BuilderTransport
   let generation = 0
   let controller: AbortController | null = null
   let checked = ''
+  // Nháp: lưu nối đuôi nhau để lượt sau dùng id của lượt trước; đổi tài khoản (reset) thì bỏ mọi việc nháp đang chờ
+  let epoch = 0
+  let saving: Promise<void> = Promise.resolve()
+  const quiet = () => AbortSignal.timeout(30_000)
   const identity = () => `${state.draft}\n${state.description}`
   function invalidate() { checked = ''; state.accepted = false; state.plan = null; state.error = '' }
   function edit(text: string) {
@@ -109,6 +244,12 @@ export function createSinhBuilder(state: BuilderState, request: BuilderTransport
     controller = null
     state.busy = null
     if (!dispose) state.error = 'cancelled'
+  }
+  function reset() {
+    cancel(true)
+    epoch++
+    checked = ''
+    Object.assign(state, newSinhBuilder())
   }
   async function run(kind: NonNullable<BuilderState['busy']>, task: (signal: AbortSignal) => Promise<void>) {
     if (state.busy || state.created || state.uncertain) return
@@ -137,31 +278,50 @@ export function createSinhBuilder(state: BuilderState, request: BuilderTransport
   function accept() {
     if (!state.busy && state.plan?.ok && checked === identity()) state.accepted = true
   }
+  // Lưu nháp không chặn hội thoại: lỗi chỉ đặt draftError để trang báo nhẹ
+  function persist() {
+    const mine = epoch
+    saving = saving.then(async () => {
+      if (mine !== epoch || !state.history.length) return
+      let spec: Spec | null = null
+      try { if (state.draft) spec = parseSpec(state.draft) } catch { /* đặc tả đang sửa dở: lưu hội thoại thôi */ }
+      try {
+        const data = await request('/rest/v1/rpc/nhap_luu', {
+          id: state.draftId, tieu_de: draftTitle(state.history), lich_su: trimHistory(state.history), dac_ta: spec,
+          bang: state.created ? state.plan?.bang ?? null : null,
+        }, quiet()) as { ok?: unknown; id?: unknown; loi?: { ma?: unknown }[] }
+        if (mine !== epoch) return
+        if (data?.ok === true && typeof data.id === 'string') {
+          state.draftId = data.id
+          state.draftError = ''
+        } else state.draftError = data?.loi?.[0]?.ma === 'qua_han_muc' ? 'full' : 'save'
+      } catch { if (mine === epoch) state.draftError = 'save' }
+    })
+    return saving
+  }
   async function consult(message: string) {
     const text = message.trim()
     if (!text || text.length > 4000) { state.error = 'message_limit'; return }
-    if (state.history.length + 2 > 20) { state.error = 'history_limit'; return }
     let spec: Spec | null = null
     try { if (state.draft) spec = parseSpec(state.draft) }
     catch (e) { state.error = (e as Error).message; return }
+    let done = false
     await run('advice', async (signal) => {
       const history: Turn[] = [...state.history, { vai: 'nguoi', noi_dung: text }]
       invalidate()
-      const data = await request('/api/sinh/tu-van', { lich_su: history, dac_ta: spec }, signal) as Advice
+      const data = await request('/api/sinh/tu-van', { lich_su: trimHistory(history), dac_ta: spec }, signal)
       if (!alive(signal)) return
-      const plan = readPlan(data)
-      if (typeof data.giai_thich !== 'string' || !data.giai_thich.trim()
-        || !data.dac_ta || typeof data.dac_ta !== 'object' || Array.isArray(data.dac_ta)
-        || !(['goi_y', 'cau_hoi', 'chua_ho_tro'] as const).every((k) => Array.isArray(data[k])
-          && data[k].every((x: unknown) => typeof x === 'string'))) throw new Error('invalid_response')
-      parseSpec(JSON.stringify(data.dac_ta, null, 2))
-      state.description = text
-      state.history = [...history, { vai: 'tro_ly', noi_dung: data.giai_thich.slice(0, 4000) }]
-      state.advice = data
-      state.draft = JSON.stringify(data.dac_ta, null, 2)
+      const { advice, plan } = readAdvice(data)
+      // mo_ta gửi rpc/tao là lời đầu tiên: lời sau thường chỉ là một lựa chọn ("Đồng ý")
+      state.description = history.find((turn) => turn.vai === 'nguoi')!.noi_dung
+      state.history = [...history, { vai: 'tro_ly', noi_dung: advice.loi_nhan.slice(0, 4000) }]
+      state.advice = advice
+      if (advice.dac_ta) state.draft = JSON.stringify(advice.dac_ta, null, 2)
       state.plan = plan
-      checked = plan.ok ? identity() : ''
+      checked = plan?.ok ? identity() : ''
+      done = true
     })
+    if (done) void persist()
   }
   async function preview() {
     let spec: Spec
@@ -192,6 +352,44 @@ export function createSinhBuilder(state: BuilderState, request: BuilderTransport
         state.created = path
       }
     })
+    if (state.created) void persist()
   }
-  return { consult, preview, create, accept, edit, cancel }
+  async function listDrafts() {
+    const mine = epoch
+    try {
+      const drafts = readDrafts(await request('/rest/v1/rpc/nhap_ds', {}, quiet()))
+      if (mine === epoch) state.drafts = drafts
+    } catch { if (mine === epoch) state.draftError = 'list' }
+  }
+  async function openDraft(id: string) {
+    let opened = false
+    await run('open', async (signal) => {
+      const data = await request('/rest/v1/rpc/nhap_doc', { id }, signal)
+      if (!alive(signal)) return
+      const draft = readDraft(data)
+      invalidate()
+      state.advice = null
+      state.history = draft.lich_su
+      state.description = draft.lich_su.find((turn) => turn.vai === 'nguoi')?.noi_dung ?? ''
+      state.draft = draft.dac_ta ? JSON.stringify(draft.dac_ta, null, 2) : ''
+      state.draftId = draft.id
+      opened = true
+    })
+    if (opened && state.draft) await preview() // dựng lại biểu mẫu xem trước bằng kiểm thử thật
+  }
+  async function deleteDraft(id: string) {
+    const mine = epoch
+    try {
+      const data = await request('/rest/v1/rpc/nhap_xoa', { id }, quiet()) as { ok?: unknown }
+      if (mine !== epoch) return
+      if (data?.ok !== true) throw new Error('delete')
+      state.drafts = state.drafts.filter((d) => d.id !== id)
+      if (state.draftId === id) state.draftId = null
+      state.draftError = ''
+    } catch { if (mine === epoch) state.draftError = 'delete' }
+  }
+  return {
+    consult, preview, create, accept, edit, cancel, reset, listDrafts, openDraft, deleteDraft,
+    saved: () => saving,
+  }
 }
