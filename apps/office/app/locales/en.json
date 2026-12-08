@@ -2072,7 +2072,7 @@
     "recheck": "Validate and preview again",
     "accept": "Create app",
     "beforeCreate": "Operations to run",
-    "shared": "The app structure is shared across tenants; each tenant only sees and enters its own data. Editing an app after creation is not supported yet.",
+    "shared": "The app structure is shared by all units; each unit only sees and enters its own data. After creating it, you can change the app with \"Edit this app\" at the top of this page.",
     "sql": "View proposed commands (read-only)",
     "create": "Yes, create it",
     "success": "App created",
@@ -2095,7 +2095,10 @@
       "cancelled": "Stopped waiting. Late responses will not change the current draft.",
       "timeout": "The response took too long. Your content is preserved; you can try again.",
       "create_unknown": "It is unclear whether the app was created. Check the app list before creating again; this page will not retry automatically.",
-      "invalid_request": "The request is invalid. Check its content and limits, then try again."
+      "invalid_request": "The request is invalid. Check its content and limits, then try again.",
+      "app_missing": "This app cannot be opened for editing: it may have been removed or was not created by your unit.",
+      "save_unknown": "It is unclear whether the changes were saved. Open the app to check before saving again; the page will not resend automatically.",
+      "remove_unknown": "It is unclear whether the app was removed. Check the app list; the page will not resend automatically."
     },
     "planError": {
       "tat": "App creation is disabled. The operator must enable it before use.",
@@ -2112,7 +2115,15 @@
       "csdl_tu_choi": "The database rejected the request. Contact the operator.",
       "ten_trung": "Two fields share a technical name. Rename one of them.",
       "other": "The specification was rejected. Adjust it and validate again.",
-      "ky_tu_la": "The content contains unsupported characters. Remove control characters and validate again."
+      "ky_tu_la": "The content contains unsupported characters. Remove control characters and validate again.",
+      "khong_sua_duoc": "This change would break data already entered (for example changing a field type, removing or renaming a choice, removing a field with data). Ask the assistant for another way, such as a new field.",
+      "khong_xoa_duoc": "Cannot remove yet: another unit has entered data in this app, or another app links to it.",
+      "khong_ap_dung": "An input rule does not apply to this kind of field (for example a number limit on a text field).",
+      "ngoai_khoang": "The minimum is above the maximum, or the default value is outside the limits.",
+      "bang_khong_co": "The linked app does not exist or was not created by your unit.",
+      "vai_trung": "Two approval steps cannot use the same role.",
+      "xac_nhan_sai": "The typed name does not match the app name.",
+      "khong_co": "This app is not among the apps your unit created."
     },
     "resultUnknown": "Creation result unknown",
     "acceptHint": "This button turns on once the assistant has proposed an app and the test form is shown.",
@@ -2149,6 +2160,29 @@
       "full": "You already have 20 drafts, so this conversation is not saved. Next time, delete some old drafts.",
       "list": "Saved conversations could not be loaded.",
       "delete": "The draft could not be deleted. Try again later."
+    },
+    "apps": "Apps your unit created",
+    "edit": "Edit this app",
+    "editNamed": "Edit the app “{name}”",
+    "editing": "Editing the app “{name}”",
+    "editHint": "Tell the assistant what to change, for example add a field, add a choice or add an approval step. Data already entered is kept; the assistant explains anything that cannot change and suggests another way.",
+    "leaveEdit": "Stop editing",
+    "save": "Save changes",
+    "confirmSave": "Save changes to “{name}”: {fields} fields, {reports} reports and {prints} print templates?",
+    "saveNow": "Yes, save now",
+    "sharedEdit": "Changes apply to every unit using this app; data already entered is kept.",
+    "saving": "Saving changes. Please wait for the result and do not send the request again.",
+    "removing": "Removing the app. Please wait for the result.",
+    "saved": "Changes saved",
+    "savedHint": "Open the app to use the new form. Test entries in the preview are not carried over.",
+    "notSaved": "Changes not saved",
+    "remove": {
+      "title": "Remove app",
+      "hint": "Removing deletes the app with all data your unit entered, its reports and print templates; this cannot be undone. It only works when no other unit has entered data and no other app links to it.",
+      "label": "Type the name “{name}” exactly to confirm",
+      "button": "Remove the app",
+      "done": "Removed the app “{name}”",
+      "doneHint": "The app and its data are gone. You can create a new app at any time."
     }
   },
   "sessionSync": {

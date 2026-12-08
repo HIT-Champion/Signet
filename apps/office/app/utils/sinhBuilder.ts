@@ -16,6 +16,8 @@
 
 // #637, #661: trạng thái thuần, dùng cùng đường gọi cho trang và test. Hội thoại không lưu vào trình duyệt; bản nháp
 // lưu ở máy chủ qua rpc/nhap_* (sinh_tao, chỉ đúng người, đúng đơn vị trong token thấy).
+// #662: chế độ sửa ứng dụng đơn vị đã tạo (rpc/dac_ta đọc, rpc/sua xem trước và lưu, rpc/xoa gỡ); trao đổi sửa không
+// lưu nháp (nháp có bang là ứng dụng đã tạo).
 import { titleOf } from './chatHistory.ts'
 
 export type Spec = Record<string, unknown>
@@ -50,6 +52,7 @@ export interface Advice {
   dac_ta: Spec | null
 }
 export interface DraftItem { id: string; tieu_de: string; cap_nhat: string; bang: string | null }
+export interface CreatedApp { bang: string; nhan: string }
 export interface BuilderState {
   history: Turn[]
   draft: string
@@ -57,17 +60,23 @@ export interface BuilderState {
   advice: Advice | null
   plan: Plan | null
   accepted: boolean
-  busy: 'advice' | 'preview' | 'create' | 'open' | null
+  busy: 'advice' | 'preview' | 'create' | 'open' | 'remove' | null
   error: string
   created: string
   uncertain: boolean
   draftId: string | null
   drafts: DraftItem[]
   draftError: '' | 'save' | 'full' | 'list' | 'delete'
+  apps: CreatedApp[]
+  editing: string | null // bảng đang sửa
+  editName: string // nhan.vi của bản đang chạy: tên phải gõ lại khi gỡ
+  removed: string // tên ứng dụng vừa gỡ
+  removeError: string // mã lỗi của rpc/xoa
 }
 export const newSinhBuilder = (): BuilderState => ({
   history: [], draft: '', description: '', advice: null, plan: null, accepted: false,
   busy: null, error: '', created: '', uncertain: false, draftId: null, drafts: [], draftError: '',
+  apps: [], editing: null, editName: '', removed: '', removeError: '',
 })
 export const MAX_TURNS = 40
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
@@ -78,9 +87,9 @@ const label = (v: unknown, lang: string) => isObject(v) ? str(v[lang]) || str(v.
 const isTurn = (v: unknown): v is Turn => isObject(v) && (v.vai === 'nguoi' || v.vai === 'tro_ly')
   && typeof v.noi_dung === 'string'
 export function canCreateSinh(role: string | null | undefined) { return role === 'tenant_admin' }
+const TABLE = /^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$/
 export function sinhPath(value: unknown, table: unknown): string {
-  return typeof table === 'string' && /^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$/.test(table)
-    && value === `/sinh/#/${table}` ? value : ''
+  return typeof table === 'string' && TABLE.test(table) && value === `/sinh/#/${table}` ? value : ''
 }
 /** Đường nội bộ tương đối ("/sinh/#/…", "/nghi-phep"); URL ngoài, "//máy", "javascript:" thành rỗng. */
 export function internalPath(value: unknown): string {
@@ -143,6 +152,12 @@ export function readDrafts(value: unknown): DraftItem[] {
     id: str(d.id), tieu_de: str(d.tieu_de), cap_nhat: str(d.cap_nhat), bang: str(d.bang) || null,
   }))
 }
+/** rpc/da_tao: ứng dụng đơn vị đã tạo còn tồn tại; tên bảng sai luật thì bỏ. */
+export function readApps(value: unknown): CreatedApp[] {
+  if (!isObject(value) || value.ok !== true || !Array.isArray(value.bang)) throw new Error('invalid_response')
+  return objects(value.bang).filter((a) => TABLE.test(str(a.bang)))
+    .map((a) => ({ bang: str(a.bang), nhan: str(a.nhan) || str(a.bang) }))
+}
 export function readDraft(value: unknown) {
   const d = isObject(value) && value.ok === true && isObject(value.nhap) ? value.nhap : null
   if (!d || !str(d.id) || !Array.isArray(d.lich_su) || !d.lich_su.length || !d.lich_su.every(isTurn)
@@ -175,7 +190,9 @@ export function sampleReports(spec: Spec | null, rows: Record<string, unknown>[]
   const columns = new Map(specColumns(spec, lang).map((c) => [c.ten, c]))
   const out: SampleReport[] = []
   for (const r of objects(spec?.bao_cao)) {
-    const group = columns.get(str(r.nhom))
+    // ô máy chủ tự thêm (trạng thái duyệt, #664) không có trong đặc tả nhưng có trong dòng mẫu: nhóm theo giá trị
+    const group = columns.get(str(r.nhom)) ?? (rows.some((row) => row[str(r.nhom)] != null)
+      ? { ten: str(r.nhom), nhan: str(r.nhom), kieu: '', lua_chon: [] } : undefined)
     const op = OPS[str(r.phep_tinh).normalize('NFC')]
     const field = str(r.cot_so)
     if (!group || !op || (op !== 'count' && !columns.has(field))) continue
@@ -206,6 +223,7 @@ export const SINH_ERRORS = [
   'invalid_json', 'spec_too_large', 'message_limit', 'invalid_response', 'network',
   'session', 'forbidden', 'blocked', 'rate_limited', 'unavailable', 'ai_unavailable', 'ai_timeout',
   'rest_unavailable', 'cancelled', 'timeout', 'create_unknown', 'invalid_request',
+  'app_missing', 'save_unknown', 'remove_unknown',
 ] as const
 export function sinhError(code: string): string {
   return (SINH_ERRORS as readonly string[]).includes(code) ? code : 'unavailable'
@@ -232,13 +250,15 @@ export function createSinhBuilder(state: BuilderState, request: BuilderTransport
   const quiet = () => AbortSignal.timeout(30_000)
   const identity = () => `${state.draft}\n${state.description}`
   function invalidate() { checked = ''; state.accepted = false; state.plan = null; state.error = '' }
+  const done = () => !!(state.created || state.uncertain || state.removed)
   function edit(text: string) {
-    if (state.busy || state.created || state.uncertain) return
+    if (state.busy || done()) return
     state.draft = text
     invalidate()
   }
   function cancel(dispose = false) {
-    if (state.busy === 'create' && !dispose) return // không khẳng định hủy được giao dịch đã gửi tới máy chủ
+    // không khẳng định hủy được giao dịch đã gửi tới máy chủ
+    if ((state.busy === 'create' || state.busy === 'remove') && !dispose) return
     generation++
     controller?.abort()
     controller = null
@@ -252,7 +272,7 @@ export function createSinhBuilder(state: BuilderState, request: BuilderTransport
     Object.assign(state, newSinhBuilder())
   }
   async function run(kind: NonNullable<BuilderState['busy']>, task: (signal: AbortSignal) => Promise<void>) {
-    if (state.busy || state.created || state.uncertain) return
+    if (state.busy || done()) return
     const current = ++generation
     const abort = new AbortController()
     controller = abort
@@ -265,8 +285,9 @@ export function createSinhBuilder(state: BuilderState, request: BuilderTransport
     catch (e) {
       if (current !== generation) return
       const definitive = ['session', 'forbidden', 'blocked', 'rate_limited', 'invalid_request']
-      if (kind === 'create' && (timeout || !definitive.includes(e instanceof Error ? e.message : ''))) {
-        state.error = 'create_unknown'
+      if ((kind === 'create' || kind === 'remove')
+        && (timeout || !definitive.includes(e instanceof Error ? e.message : ''))) {
+        state.error = kind === 'remove' ? 'remove_unknown' : state.editing ? 'save_unknown' : 'create_unknown'
         state.uncertain = true
       } else state.error = timeout ? 'timeout' : sinhError(e instanceof Error ? e.message : '')
     } finally {
@@ -281,6 +302,7 @@ export function createSinhBuilder(state: BuilderState, request: BuilderTransport
   // Lưu nháp không chặn hội thoại: lỗi chỉ đặt draftError để trang báo nhẹ
   function persist() {
     const mine = epoch
+    if (state.editing) return saving
     saving = saving.then(async () => {
       if (mine !== epoch || !state.history.length) return
       let spec: Spec | null = null
@@ -299,6 +321,12 @@ export function createSinhBuilder(state: BuilderState, request: BuilderTransport
     })
     return saving
   }
+  // Tạo mới qua rpc/tao; chế độ sửa qua rpc/sua với bảng đang sửa (cùng dạng trả lời)
+  function target(spec: Spec, thu: boolean): [string, unknown] {
+    return state.editing
+      ? ['/rest/v1/rpc/sua', { bang: state.editing, dac_ta: spec, mo_ta: state.description, thu }]
+      : ['/rest/v1/rpc/tao', { dac_ta: spec, mo_ta: state.description, thu }]
+  }
   async function consult(message: string) {
     const text = message.trim()
     if (!text || text.length > 4000) { state.error = 'message_limit'; return }
@@ -309,7 +337,9 @@ export function createSinhBuilder(state: BuilderState, request: BuilderTransport
     await run('advice', async (signal) => {
       const history: Turn[] = [...state.history, { vai: 'nguoi', noi_dung: text }]
       invalidate()
-      const data = await request('/api/sinh/tu-van', { lich_su: trimHistory(history), dac_ta: spec }, signal)
+      const data = await request('/api/sinh/tu-van', {
+        lich_su: trimHistory(history), dac_ta: spec, ...state.editing ? { bang: state.editing } : {},
+      }, signal)
       if (!alive(signal)) return
       const { advice, plan } = readAdvice(data)
       // mo_ta gửi rpc/tao là lời đầu tiên: lời sau thường chỉ là một lựa chọn ("Đồng ý")
@@ -328,8 +358,7 @@ export function createSinhBuilder(state: BuilderState, request: BuilderTransport
     try { spec = parseSpec(state.draft) } catch (e) { state.error = (e as Error).message; return }
     await run('preview', async (signal) => {
       invalidate()
-      const data = await request('/rest/v1/rpc/tao',
-        { dac_ta: spec, mo_ta: state.description, thu: true }, signal)
+      const data = await request(...target(spec, true), signal)
       if (!alive(signal)) return
       state.plan = readPlan(data)
       checked = state.plan.ok ? identity() : ''
@@ -339,8 +368,7 @@ export function createSinhBuilder(state: BuilderState, request: BuilderTransport
     if (!state.accepted || !state.plan?.ok || checked !== identity()) return
     const spec = parseSpec(state.draft)
     await run('create', async (signal) => {
-      const data = await request('/rest/v1/rpc/tao',
-        { dac_ta: spec, mo_ta: state.description, thu: false }, signal)
+      const data = await request(...target(spec, false), signal)
       if (!alive(signal)) return
       const plan = readPlan(data)
       state.plan = plan
@@ -373,9 +401,48 @@ export function createSinhBuilder(state: BuilderState, request: BuilderTransport
       state.description = draft.lich_su.find((turn) => turn.vai === 'nguoi')?.noi_dung ?? ''
       state.draft = draft.dac_ta ? JSON.stringify(draft.dac_ta, null, 2) : ''
       state.draftId = draft.id
+      state.editing = null
       opened = true
     })
     if (opened && state.draft) await preview() // dựng lại biểu mẫu xem trước bằng kiểm thử thật
+  }
+  async function listApps() {
+    const mine = epoch
+    try {
+      const apps = readApps(await request('/rest/v1/rpc/da_tao', {}, quiet()))
+      if (mine === epoch) state.apps = apps
+    } catch { /* chỉ để mở nhanh; lỗi thì không hiện danh sách */ }
+  }
+  /** Chế độ sửa: đọc bản đang chạy (rpc/dac_ta) thành đặc tả hiện tại, rồi xem trước bằng rpc/sua. */
+  async function editApp(bang: string) {
+    let opened = false
+    await run('open', async (signal) => {
+      const data = await request('/rest/v1/rpc/dac_ta', { bang }, signal) as { ok?: unknown; dac_ta?: unknown }
+      if (!alive(signal)) return
+      if (data?.ok !== true) throw new Error('app_missing')
+      if (!isObject(data.dac_ta)) throw new Error('invalid_response')
+      invalidate()
+      Object.assign(state, { advice: null, history: [], description: '', draftId: null, removeError: '' })
+      state.draft = JSON.stringify(data.dac_ta, null, 2)
+      state.editing = bang
+      state.editName = label(data.dac_ta.nhan, 'vi')
+      opened = true
+    })
+    if (opened) await preview()
+  }
+  /** Gỡ ứng dụng đang sửa: rpc/xoa cần tên gõ lại đúng nhan.vi; lỗi của hàm (khong_xoa_duoc…) vào removeError. */
+  async function remove(confirmation: string) {
+    const bang = state.editing
+    const name = confirmation.trim()
+    if (!bang || !name || name !== state.editName) return
+    await run('remove', async (signal) => {
+      state.removeError = ''
+      const data = await request('/rest/v1/rpc/xoa', { bang, xac_nhan: name }, signal)
+      if (!alive(signal)) return
+      const result = readPlan({ ...data as object, bang, xem_truoc: {}, thao_tac: [] })
+      if (result.ok) state.removed = name
+      else state.removeError = result.loi[0]?.ma ?? 'other'
+    })
   }
   async function deleteDraft(id: string) {
     const mine = epoch
@@ -389,7 +456,8 @@ export function createSinhBuilder(state: BuilderState, request: BuilderTransport
     } catch { if (mine === epoch) state.draftError = 'delete' }
   }
   return {
-    consult, preview, create, accept, edit, cancel, reset, listDrafts, openDraft, deleteDraft,
+    consult, preview, create, accept, edit, cancel, reset, listDrafts, openDraft, deleteDraft, listApps, editApp,
+    remove,
     saved: () => saving,
   }
 }

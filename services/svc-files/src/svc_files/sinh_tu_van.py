@@ -17,11 +17,16 @@
 """Tư vấn tạo ứng dụng sinh từ lời mô tả (#637, #661): POST /api/sinh/tu-van, chỉ quản trị đơn vị.
 
 Trợ lý kiểu agentic (#661): mỗi lượt người dùng, mô hình trả từng bước một đối tượng JSON theo ``STEP`` (schema phẳng,
-chạy được với Ollama và máy chủ trung gian bỏ ``response_format``): gọi một trong ba công cụ chỉ đọc
-(``ung_dung_da_co``, ``tim_mau``, ``kiem_thu``; tham số kiểm ở đây, chạy bằng token người gọi) hoặc trả lời người dùng
+chạy được với Ollama và máy chủ trung gian bỏ ``response_format``): gọi một trong bốn công cụ chỉ đọc
+(``ung_dung_da_co``, ``tim_mau``, ``kiem_thu``, ``doc_ung_dung``; tham số kiểm ở đây, chạy bằng token người gọi) hoặc
+trả lời người dùng
 ở một trong bốn dạng (hỏi một câu kèm lựa chọn, đề xuất, báo thay đổi, cách làm tạm). Tối đa ``MAX_STEPS`` bước công cụ
 trong ngân sách ``BUDGET_S``; mô hình hai lần liền trả sai dạng thì lùi về đường một lần gọi cũ (``advise``, đầu ra
 ``FORMAT``). Thẻ tóm tắt, danh sách thay đổi, dữ liệu mẫu do máy chủ dựng (``sinh_tro_ly.py``).
+
+Chế độ sửa (#662): yêu cầu có ``bang`` thì máy chủ đọc bản đang chạy (``sinh_tao.dac_ta``, bảng đơn vị khác thì trả lời
+ngay bằng lỗi của hàm), dặn mô hình điều ``sinh_tao.sua`` được và không được đổi, kiểm thử bằng ``rpc/sua`` với
+``thu = true`` thay cho ``rpc/tao``, và ``thay_doi`` so với bản đang chạy.
 
 Mô hình không có quyền gì: svc-files gọi hàm CSDL ``sinh_tao.tao`` ở chế độ xem trước (``thu = true``, chạy thật rồi
 hủy) qua PostgREST bằng chính token người gọi, có lỗi thì cho mô hình sửa một lần. Tạo thật do trang gọi
@@ -45,7 +50,7 @@ from pydantic import BaseModel, Field
 from .assist.ai import AiClient
 from .auth import Principal
 from .hasura import HasuraClient, HasuraError
-from .sinh_tro_ly import MAU, du_lieu_mau, gan_voi, thay_doi, tim_mau, tom_tat
+from .sinh_tro_ly import MAU, _nhan, du_lieu_mau, gan_voi, thay_doi, tim_mau, tom_tat
 from .unit_ai import UnitAi, unit_scope
 
 log = logging.getLogger("svc_files")
@@ -55,14 +60,18 @@ MAX_SPEC_CHARS = 80_000     # đặc tả gửi lại mô hình; 3 mẫu in 20 0
 OPTIONS: dict[str, Any] = {"temperature": 0.2, "num_ctx": 8192, "num_predict": 3000, "seed": 7}
 # vòng lặp đưa thêm kết quả công cụ (tới 3 mẫu kèm đặc tả) vào lời nhắc: 8192 token của Ollama không đủ chỗ
 AGENT_OPTIONS: dict[str, Any] = {**OPTIONS, "num_ctx": 16384}
-KIEU = ["chu_ngan", "chu_dai", "so_nguyen", "so_thuc", "dung_sai", "ngay", "ngay_gio", "mot_lua_chon"]
+KIEU = ["chu_ngan", "chu_dai", "so_nguyen", "so_thuc", "dung_sai", "ngay", "ngay_gio", "mot_lua_chon",
+        "nhieu_lua_chon", "lien_ket"]
 # Lỗi không do đặc tả: mô hình sửa cũng vô ích
-NOT_THE_SPEC = {"tat", "qua_han_muc", "thieu_don_vi", "csdl_tu_choi"}
+NOT_THE_SPEC = {"tat", "qua_han_muc", "thieu_don_vi", "csdl_tu_choi", "khong_co"}
 MAX_STEPS = 4               # bước công cụ mỗi lượt người dùng
 LOW_S = 20.0                # còn ít hơn thì không gọi công cụ, không sửa đặc tả nữa
 # Công cụ chỉ đọc → luật tham số (báo lại cho mô hình khi gọi sai)
 CONG_CU = {"ung_dung_da_co": "tu_khoa là chữ hoặc null", "tim_mau": "tu_khoa là chữ, không rỗng",
-           "kiem_thu": f"dac_ta là một đặc tả đầy đủ, tối đa {MAX_SPEC_CHARS} ký tự"}
+           "kiem_thu": f"dac_ta là một đặc tả đầy đủ, tối đa {MAX_SPEC_CHARS} ký tự",
+           "doc_ung_dung": "bang là tên (ten) một ứng dụng đơn vị đã tạo, hoặc null khi đang sửa một ứng dụng"}
+# Tên bảng như sinh_khung.tao_kiem_ten (migration 1792281604800_sinh_tao)
+TEN_BANG = r"^[a-z][a-z0-9]*(_[a-z0-9]+)*$"
 DANG = ["hoi", "de_xuat", "bao_thay_doi", "cach_tam"]
 DONG_Y = [{"nhan": "Đồng ý", "gia_tri": "dong_y"}, {"nhan": "Không", "gia_tri": "khong"}]
 # Đúng CHECK của core.apps.path (như appHref của apps/office/app/utils/apps.ts): chỉ đường như vậy mới thành liên kết
@@ -80,6 +89,7 @@ def _null(schema: dict[str, Any]) -> dict[str, Any]:
 
 STRING, TEXTS = {"type": "string"}, {"type": "array", "items": {"type": "string"}}
 NHAN = _object({"vi": STRING, "en": STRING})
+SO = {"type": ["number", "null"]}
 DAC_TA = _object({
     "phien_ban": {"type": "integer", "enum": [1]},
     "bang": STRING,
@@ -91,12 +101,19 @@ DAC_TA = _object({
         "do_dai_toi_da": {"type": ["integer", "null"]},
         "lua_chon": {"type": ["array", "null"], "items": {"type": "string"}},
         "goi_y": {"type": ["string", "null"]},
+        # luật cột (#663): chữ, số, đúng/sai, "hom_nay", "bay_gio" hay một lựa chọn tùy kiểu
+        "mac_dinh": {"type": ["string", "number", "boolean", "null"]},
+        "toi_thieu": SO, "toi_da": SO,
+        "sau_cot": {"type": ["string", "null"]}, "bang_lien_ket": {"type": ["string", "null"]},
     })},
     "bao_cao": {"type": "array", "items": _object({
         "ten": STRING, "nhom": STRING, "phep_tinh": {"type": "string", "enum": ["đếm", "tổng", "trung bình"]},
         "cot_so": {"type": ["string", "null"]}, "kieu_hien": {"type": "string", "enum": ["bảng", "cột", "tròn"]},
     })},
     "mau_in": {"type": "array", "items": _object({"ten": STRING, "noi_dung": STRING})},
+    # duyệt một, hai bước (#664); vai kể trong KHUNG, hàm CSDL kiểm (không viết cứng vai trò văn thư ở đây,
+    # scripts/ranh_gioi_loi.py)
+    "duyet": _null(_object({"buoc": {"type": "array", "items": _object({"vai": STRING, "nhan": NHAN})}})),
 })
 FORMAT = _object({"giai_thich": STRING, "goi_y": TEXTS, "cau_hoi": TEXTS, "chua_ho_tro": TEXTS, "dac_ta": DAC_TA})
 # Một bước của vòng lặp: gốc là một đối tượng phẳng (không anyOf ở gốc), khóa không dùng của hành động kia để null
@@ -104,7 +121,7 @@ OPT_STRING = {"type": ["string", "null"]}
 STEP = _object({
     "hanh_dong": {"type": "string", "enum": ["cong_cu", "tra_loi"]},
     "cong_cu": _null({"type": "string", "enum": list(CONG_CU)}),
-    "tham_so": _null(_object({"tu_khoa": OPT_STRING, "dac_ta": _null(DAC_TA)})),
+    "tham_so": _null(_object({"tu_khoa": OPT_STRING, "dac_ta": _null(DAC_TA), "bang": OPT_STRING})),
     "dang": _null({"type": "string", "enum": DANG}),
     "loi_nhan": OPT_STRING,
     "lua_chon": _null({"type": "array", "items": _object({"nhan": STRING, "gia_tri": STRING})}),
@@ -125,19 +142,39 @@ Kiểu cột (kieu):
 - dung_sai: ô đánh dấu có/không
 - ngay: ngày; ngay_gio: ngày và giờ
 - mot_lua_chon: chọn một trong lua_chon (2–30 giá trị, mỗi giá trị là chữ hiện ra, có dấu, tối đa khoảng 20 chữ)
-bat_buoc: phải điền. khong_trung: trong một đơn vị không có hai dòng cùng giá trị (mã phiếu, số hiệu).
-Báo cáo (bao_cao, tối đa 5): nhóm theo một cột mot_lua_chon, ngay hay ngay_gio; phep_tinh đếm, tổng hay trung bình
-(tổng, trung bình cần cot_so là cột số); kieu_hien bảng, cột hay tròn.
+- nhieu_lua_chon: chọn nhiều trong lua_chon (như mot_lua_chon); bat_buoc nghĩa là chọn ít nhất một
+- lien_ket: chọn một dòng của ứng dụng khác do chính đơn vị đã tạo; bang_lien_ket là tên (ten) ứng dụng đó, lấy từ
+  ung_dung_da_co (loai "sinh"), không đoán tên
+bat_buoc: phải điền. khong_trung: trong một đơn vị không có hai dòng cùng giá trị (mã phiếu, số hiệu); không dùng cho
+dung_sai, chu_dai, nhieu_lua_chon.
+Luật của ô (tùy chọn, không dùng thì null):
+- mac_dinh: giá trị điền sẵn. chu_ngan, chu_dai: chữ; so_nguyen, so_thuc: số; dung_sai: true/false; ngay:
+  "YYYY-MM-DD" hoặc "hom_nay"; ngay_gio: chỉ "bay_gio"; mot_lua_chon: một giá trị có trong lua_chon. Không dùng cho
+  nhieu_lua_chon, lien_ket.
+- toi_thieu, toi_da: giới hạn của ô so_nguyen, so_thuc (toi_thieu ≤ toi_da; mac_dinh nằm trong giới hạn).
+- sau_cot: chỉ cho ô ngay, ngay_gio: tên (ten) một ô ngày khác mà ô này không được sớm hơn (vd den_ngay có sau_cot
+  "tu_ngay", ngày trả sau ngày mượn).
+Duyệt (duyet, tùy chọn): {"buoc": [{"vai": "...", "nhan": {"vi", "en"}}]}, 1 hoặc 2 bước theo thứ tự, hai bước khác
+vai. vai: manager (lãnh đạo phòng, trưởng bộ môn), director (lãnh đạo đơn vị: trưởng khoa, giám đốc trung tâm),
+tenant_admin (quản trị đơn vị). nhan là tên bước, vd "Trưởng khoa duyệt". Có duyet thì hệ thống tự thêm trạng thái
+(Chờ duyệt, Đã duyệt, Từ chối), ý kiến, người duyệt, lúc duyệt; người gửi không tự duyệt; dòng đã có kết quả thì
+người gửi không sửa được. Người dùng nói cần ai đó duyệt, phê duyệt, ký duyệt, cho ý kiến đồng ý thì dùng duyet; KHÔNG
+tự làm ô «Tình trạng duyệt», «Kết quả duyệt», «Ý kiến lãnh đạo». trang_thai, buoc_duyet, y_kien_duyet, nguoi_duyet,
+luc_duyet là tên dành riêng của phần duyệt, không đặt cho ô. Có duyet thì báo cáo nhóm theo trang_thai được, mẫu in
+dùng {{trang_thai}} được.
+Báo cáo (bao_cao, tối đa 5): nhóm theo một cột mot_lua_chon, ngay hay ngay_gio (không theo nhieu_lua_chon); phep_tinh
+đếm, tổng hay trung bình (tổng, trung bình cần cot_so là cột số); kieu_hien bảng, cột hay tròn.
 Mẫu in (mau_in, tối đa 3): chữ thuần, {{ten_cot}} là chỗ điền giá trị, dòng bắt đầu bằng "# " là tiêu đề.
 
-CHƯA hỗ trợ (ghi vào chua_ho_tro kèm cách làm tạm nếu có): chọn nhiều giá trị, giá trị mặc định, giới hạn min/max,
-luật ngày (ngày trả sau ngày mượn), liên kết sang bảng khác, quyền khác nhau theo vai trò, quy trình duyệt nhiều bước,
-thông báo, tệp đính kèm, trường tự tính, sửa ứng dụng đã tạo.
+CHƯA hỗ trợ (ghi vào chua_ho_tro kèm cách làm tạm nếu có): duyệt quá 2 bước hay chọn người duyệt theo từng phòng,
+quyền xem, sửa khác nhau theo vai trò (mọi người trong đơn vị cùng xem, cùng nhập), thông báo (người duyệt tự lọc
+dòng Chờ duyệt), tệp đính kèm, trường tự tính.
 
 Quy tắc của dac_ta:
 - phien_ban luôn là 1. bang và cot[].ten: chữ thường không dấu, số, dấu gạch dưới (vd muon_phong, ngay_muon), 2–30 ký
   tự, không dùng id, tenant_id, created_by, created_at, rpc; nhan.vi có dấu, nhan.en là tiếng Anh.
-- Khóa không dùng thì để null (do_dai_toi_da, lua_chon, goi_y, cot_so)."""
+- Khóa không dùng thì để null (do_dai_toi_da, lua_chon, goi_y, cot_so, mac_dinh, toi_thieu, toi_da, sau_cot,
+  bang_lien_ket, duyet)."""
 
 SYSTEM = """Bạn giúp quản trị một đơn vị (khoa, trường thành viên) của trường đại học thiết kế một ứng dụng nhập liệu
 trên Signet. Trả lời bằng tiếng Việt có dấu, ngắn gọn, dễ hiểu với người không biết lập trình.
@@ -146,7 +183,8 @@ trên Signet. Trả lời bằng tiếng Việt có dấu, ngắn gọn, dễ hi
 - Luôn trả dac_ta đầy đủ theo ý hiểu tốt nhất hiện tại. Có đặc tả hiện tại thì sửa ít nhất có thể, không bỏ cột người
   dùng đã muốn.
 
-giai_thich: mô tả ứng dụng sẽ chạy thế nào (một dòng là gì, các ô, ai thấy gì, báo cáo, mẫu in) để người dùng kiểm
+giai_thich: mô tả ứng dụng sẽ chạy thế nào (một dòng là gì, các ô, ai thấy gì, ai duyệt, báo cáo, mẫu in) để người
+dùng kiểm
 xem đúng ý chưa. cau_hoi: tối đa 3 câu khi còn chưa rõ. goi_y: tối đa 3 gợi ý thêm bớt. Không hỏi, không ghi thông
 tin cá nhân của ai."""
 
@@ -164,6 +202,8 @@ Công cụ (chỉ đọc, không tạo gì):
 - tim_mau, tham_so {"tu_khoa": "…"}: mẫu ứng dụng việc văn phòng đại học đã kiểm sẵn. Có mẫu hợp thì bắt đầu từ đặc tả
   của mẫu, sửa theo ý người dùng, ghi mã mẫu (ma) vào mau.
 - kiem_thu, tham_so {"dac_ta": {…}}: kiểm một đặc tả bằng bộ kiểm của hệ thống, trả ok và lỗi.
+- doc_ung_dung, tham_so {"bang": "…"}: đặc tả đang chạy của một ứng dụng đơn vị đã tạo (ten lấy từ ung_dung_da_co,
+  loai "sinh"), vd để xem ứng dụng định liên kết tới.
 
 Cách tư vấn, theo thứ tự: hiểu mục đích → ai nhập, ai xem → thông tin cần ghi → báo cáo, mẫu in → đề xuất → chỉnh →
 xác nhận. Điều suy ra được từ lời người dùng hay từ mẫu thì không hỏi. Mỗi lần chỉ hỏi MỘT câu, kèm 2–4 lua_chon ngắn
@@ -176,8 +216,9 @@ dang của tra_loi:
 - "bao_thay_doi": người dùng xin sửa; dac_ta đã sửa, loi_nhan nói ngắn đã đổi gì.
 - "cach_tam": người dùng cần thứ hệ thống chưa có (danh sách CHƯA hỗ trợ dưới). loi_nhan nói thật là chưa có, đề xuất
   một cách làm tạm cụ thể bằng những gì đang có và hỏi có đồng ý không; ghi thứ chưa có vào chua_ho_tro. Chỉ đưa cách
-  tạm vào dac_ta sau khi người dùng đồng ý. Ví dụ chưa có duyệt nhiều bước: thêm ô lựa chọn «Tình trạng duyệt» (Chờ
-  duyệt, Đã duyệt, Từ chối) để người duyệt cập nhật, kèm báo cáo đếm theo ô đó.
+  tạm vào dac_ta sau khi người dùng đồng ý. Ví dụ chưa có tệp đính kèm: thêm ô chữ «Đường dẫn tài liệu» để dán liên
+  kết tới tệp đã lưu. Duyệt một, hai bước, chọn nhiều, giá trị mặc định, giới hạn số, luật ngày, liên kết đã có thật
+  (phần kiểu cột, luật, duyệt dưới), không phải cách tạm.
 muc_dich, ai_nhap, ai_xem: mỗi khóa một câu ngắn khi đã biết, null khi chưa.
 
 Lời với người dùng (loi_nhan, lua_chon): tiếng Việt có dấu, ngắn, thân thiện, xưng "em", gọi "anh/chị". Không dùng chữ
@@ -187,7 +228,29 @@ kỹ thuật: không nói "bảng", "cột", "kiểu", "kiểu dữ liệu", "en
 
 """ + KHUNG + """
 - Có đặc tả hiện tại thì sửa ít nhất có thể, không bỏ ô người dùng đã muốn.
-- Tên bảng phải chưa có trên hệ thống: bộ kiểm báo bang_da_co thì đổi tên (vd thêm tên đơn vị: muon_phong_ctsv)."""
+- Tên bảng phải chưa có trên hệ thống: bộ kiểm báo bang_da_co thì đổi tên (vd thêm tên đơn vị: muon_phong_ctsv).
+- Người dùng muốn sửa hay gỡ một ứng dụng đã tạo: bảo họ bấm «Sửa ứng dụng này» ở danh sách ứng dụng đã tạo đầu trang
+  Tạo ứng dụng (khi chưa trao đổi), đừng tạo ứng dụng mới trùng."""
+
+# Chế độ sửa (#662): kiem_thu đi qua sinh_tao.sua (thu = true); điều được, không được đổi theo hàm đó (migration
+# 1792281605300_sinh_sua, 1792281605400_sinh_duyet)
+SUA = """CHẾ ĐỘ SỬA: người dùng đang sửa ứng dụng «{nhan}» (bang {bang}) đơn vị đã tạo; dữ liệu đã nhập phải giữ nguyên.
+Đặc tả đang chạy (đọc từ hệ thống): {dac_ta}
+Mọi dac_ta bạn trả là bản đầy đủ của CHÍNH ứng dụng này: giữ bang, giữ ten và kieu của mọi ô đã có, chỉ đổi điều
+người dùng xin. kiem_thu kiểm bằng phép sửa thật (chạy thử rồi hủy), tính cả dữ liệu các đơn vị đã nhập.
+Sửa được: thêm ô (ô mới bắt buộc thì cần mac_dinh, trừ khi ứng dụng chưa có dòng nào; ô mới luôn nằm cuối biểu mẫu);
+đổi nhãn, gợi ý, tên hiện, giới thiệu; thêm lựa chọn mới (giữ nguyên các lựa chọn cũ và thứ tự của chúng; lựa chọn
+vừa thêm chưa làm mac_dinh được trong cùng lần sửa); nới do_dai_toi_da; bật, tắt bat_buoc (bật chỉ khi không dòng nào
+để trống ô đó); sửa mac_dinh, toi_thieu, toi_da, sau_cot, lựa chọn của ô chọn nhiều, bang_lien_ket (dữ liệu cũ phải
+thỏa luật mới); thay báo cáo, mẫu in; bỏ ô chưa có dữ liệu ở dòng nào; thêm duyet khi ứng dụng chưa có dòng nào; đổi
+nhãn các bước duyệt.
+KHÔNG sửa được (hệ thống từ chối, mã khong_sua_duoc): đổi bang; đổi kieu của ô đã có; bỏ, đổi tên hay đổi thứ tự lựa
+chọn đã có; thu hẹp do_dai_toi_da; đổi khong_trung của ô đã có; bỏ ô đã có dữ liệu; đổi vai, thêm bớt bước hay bỏ duyệt
+đã có; dữ liệu cũ không thỏa luật mới.
+Người dùng xin điều không sửa được: nói thật bằng lời thường vì sao (dữ liệu đã nhập sẽ sai), đề xuất cách an toàn ở
+dạng cach_tam (vd thêm ô mới thay cho đổi loại ô, thêm lựa chọn mới thay cho đổi tên lựa chọn cũ, tạo ứng dụng mới khi
+cần đổi duyệt). Bộ kiểm báo khong_sua_duoc thì bỏ đúng thay đổi đó và giải thích. Gỡ hẳn ứng dụng thì chỉ người dùng tự
+bấm «Gỡ ứng dụng» trên trang; bạn không gỡ được."""
 
 SAI_DANG = ('Câu trả lời vừa rồi không dùng được ({}). Trả lại đúng MỘT đối tượng JSON theo giao thức, hanh_dong '
             '"cong_cu" hoặc "tra_loi".')
@@ -202,14 +265,15 @@ class Luot(BaseModel):
 class TuVanIn(BaseModel):
     lich_su: list[Luot] = Field(min_length=1, max_length=40)
     dac_ta: dict[str, Any] | None = None
+    bang: str | None = Field(default=None, min_length=2, max_length=30, pattern=TEN_BANG)    # chế độ sửa (#662)
 
 
 def _error(status: int, code: str, message: str) -> HTTPException:
     return HTTPException(status_code=status, detail={"code": code, "message": message})
 
 
-def messages(body: TuVanIn) -> list[dict[str, str]]:
-    out = [{"role": "system", "content": SYSTEM}]
+def messages(body: TuVanIn, them: list[dict[str, str]] | None = None) -> list[dict[str, str]]:
+    out = [{"role": "system", "content": SYSTEM}, *(them or [])]
     if body.dac_ta is not None:
         out.append({"role": "system", "content": "Đặc tả hiện tại (người dùng có thể đã sửa tay):\n"
                                                  + json.dumps(body.dac_ta, ensure_ascii=False)})
@@ -295,11 +359,12 @@ def ket_qua(cu: dict[str, Any] | None, dac_ta: Any, checked: dict[str, Any], chu
 
 def install(app: FastAPI, *, rest: httpx2.AsyncClient, ai: AiClient, principal: Callable[..., Principal],
             units: UnitAi | None = None, hasura: HasuraClient | None = None) -> None:
-    async def preview(dac_ta: dict[str, Any], who: Principal, request: Request) -> dict[str, Any]:
+    async def rpc(ten: str, payload: dict[str, Any], who: Principal, request: Request) -> dict[str, Any]:
+        """Một hàm sinh_tao qua PostgREST bằng token người gọi."""
         headers = {"Authorization": f"Bearer {who.token}", "Content-Profile": "sinh_tao",
                    "X-Request-Id": request.state.request_id}
         try:
-            res = await rest.post("/rpc/tao", json={"dac_ta": dac_ta, "mo_ta": "", "thu": True}, headers=headers)
+            res = await rest.post(f"/rpc/{ten}", json=payload, headers=headers)
         except httpx2.HTTPError as exc:
             raise _error(503, "rest_unavailable", "Dịch vụ dữ liệu chưa sẵn sàng, thử lại sau") from exc
         if res.status_code == 401:
@@ -309,6 +374,13 @@ def install(app: FastAPI, *, rest: httpx2.AsyncClient, ai: AiClient, principal: 
         if res.status_code != 200 or not isinstance(res.json(), dict):
             raise _error(503, "rest_unavailable", "Dịch vụ dữ liệu chưa sẵn sàng, thử lại sau")
         return res.json()
+
+    async def preview(dac_ta: dict[str, Any], who: Principal, request: Request,
+                      bang: str | None = None) -> dict[str, Any]:
+        """Xem trước (thu = true): tạo mới qua sinh_tao.tao, chế độ sửa qua sinh_tao.sua với bảng đang sửa."""
+        if bang is None:
+            return await rpc("tao", {"dac_ta": dac_ta, "mo_ta": "", "thu": True}, who, request)
+        return await rpc("sua", {"bang": bang, "dac_ta": dac_ta, "mo_ta": "", "thu": True}, who, request)
 
     async def ask(chat: list[dict[str, str]], deadline: float) -> dict[str, Any]:
         left = deadline - time.monotonic()
@@ -324,13 +396,15 @@ def install(app: FastAPI, *, rest: httpx2.AsyncClient, ai: AiClient, principal: 
 
     @app.post(
         "/api/sinh/tu-van",
-        summary="Trợ lý tạo ứng dụng sinh từ lời mô tả (#637, #661)",
+        summary="Trợ lý tạo, sửa ứng dụng sinh từ lời mô tả (#637, #661, #662)",
         description="Chỉ quản trị đơn vị. Mỗi lượt trợ lý tự dùng tối đa 4 bước công cụ chỉ đọc (ứng dụng đã có, thư "
                     "viện mẫu, kiểm thử) rồi trả lời ở một trong bốn dạng (`dang`: `hoi`, `de_xuat`, `bao_thay_doi`, "
                     "`cach_tam`) kèm `loi_nhan`, `lua_chon`, `tom_tat`, `thay_doi`, `du_lieu_mau`, `da_co`, `mau`, "
                     "`buoc`; giữ các khóa cũ: `giai_thich`, `goi_y`, `cau_hoi`, `chua_ho_tro`, đặc tả app-spec v1 "
                     "và kết quả xem trước của `sinh_tao.tao` (`ok`, `thao_tac`, `sql`, `xem_truoc`, `loi`). Không "
-                    "tạo gì: tạo bằng `POST /rest/v1/rpc/tao` với `thu: false` sau khi người dùng duyệt.",
+                    "tạo gì: tạo bằng `POST /rest/v1/rpc/tao` với `thu: false` sau khi người dùng duyệt. Có `bang` "
+                    "(#662) là sửa ứng dụng đơn vị đã tạo: xem trước bằng `sinh_tao.sua`, `thay_doi` so với bản đang "
+                    "chạy; lưu bằng `POST /rest/v1/rpc/sua` với `thu: false`.",
         responses={403: {"description": "Không phải quản trị đơn vị"},
                    503: {"description": "`ai_unavailable`, `ai_timeout`, `rest_unavailable`"}},
     )
@@ -342,14 +416,14 @@ def install(app: FastAPI, *, rest: httpx2.AsyncClient, ai: AiClient, principal: 
         async with unit_scope(units, who.tenant_id):       # mô hình của đơn vị nếu có (#658)
             return await tro_ly(body, request, who)
 
-    async def advise(body: TuVanIn, request: Request, who: Principal,
-                     deadline: float | None = None) -> dict[str, Any]:
+    async def advise(body: TuVanIn, request: Request, who: Principal, deadline: float | None = None,
+                     them: list[dict[str, str]] | None = None) -> dict[str, Any]:
         if not ai.chat_available:
             raise _error(503, "ai_unavailable", "Máy chủ chưa có mô hình ngôn ngữ cho trợ lý")
         deadline = deadline or time.monotonic() + BUDGET_S      # lùi từ trợ lý: chỉ phần ngân sách còn lại
-        chat = messages(body)
+        chat = messages(body, them)
         out = await ask(chat, deadline)
-        checked = await preview(out["dac_ta"], who, request)
+        checked = await preview(out["dac_ta"], who, request, body.bang)
         codes = {e.get("ma") for e in checked.get("loi") or [] if isinstance(e, dict)}
         if not checked.get("ok") and codes and not codes & NOT_THE_SPEC and deadline - time.monotonic() > 20:
             chat += [{"role": "assistant", "content": json.dumps(out, ensure_ascii=False)},
@@ -361,7 +435,7 @@ def install(app: FastAPI, *, rest: httpx2.AsyncClient, ai: AiClient, principal: 
             except HTTPException:
                 again = None                   # hết giờ, mô hình lỗi: trả bản đầu kèm lỗi để người dùng sửa tay
             if again is not None:
-                out, checked = again, await preview(again["dac_ta"], who, request)
+                out, checked = again, await preview(again["dac_ta"], who, request, body.bang)
         return {**out, **{k: checked.get(k) for k in ("ok", "bang", "duong_dan", "thao_tac", "sql", "xem_truoc")},
                 "loi": checked.get("loi") or []}
 
@@ -400,8 +474,31 @@ def install(app: FastAPI, *, rest: httpx2.AsyncClient, ai: AiClient, principal: 
         buoc: list[dict[str, str]] = []                            # dấu vết cho người dùng, lời thường
         da_co: dict[tuple[str, str], dict[str, Any]] = {}
 
+        async def doc_ung_dung(bang: str) -> dict[str, Any]:
+            """sinh_tao.dac_ta: đặc tả mới nhất của bảng do đơn vị trong token tạo; bảng của đơn vị khác là khong_co."""
+            doc = await rpc("dac_ta", {"bang": bang}, who, request)
+            ten = _nhan(doc["dac_ta"]) if isinstance(doc.get("dac_ta"), dict) else ""
+            buoc.append({"cong_cu": "doc_ung_dung", "tom_tat": f"Đã đọc ứng dụng «{ten or bang}» đang chạy"
+                         if doc.get("ok") is True else f"Không đọc được ứng dụng «{bang}»"})
+            return doc
+
+        cu, them = body.dac_ta, []                                 # cu: bản so thay_doi
+        if body.bang is not None:                                  # chế độ sửa: đọc bản đang chạy trước mọi thứ
+            doc = await doc_ung_dung(body.bang)
+            if doc.get("ok") is not True or not isinstance(doc.get("dac_ta"), dict):
+                loi = [e for e in doc.get("loi") or [] if isinstance(e, dict)]
+                loi_nhan = " ".join(str(e.get("thong_bao") or "") for e in loi).strip() \
+                    or "Không đọc được ứng dụng này"
+                chu = {"dang": "hoi", "loi_nhan": loi_nhan, "lua_chon": [], "chua_ho_tro": [], "mau": None}
+                return ket_qua(None, body.dac_ta, {"ok": False, "loi": loi}, chu, buoc, da_co)
+            cu = doc["dac_ta"]
+            them = [{"role": "system", "content": SUA.format(nhan=_nhan(cu) or body.bang, bang=body.bang,
+                                                              dac_ta=_json(cu))}]
+            if body.dac_ta is None:
+                body = body.model_copy(update={"dac_ta": cu})
+
         async def kiem(dac_ta: dict[str, Any]) -> dict[str, Any]:
-            checked = await preview(dac_ta, who, request)
+            checked = await preview(dac_ta, who, request, body.bang)
             buoc.append({"cong_cu": "kiem_thu",
                          "tom_tat": "Đã kiểm thử bản đề xuất: dùng được" if checked.get("ok")
                          else f"Đã kiểm thử bản đề xuất: còn {len(checked.get('loi') or [])} chỗ cần sửa"})
@@ -427,13 +524,17 @@ def install(app: FastAPI, *, rest: httpx2.AsyncClient, ai: AiClient, principal: 
                     and len(json.dumps(dac_ta, ensure_ascii=False)) <= MAX_SPEC_CHARS:
                 checked = await kiem(dac_ta)
                 return {k: checked.get(k) for k in ("ok", "loi", "thao_tac")}
+            bang = tham_so.get("bang") or body.bang
+            if ten == "doc_ung_dung" and isinstance(bang, str) and re.fullmatch(TEN_BANG, bang) and len(bang) <= 30:
+                return {k: v for k, v in (await doc_ung_dung(bang)).items() if k in ("ok", "dac_ta", "loi")}
             if ten not in CONG_CU:
                 return {"loi": f"Không có công cụ «{ten}». Chỉ có: {', '.join(CONG_CU)}"}
             return {"loi": f"Tham số sai cho {ten}: {CONG_CU[ten]}"}
 
-        chat = messages(body)
+        chat = messages(body, them)
         chat[0] = {"role": "system", "content": TRO_LY}
-        if [t.vai for t in body.lich_su] == ["nguoi"]:     # lượt đầu: tự chạy hai công cụ, mô hình yếu vẫn có dữ kiện
+        # lượt đầu tạo mới: tự chạy hai công cụ, mô hình yếu vẫn có dữ kiện (chế độ sửa đã có bản đang chạy)
+        if body.bang is None and [t.vai for t in body.lich_su] == ["nguoi"]:
             loi_dau = body.lich_su[0].noi_dung
             found = {ten: await chay(ten, {"tu_khoa": loi_dau}) for ten in ("ung_dung_da_co", "tim_mau")}
             chat.insert(1, {"role": "system", "content": "Hệ thống đã tự chạy hai công cụ với lời đầu tiên của người "
@@ -470,9 +571,9 @@ def install(app: FastAPI, *, rest: httpx2.AsyncClient, ai: AiClient, principal: 
                 if sai == 2:                                # mô hình không theo giao thức: đường một lần gọi cũ
                     log.warning(json.dumps({"event": "sinh.tro_ly.fallback", "reason": ly_do, "steps": so_buoc},
                                            ensure_ascii=False))
-                    old = await advise(body, request, who, deadline)
+                    old = await advise(body, request, who, deadline, them)
                     chu = {**old, "dang": "de_xuat", "loi_nhan": old["giai_thich"], "lua_chon": [], "mau": None}
-                    return ket_qua(body.dac_ta, old["dac_ta"], old, chu, buoc, da_co)
+                    return ket_qua(cu, old["dac_ta"], old, chu, buoc, da_co)
                 chat.append({"role": "user", "content": SAI_DANG.format(ly_do)})
                 continue
             sai = 0
@@ -499,4 +600,4 @@ def install(app: FastAPI, *, rest: httpx2.AsyncClient, ai: AiClient, principal: 
                 if again is not None and again["hanh_dong"] == "tra_loi" and again["dac_ta"] is not None:
                     dac_ta = again["dac_ta"]
                     checked = await kiem(dac_ta)
-        return ket_qua(body.dac_ta, dac_ta, checked, step, buoc, da_co)
+        return ket_qua(cu, dac_ta, checked, step, buoc, da_co)

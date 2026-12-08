@@ -65,6 +65,9 @@ quyền nằm trong CSDL: khung CSDL của lõi gắn cách ly đơn vị (RLS),
 - Mảng enum: PostgREST không ghi giá trị enum cho cột mảng, nên trang lấy giá trị từ một cột thường cùng kiểu enum ở
   bảng bất kỳ của schema `sinh`. Không có cột nào như vậy thì cột mảng là ô chỉ đọc.
 - Ô chỉ đọc không gửi gì: cột mảng `NOT NULL` cần giá trị mặc định, không thì thêm dòng bị CSDL từ chối.
+- Bảng tạo bằng `sinh_tao.tao` có dòng `luat: {json}` trong chú thích cột, `duyet: {json}` trong chú thích bảng: trang
+  vẽ ô theo luật (chọn nhiều, giới hạn số, mặc định, ngày sau ngày khác, ô chọn dòng liên kết) và nút duyệt
+  ([`docs/them-ung-dung.md`](../../docs/them-ung-dung.md) mục 8.9, 8.11).
 
 ## Nhãn hai thứ tiếng
 
@@ -87,13 +90,14 @@ en: Title';
 | Tệp | Nội dung |
 |---|---|
 | `app.yaml` | Manifest: đường `/sinh`, image dựng từ thư mục này, 64 MiB. `database` chỉ vì manifest bắt buộc: schema trống `trang_sinh`, không migration. Bảng của các ứng dụng sinh ở schema `sinh`, do khung CSDL của lõi làm chủ |
-| `public/openapi.js` | Mô tả API → menu, JSON Schema cho `schema-form.js`. Hàm thuần |
+| `public/openapi.js` | Mô tả API → menu, JSON Schema cho `schema-form.js` (cả luật cột của dòng `luat:`, ô liên kết). Hàm thuần |
+| `public/duyet.js` | Duyệt (#664): khi nào có nút Duyệt, Từ chối, Sửa, Xóa; thân `PATCH`; nhãn trạng thái. Hàm thuần |
 | `public/bao-cao.js` | Khai báo báo cáo → kiểm theo mô tả API, đường truy vấn hàm gộp, số liệu cho bảng và biểu đồ (cộng theo tháng, màu biểu đồ tròn). Hàm thuần |
 | `public/rest.js` | Đường `/rest/v1` (một trang danh sách có tìm, lọc; xóa một dòng), đường in của svc-files (`duongIn`), tham số fetch (`Prefer: return=representation`, `count=exact` cho danh sách), đọc trả lời theo mã HTTP. 403 không kèm JSON là WAF ở cổng chặn, không phải thiếu quyền |
 | `public/app.js` | Vẽ menu, biểu mẫu, danh sách; nạp lại mô tả khi quay lại tab (`visibilitychange`) |
 | `public/auth.js`, `server.py`, `Dockerfile`, `public/style.css` | Như `apps/nghi-phep`: trang tĩnh Python thư viện chuẩn, không root; đăng nhập PKCE bằng client `app-sinh` |
 | `public/i18n.js` | Bảng dịch vi/en của trang. Tên bảng, nhãn ô lấy từ COMMENT trong CSDL (tiếng Anh ở dòng `en:`) |
-| `tests/` | `node --test tests/*.test.js`: bộ đổi mô tả API (cả màn "thêm cột Mức ưu tiên"; ô theo kiểu cột, nhãn `en:`, ô JSON, ô ngày giờ), cách gọi `/rest/v1`, bảng dịch, báo cáo (`bao-cao.test.js`: khai báo, truy vấn, cộng theo tháng; giá trị enum khớp migration), đường in và khi nào có nút In (`in.test.js`), phân trang, tìm, lọc, xóa (`danh-sach.test.js`). `python3 -m unittest discover -s tests`: máy chủ trang thật trên cổng ngẫu nhiên |
+| `tests/` | `node --test tests/*.test.js`: bộ đổi mô tả API (cả màn "thêm cột Mức ưu tiên"; ô theo kiểu cột, nhãn `en:`, ô JSON, ô ngày giờ), cách gọi `/rest/v1`, bảng dịch, báo cáo (`bao-cao.test.js`: khai báo, truy vấn, cộng theo tháng; giá trị enum khớp migration), đường in và khi nào có nút In (`in.test.js`), phân trang, tìm, lọc, xóa (`danh-sach.test.js`), luật cột (`luat.test.js`), duyệt (`duyet.test.js`). `python3 -m unittest discover -s tests`: máy chủ trang thật trên cổng ngẫu nhiên |
 
 `tests/postgrest-v14-openapi.json` là mô tả thật của PostgREST v14.18 lấy từ bộ thử trên CI (bảng mẫu `sinh.yeu_cau`).
 `tests/postgrest-openapi.json` viết tay theo đúng dạng đó cho các ca bản thật chưa có: khóa ngoại, json, mảng, bảng

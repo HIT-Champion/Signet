@@ -19,6 +19,7 @@ theo từ khóa bỏ dấu, thẻ tóm tắt, thay đổi, dữ liệu mẫu. M�
 
 from __future__ import annotations
 
+import json
 from datetime import date
 
 import pytest
@@ -26,11 +27,19 @@ import pytest
 from svc_files.sinh_tro_ly import MAU, du_lieu_mau, gan_voi, thay_doi, tim_mau, tom_tat
 from svc_files.sinh_tu_van import DAC_TA
 
-TYPES = {"object": dict, "array": list, "string": str, "boolean": bool, "null": type(None)}
+TYPES = {"object": dict, "array": list, "string": str, "boolean": bool, "null": type(None), "number": (int, float)}
 
 
 def check(schema: dict, x, path: str = "$") -> None:
-    """Đủ cho DAC_TA: type (một hay nhiều), enum, đối tượng strict (đủ khóa, không khóa lạ), items."""
+    """Đủ cho DAC_TA: type (một hay nhiều), anyOf, enum, đối tượng strict (đủ khóa, không khóa lạ), items."""
+    if "anyOf" in schema:
+        errors = []
+        for option in schema["anyOf"]:
+            try:
+                return check(option, x, path)
+            except AssertionError as e:
+                errors.append(str(e))
+        raise AssertionError("; ".join(errors))
     types = schema["type"] if isinstance(schema["type"], list) else [schema["type"]]
     if isinstance(x, bool):
         ok = "boolean" in types
@@ -54,6 +63,24 @@ def test_library_has_8_to_10_valid_templates():
         assert set(m) == {"ma", "ten", "tu_khoa", "mo_ta", "dac_ta"} and m["ten"] and m["mo_ta"] and m["tu_khoa"]
         check(DAC_TA, m["dac_ta"], m["ma"])
         assert m["dac_ta"]["bang"] == m["ma"]
+
+
+def test_library_uses_rules_and_real_approval():
+    """Mẫu hợp thì có duyệt thật (#664) và luật cột (#663), để test CSDL của thư viện (db/tests/test_sinh_tao.py) đi
+    qua các khóa đó; không mẫu nào còn ô duyệt tự làm hay đặt tên dành riêng của phần duyệt."""
+    by = {m["ma"]: m["dac_ta"] for m in MAU}
+    assert [b["vai"] for b in by["cong_tac"]["duyet"]["buoc"]] == ["manager", "director"]
+    assert by["muon_phong"]["duyet"] and by["de_tai_nckh"]["duyet"]
+    cot = [c for d in by.values() for c in d["cot"]]
+    assert {c["kieu"] for c in cot} >= {"nhieu_lua_chon"}
+    for k in ("mac_dinh", "toi_thieu", "toi_da", "sau_cot"):
+        assert any(c[k] is not None for c in cot), k
+    reserved = {"trang_thai", "buoc_duyet", "y_kien_duyet", "nguoi_duyet", "luc_duyet"}
+    for d in by.values():
+        assert not reserved & {c["ten"] for c in d["cot"]}
+        assert not [c for c in d["cot"] if "duyệt" in c["nhan"]["vi"].lower() or "ý kiến" in c["nhan"]["vi"].lower()]
+        if d["duyet"] is None:
+            assert "trang_thai" not in json.dumps(d), d["bang"]
 
 
 @pytest.mark.parametrize(("ask", "ma"), [
@@ -161,3 +188,49 @@ def test_sample_rows_fit_each_kind():
     assert all(isinstance(r["so_nguoi"], int) and 0 < r["so_nguoi"] < 10 for r in rows)
     assert all(isinstance(r["kinh_phi"], float) for r in rows) and [r["can_loa"] for r in rows][:2] == [True, False]
     assert du_lieu_mau(None) == [] and du_lieu_mau({"cot": None}) == [{}] * 5
+
+
+RULES = {"phien_ban": 1, "bang": "cong_tac", "nhan": {"vi": "Đi công tác", "en": ""}, "gioi_thieu": "",
+         "cot": [{"ten": "tu_ngay", "nhan": {"vi": "Từ ngày"}, "kieu": "ngay", "mac_dinh": "hom_nay"},
+                 {"ten": "den_ngay", "nhan": {"vi": "Đến ngày"}, "kieu": "ngay", "sau_cot": "tu_ngay"},
+                 {"ten": "so_nguoi", "nhan": {"vi": "Số người"}, "kieu": "so_nguyen", "toi_thieu": 2, "toi_da": 4},
+                 {"ten": "phuong_tien", "nhan": {"vi": "Phương tiện"}, "kieu": "nhieu_lua_chon", "bat_buoc": True,
+                  "lua_chon": ["Xe khách", "Máy bay", "Tàu hỏa"]},
+                 {"ten": "phong", "nhan": {"vi": "Phòng"}, "kieu": "lien_ket", "bang_lien_ket": "muon_phong"}],
+         "bao_cao": [{"ten": "Theo kết quả", "nhom": "trang_thai", "phep_tinh": "đếm", "kieu_hien": "tròn"}],
+         "mau_in": [],
+         "duyet": {"buoc": [{"vai": "manager", "nhan": {"vi": "Trưởng bộ môn duyệt"}},
+                            {"vai": "director", "nhan": {"vi": "Trưởng khoa duyệt"}}]}}
+
+
+def test_rules_and_approval_in_plain_words():
+    card = tom_tat(RULES, {})
+    assert card["thong_tin"] == [
+        "Từ ngày — ngày, mặc định hôm nay", "Đến ngày — ngày, không trước «Từ ngày»",
+        "Số người — số nguyên, từ 2 đến 4", "Phương tiện — chọn nhiều, bắt buộc: Xe khách, Máy bay, Tàu hỏa",
+        "Phòng — liên kết, tới ứng dụng muon_phong", "Duyệt 2 bước: Trưởng bộ môn duyệt → Trưởng khoa duyệt"]
+    assert card["bao_cao"] == ["Đếm số lượt theo Trạng thái duyệt, biểu đồ tròn"]
+
+
+def test_changes_cover_rules_choices_and_approval():
+    cot = [dict(c) for c in RULES["cot"]]
+    cot[2]["toi_da"] = 6
+    cot[3]["lua_chon"] = [*cot[3]["lua_chon"], "Tự túc"]
+    one_step = {"buoc": RULES["duyet"]["buoc"][:1]}
+    assert thay_doi(RULES, {**RULES, "cot": cot, "duyet": one_step}) == [
+        "Đã đổi điều kiện nhập của ô «Số người»", "Đã đổi lựa chọn của ô «Phương tiện»: thêm Tự túc",
+        "Đã đổi phần duyệt — Duyệt 1 bước: Trưởng bộ môn duyệt"]
+    plain = {**RULES, "duyet": None}
+    assert thay_doi(plain, RULES) == ["Đã thêm phần duyệt — Duyệt 2 bước: Trưởng bộ môn duyệt → Trưởng khoa duyệt"]
+    assert thay_doi(RULES, plain) == ["Đã bỏ phần duyệt"]
+    # đặc tả đọc từ CSDL không có khóa null, mô hình trả đủ khóa: không phải thay đổi
+    nulls = dict.fromkeys(("goi_y", "mac_dinh", "toi_thieu", "toi_da", "sau_cot", "bang_lien_ket"))
+    assert thay_doi(RULES, {**RULES, "cot": [{**nulls, **c} for c in RULES["cot"]]}) == []
+
+
+def test_sample_rows_follow_rules_and_approval():
+    rows = du_lieu_mau(RULES, date(2026, 12, 8))
+    assert [r["so_nguoi"] for r in rows] == [3, 2, 4, 2, 4]                      # trong khoảng 2–4
+    assert rows[0]["phuong_tien"] == ["Xe khách", "Máy bay"] and rows[2]["phuong_tien"] == ["Tàu hỏa"]
+    assert rows[0]["phong"] is None                                             # không bịa dòng của ứng dụng khác
+    assert [r["trang_thai"] for r in rows] == ["Chờ duyệt", "Đã duyệt", "Từ chối", "Chờ duyệt", "Đã duyệt"]

@@ -41,7 +41,13 @@ STOP = frozenset("anh ban bi can cac cho chi chua co cua cung da dang den di do 
                  "ly ma minh moi mot nao nay neu nguoi nhung nhu o phai quan ra roi se sau ta thi theo doi toi trong "
                  "tu ung dung va ve voi vao".split())
 KIEU_LOI = {"chu_ngan": "chữ ngắn", "chu_dai": "đoạn văn", "so_nguyen": "số nguyên", "so_thuc": "số có phần lẻ",
-            "dung_sai": "có/không", "ngay": "ngày", "ngay_gio": "ngày và giờ", "mot_lua_chon": "chọn một"}
+            "dung_sai": "có/không", "ngay": "ngày", "ngay_gio": "ngày và giờ", "mot_lua_chon": "chọn một",
+            "nhieu_lua_chon": "chọn nhiều", "lien_ket": "liên kết"}
+LUA = ("mot_lua_chon", "nhieu_lua_chon")
+LUAT = ("mac_dinh", "toi_thieu", "toi_da", "sau_cot", "bang_lien_ket")
+MAC_DINH = {"hom_nay": "hôm nay", "bay_gio": "lúc nhập", True: "có", False: "không"}
+# Phần duyệt (#664): hệ thống tự thêm ô trạng thái này khi đặc tả có "duyet"
+TRANG_THAI = ["Chờ duyệt", "Đã duyệt", "Từ chối"]
 HIEN = {"bảng": "dạng bảng", "cột": "biểu đồ cột", "tròn": "biểu đồ tròn"}
 
 
@@ -99,19 +105,42 @@ def _lua_chon(c: dict[str, Any]) -> list[str]:
     return [v for v in x if isinstance(v, str)] if isinstance(x, list) else []
 
 
+def _buoc(dac_ta: dict[str, Any]) -> list[dict[str, Any]]:
+    d = dac_ta.get("duyet")
+    return _dicts(d.get("buoc")) if isinstance(d, dict) else []
+
+
 def _cot(dac_ta: dict[str, Any]) -> dict[str, dict[str, Any]]:
-    return {str(c.get("ten")): c for c in _dicts(dac_ta.get("cot"))}
+    out = {str(c.get("ten")): c for c in _dicts(dac_ta.get("cot"))}
+    if _buoc(dac_ta):                           # báo cáo nhóm theo trạng thái duyệt được
+        out.setdefault("trang_thai", {"ten": "trang_thai", "nhan": {"vi": "Trạng thái duyệt"}, "kieu": "mot_lua_chon",
+                                      "lua_chon": TRANG_THAI})
+    return out
 
 
-def _thong_tin(c: dict[str, Any]) -> str:
-    """ "Ngày mượn — ngày, bắt buộc", "Loại phòng — chọn một: Hội trường, Phòng học"."""
+def _thong_tin(c: dict[str, Any], cot: dict[str, dict[str, Any]]) -> str:
+    """ "Ngày mượn — ngày, bắt buộc", "Loại phòng — chọn một: Hội trường, Phòng học", "Số người — số nguyên, từ 1"."""
     phan = [KIEU_LOI.get(str(c.get("kieu")), str(c.get("kieu") or ""))]
     if c.get("bat_buoc") is True:
         phan.append("bắt buộc")
     if c.get("khong_trung") is True:
         phan.append("không trùng")
-    lua = _lua_chon(c) if c.get("kieu") == "mot_lua_chon" else []
+    lo, hi, md = c.get("toi_thieu"), c.get("toi_da"), c.get("mac_dinh")
+    if lo is not None or hi is not None:
+        phan.append(f"từ {lo} đến {hi}" if lo is not None and hi is not None
+                    else f"từ {lo}" if lo is not None else f"tối đa {hi}")
+    if c.get("sau_cot"):
+        phan.append(f"không trước «{_nhan(cot.get(str(c['sau_cot']), {})) or c['sau_cot']}»")
+    if c.get("kieu") == "lien_ket" and c.get("bang_lien_ket"):
+        phan.append(f"tới ứng dụng {c['bang_lien_ket']}")
+    if md is not None:
+        phan.append(f"mặc định {MAC_DINH.get(md, md) if isinstance(md, (str, bool)) else md}")
+    lua = _lua_chon(c) if c.get("kieu") in LUA else []
     return f"{_nhan(c)} — {', '.join(phan)}" + (f": {', '.join(lua)}" if lua else "")
+
+
+def _duyet(buoc: list[dict[str, Any]]) -> str:
+    return f"Duyệt {len(buoc)} bước: " + " → ".join(_nhan(b) or str(b.get("vai") or "") for b in buoc)
 
 
 def _bao_cao(b: dict[str, Any], cot: dict[str, dict[str, Any]]) -> str:
@@ -132,17 +161,19 @@ def tom_tat(dac_ta: Any, y: dict[str, Any]) -> dict[str, Any] | None:
         return None
     cot = _cot(dac_ta)
     return {**{k: y.get(k) for k in ("muc_dich", "ai_nhap", "ai_xem")},
-            "thong_tin": [_thong_tin(c) for c in _dicts(dac_ta.get("cot"))],
+            "thong_tin": [_thong_tin(c, cot) for c in _dicts(dac_ta.get("cot"))]
+            + ([_duyet(_buoc(dac_ta))] if _buoc(dac_ta) else []),
             "bao_cao": [_bao_cao(b, cot) for b in _dicts(dac_ta.get("bao_cao"))],
             "mau_in": [str(m.get("ten") or "") for m in _dicts(dac_ta.get("mau_in"))]}
 
 
 def thay_doi(cu: Any, moi: Any) -> list[str]:
-    """Đặc tả trước và sau, so theo ``ten``: ô thêm, bỏ, đổi nhãn, loại, bắt buộc, lựa chọn; báo cáo, mẫu in thêm, bỏ.
-    Không có bản trước: rỗng."""
+    """Đặc tả trước và sau, so theo ``ten``: ô thêm, bỏ, đổi nhãn, loại, bắt buộc, lựa chọn, điều kiện nhập; duyệt;
+    báo cáo, mẫu in thêm, bỏ. Không có bản trước: rỗng."""
     if not isinstance(cu, dict) or not isinstance(moi, dict):
         return []
-    a, b = _cot(cu), _cot(moi)
+    a = {str(c.get("ten")): c for c in _dicts(cu.get("cot"))}
+    b = {str(c.get("ten")): c for c in _dicts(moi.get("cot"))}
     out = []
     for ten, c in b.items():
         o, n = a.get(ten), _nhan(c)
@@ -156,11 +187,17 @@ def thay_doi(cu: Any, moi: Any) -> list[str]:
         if (o.get("bat_buoc") is True) != (c.get("bat_buoc") is True):
             out.append(f"Ô «{n}» nay " + ("bắt buộc" if c.get("bat_buoc") is True else "không bắt buộc"))
         truoc, sau = _lua_chon(o), _lua_chon(c)
-        if c.get("kieu") == "mot_lua_chon" and truoc != sau:
+        if c.get("kieu") in LUA and truoc != sau:
             phan = [f"{chu} {', '.join(x)}" for chu, x in (("thêm", [v for v in sau if v not in truoc]),
                                                           ("bỏ", [v for v in truoc if v not in sau])) if x]
             out.append(f"Đã đổi lựa chọn của ô «{n}»" + (f": {'; '.join(phan)}" if phan else " (thứ tự)"))
+        if any(o.get(k) != c.get(k) for k in LUAT):
+            out.append(f"Đã đổi điều kiện nhập của ô «{n}»")
     out += [f"Đã bỏ ô «{_nhan(o)}»" for ten, o in a.items() if ten not in b]
+    truoc_d, sau_d = _buoc(cu), _buoc(moi)
+    if truoc_d != sau_d:
+        out.append("Đã bỏ phần duyệt" if not sau_d else
+                   f"Đã thêm phần duyệt — {_duyet(sau_d)}" if not truoc_d else f"Đã đổi phần duyệt — {_duyet(sau_d)}")
     for khoa, loai in (("bao_cao", "báo cáo"), ("mau_in", "mẫu in")):
         truoc = [str(i.get("ten")) for i in _dicts(cu.get(khoa))]
         sau = [str(i.get("ten")) for i in _dicts(moi.get(khoa))]
@@ -184,10 +221,11 @@ def du_lieu_mau(dac_ta: Any, hom_nay: date | None = None) -> list[dict[str, Any]
             v: Any = None
             if kieu in ("chu_ngan", "chu_dai"):
                 v = f"Ví dụ {i + 1}"[:n] if kieu == "chu_ngan" and isinstance(n, int) and n > 0 else f"Ví dụ {i + 1}"
-            elif kieu == "so_nguyen":
-                v = (3, 1, 5, 2, 4)[i]
-            elif kieu == "so_thuc":
-                v = (1.5, 2.25, 4.0, 0.5, 3.75)[i]
+            elif kieu in ("so_nguyen", "so_thuc"):
+                v = ((3, 1, 5, 2, 4) if kieu == "so_nguyen" else (1.5, 2.25, 4.0, 0.5, 3.75))[i]
+                lo, hi = c.get("toi_thieu"), c.get("toi_da")   # trong giới hạn của ô
+                v = max(v, lo) if isinstance(lo, (int, float)) and not isinstance(lo, bool) else v
+                v = min(v, hi) if isinstance(hi, (int, float)) and not isinstance(hi, bool) else v
             elif kieu == "dung_sai":
                 v = i % 2 == 0
             elif kieu == "ngay":
@@ -196,6 +234,10 @@ def du_lieu_mau(dac_ta: Any, hom_nay: date | None = None) -> list[dict[str, Any]
                 v = datetime.combine(ngay, time(8 + 2 * i), ICT).isoformat()
             elif kieu == "mot_lua_chon" and lua:
                 v = lua[i % len(lua)]
+            elif kieu == "nhieu_lua_chon" and lua:
+                v = lua[i % len(lua):][:2]
             row[str(c.get("ten"))] = v
+        if _buoc(dac_ta):
+            row.setdefault("trang_thai", TRANG_THAI[i % 3])
         rows.append(row)
     return rows

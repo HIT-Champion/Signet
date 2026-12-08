@@ -80,6 +80,10 @@
             <input id="loc-gia-tri" list="goi-y-loc" autocomplete="off" disabled>
             <datalist id="goi-y-loc"></datalist>
           </div>
+          <!-- bảng có duyệt (#664) mà vai của mình duyệt một bước: dòng Chờ duyệt đang ở bước đó -->
+          <div id="o-cho-toi" class="o-loc o-chon" hidden>
+            <label><input id="cho-toi" type="checkbox"> <span data-i18n="filter.mine">Chờ tôi duyệt</span></label>
+          </div>
           <button type="submit" class="sf-submit" data-i18n="filter.apply">Tìm, lọc</button>
           <button id="bo-loc" type="button" class="btn ghost" data-i18n="filter.clear">Bỏ tìm, lọc</button>
         </form>

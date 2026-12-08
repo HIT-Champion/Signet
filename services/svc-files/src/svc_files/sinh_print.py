@@ -77,9 +77,12 @@ def _error(status: int, code: str, message: str, headers: dict[str, str] | None 
 
 
 def _value(v: Any) -> str:
-    """Giá trị cột thành chữ: ngày dd/mm/yyyy, thời điểm theo giờ Việt Nam, có/không; null là rỗng."""
+    """Giá trị cột thành chữ: ngày dd/mm/yyyy, thời điểm theo giờ Việt Nam, có/không; null là rỗng; mảng (cột chọn
+    nhiều, #663) nối bằng dấu phẩy."""
     if v is None:
         return ""
+    if isinstance(v, list):
+        return ", ".join(_value(x) for x in v)
     if isinstance(v, bool):
         return "Có" if v else "Không"
     if isinstance(v, str) and (m := DAY.match(v)):

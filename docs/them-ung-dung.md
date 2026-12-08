@@ -729,10 +729,11 @@ tạo qua `sinh_tao.sua`, `sinh_tao.xoa`, khi người vận hành đã bật c�
   schema `sinh`: dựng lại trên máy khác bằng `moc backup restore` cả CSDL ([`van-hanh.md`](van-hanh.md)).
 - Chưa nối quy trình Flowable, tệp đính kèm (`svc-files`), thông báo hay sự kiện của lõi (`core.app_events`) cho bảng
   sinh. Bảng tạo bằng `tao` có duyệt một, hai bước trong khung (8.11).
-- Duyệt (8.11): chưa báo cho người duyệt, người duyệt tự lọc dòng Chờ duyệt. Mọi người có vai của bước trong đơn vị
-  duyệt được, chưa chia theo phòng ban. Dòng còn chờ thì mọi vai trò vẫn sửa được ô nghiệp vụ. Kết quả không hoàn
-  lại được, chỉ quản trị đơn vị sửa, xóa được dòng đã có kết quả. Phiên Studio, superuser không có claim cũng theo
-  đúng luật này. Bảng có cột `buoc_duyet` phải bật trigger `moc_duyet` (khung từ chối lệnh tắt, bỏ trigger).
+- Duyệt (8.11): chưa báo cho người duyệt, người duyệt tự lọc dòng chờ mình bằng ô **Chờ tôi duyệt** trên `/sinh`.
+  Mọi người có vai của bước trong đơn vị duyệt được, chưa chia theo phòng ban. Dòng còn chờ thì mọi vai trò vẫn sửa
+  được ô nghiệp vụ. Kết quả không hoàn lại được, chỉ quản trị đơn vị sửa, xóa được dòng đã có kết quả. Phiên Studio,
+  superuser không có claim cũng theo đúng luật này. Bảng có cột `buoc_duyet` phải bật trigger `moc_duyet` (khung từ
+  chối lệnh tắt, bỏ trigger).
 - Mọi vai trò người dùng có cùng quyền đọc, ghi trong đơn vị (khung cấp `select`, `insert`, `update`, `delete` cho
   cả năm vai trò). Muốn hẹp hơn (vd chỉ lãnh đạo sửa) thì người vận hành thêm trong Studio một policy dạng
   `RESTRICTIVE`: policy permissive thêm sau không thu hẹp được, vì `moc_mo` đã mở cả đơn vị.
@@ -744,10 +745,11 @@ tạo qua `sinh_tao.sua`, `sinh_tao.xoa`, khi người vận hành đã bật c�
 - Ô lọc so một cột với đúng một giá trị: chưa có khoảng (ngày, số), nhiều giá trị, cột ngày giờ, json, mảng. Cột có
   tên khác chữ thường không dấu, số, `_` không tìm, không lọc được. Tổng số dòng đếm chính xác mỗi lần tải trang, nên
   bảng rất lớn tải chậm hơn.
-- Luật cột (8.9): `/sinh` chưa vẽ ô theo luật, chỉ CSDL từ chối dữ liệu sai; cột chọn nhiều (`text[]`) hiện chỉ đọc,
-  cột liên kết là ô số `id`. Mẫu in in cột chọn nhiều nguyên dạng mảng, cột liên kết là số `id` của dòng được trỏ tới.
-- Cột mảng chỉ đọc, trừ mảng enum có cột thường cùng kiểu enum trong schema `sinh`; gợi ý dưới ô một thứ tiếng; ô
-  chọn để trống thì không gửi, nên lúc sửa không xóa về trống được
+- Luật cột (8.9): ô liên kết của `/sinh` nạp tối đa 1 000 dòng của bảng đích; bảng đích lớn hơn thì dòng ngoài danh
+  sách đó không chọn được trên trang (dòng đang trỏ tới vẫn giữ khi sửa, hiện `#id`). Mẫu in nối các giá trị cột chọn
+  nhiều bằng dấu phẩy; cột liên kết vẫn in số `id` của dòng được trỏ tới.
+- Cột mảng chỉ đọc, trừ mảng enum có cột thường cùng kiểu enum trong schema `sinh` và cột chọn nhiều có dòng `luat:`
+  (8.9); gợi ý dưới ô một thứ tiếng; ô chọn để trống thì không gửi, nên lúc sửa không xóa về trống được
   ([`apps/sinh/README.md`](../apps/sinh/README.md) mục "Chưa làm").
 - Báo cáo (8.6): một cột nhóm, một phép tính; chưa lọc theo khoảng ngày hay giá trị trong khai báo, chưa xuất tệp; chỉ
   trên bảng `sinh`, không trên dữ liệu Văn phòng điện tử.
@@ -871,17 +873,29 @@ tả, hàm CSDL `sinh_tao.tao` kiểm, xem trước rồi tạo (#637, [`archite
 
 Trợ lý hỏi từng bước như người tư vấn (#661): mỗi lượt trả một trong bốn dạng ở `dang` — `hoi` (một câu hỏi, 2–4
 `lua_chon` bấm được), `de_xuat` (đặc tả đầu tiên), `bao_thay_doi` (đặc tả đã sửa theo ý người dùng), `cach_tam`
-(việc chưa hỗ trợ, ví dụ quy trình duyệt, kèm cách làm tạm như một ô chọn "Tình trạng duyệt"; `lua_chon` luôn là
-`dong_y`, `khong`). Lời nhắn ở `loi_nhan` (cũng là `giai_thich`). Lời dặn mô hình (`TRO_LY` trong `sinh_tu_van.py`):
+(việc chưa hỗ trợ, ví dụ tệp đính kèm, kèm cách làm tạm như một ô chữ để dán đường dẫn; `lua_chon` luôn là `dong_y`,
+`khong`). Trợ lý dùng được luật cột của mục 8.9 và duyệt một, hai bước của mục 8.11: người dùng cần ai đó duyệt thì
+đặc tả có `duyet`, không còn ô "Tình trạng duyệt" tự làm (năm tên cột duyệt là tên dành riêng). Lời nhắn ở
+`loi_nhan` (cũng là `giai_thich`). Lời dặn mô hình (`TRO_LY` trong `sinh_tu_van.py`):
 nói bằng lời thường, không thuật ngữ CSDL; hỏi tối đa 5 câu trước đề xuất đầu tiên, người dùng bảo cứ làm thì đề xuất
 luôn và nói rõ điều đã giả định; chỉ đưa cách làm tạm vào đặc tả khi người dùng đồng ý; không hỏi thông tin cá nhân.
-Trong một lượt, mô hình được gọi tối đa 4 lần ba công cụ chỉ đọc:
+Trong một lượt, mô hình được gọi tối đa 4 lần bốn công cụ chỉ đọc:
 
 - `ung_dung_da_co`: ứng dụng trong Danh mục (đọc bằng token người gọi) và bảng `sinh` đơn vị đã tạo còn tồn tại
   (`sinh_tao.da_tao`), lọc theo từ khóa; lượt đầu máy chủ tự chạy cùng `tim_mau` để trợ lý biết trước.
 - `tim_mau`: tìm trong thư viện 10 mẫu (`services/svc-files/src/svc_files/sinh_mau.json`: mượn phòng, công tác, đề
   tài NCKH, thiết bị, minh chứng kiểm định, coi thi, góp ý, báo hỏng, đăng ký xe, khen thưởng), so từ khóa bỏ dấu.
-- `kiem_thu`: xem trước một đặc tả qua `sinh_tao.tao` với `thu: true` bằng token người gọi.
+  Mượn phòng (một bước), công tác, đề tài NCKH (hai bước) có duyệt; vài mẫu có luật cột (mặc định hôm nay, giới hạn
+  số, ngày về sau ngày đi, chọn nhiều thiết bị).
+- `kiem_thu`: xem trước một đặc tả qua `sinh_tao.tao` với `thu: true` bằng token người gọi (chế độ sửa: `sinh_tao.sua`).
+- `doc_ung_dung`: đọc đặc tả đang chạy của một bảng đơn vị đã tạo (`sinh_tao.dac_ta`, token người gọi).
+
+Chế độ sửa (#662): gửi thêm `"bang": "<tên bảng>"` (luật tên bảng dưới đây, sai thì 422). Máy chủ đọc đặc tả đang
+chạy trước khi gọi mô hình; bảng không có hay của đơn vị khác thì trả ngay `ok: false`, `dang` = `hoi` với lỗi của hàm,
+không gọi mô hình. Đọc được thì mô hình nhận thêm lời dặn những gì `sinh_tao.sua` đổi được, không đổi được (mục 8.10);
+`dac_ta` không gửi thì lấy bản đang chạy; xem trước, `kiem_thu` dùng `sinh_tao.sua` với `thu: true`; `thay_doi` so
+với bản đang chạy chứ không với `dac_ta` gửi lên; lượt đầu không tự tìm ứng dụng, mẫu. Lưu bản sửa là
+`POST /rest/v1/rpc/sua` với `thu: false` do người dùng gọi.
 
 Cả lượt gói trong 85 giây; hết số lần hay sắp hết giờ thì mô hình phải trả lời ngay. Mô hình trả sai định dạng hai lần
 liền thì trợ lý quay về cách cũ (một lần gọi ra thẳng đặc tả, `dang` = `de_xuat`). Đặc tả đề xuất luôn được xem trước
@@ -910,26 +924,29 @@ tên bảng dưới đây.
 tố `pg_`, không là từ khóa dành riêng; `bang` khác `rpc`, `cot[].ten` không trùng cột chuẩn (`id`, `tenant_id`,
 `created_by`, `created_at`); `nhan` `{vi, en}`;
 1–30 cột, kiểu `chu_ngan`, `chu_dai`, `so_nguyen`, `so_thuc`, `dung_sai`, `ngay`, `ngay_gio`, `mot_lua_chon` (2–30 lựa
-chọn); `bat_buoc`, `khong_trung`; tối đa 5 báo cáo (mục 8.6) và 3 mẫu in (mục 8.7). Lỗi trả trong `loi`, mỗi lỗi có
+chọn); `bat_buoc`, `khong_trung`; tối đa 5 báo cáo (mục 8.6) và 3 mẫu in (mục 8.7); luật cột và hai kiểu
+`nhieu_lua_chon`, `lien_ket` (mục 8.9), `duyet` (mục 8.11). Lỗi trả trong `loi`, mỗi lỗi có
 `duong` (vd `cot[2].ten`), `ma`, `thong_bao`.
 
 Giới hạn:
 
-- Chỉ thêm: không sửa, không xóa bảng đã tạo; việc đó vẫn qua Studio (mục 8.1).
-- Trợ lý chỉ đọc và xem trước, không tự tạo bảng: tạo vẫn là bước 4 do người dùng gọi.
+- Sửa, gỡ bảng đã tạo chỉ trong giới hạn của mục 8.10; việc khác vẫn qua Studio (mục 8.1).
+- Trợ lý chỉ đọc và xem trước, không tự tạo, sửa hay gỡ bảng: các việc đó do người dùng gọi.
 - Mỗi đơn vị tối đa 3 bảng trong 24 giờ (`toi_da_moi_ngay`); mỗi lần tạo ghi vào `sinh_khung.tao_lan`.
 - Lời mô tả qua cùng máy khách với Hỏi đáp: che số giấy tờ, điện thoại, email, số tài khoản, **không che tên người và
   địa chỉ**. Không nhập thông tin cá nhân vào lời mô tả.
-- Chưa hỗ trợ: chọn nhiều giá trị, giá trị mặc định, min/max, luật ngày, liên kết bảng, quyền theo vai, quy trình
-  duyệt, thông báo, tệp đính kèm, trường tính toán.
+- Chưa hỗ trợ: duyệt quá hai bước hay chọn người duyệt theo phòng, quyền xem, sửa khác nhau theo vai trò (RLS theo
+  đơn vị), thông báo, tệp đính kèm, trường tính toán.
 
 Kiểm: `db/tests/test_sinh_tao.py` (quyền, công tắc, hạn mức, tên cấm, xem trước không để lại gì, mọi mẫu của thư
 viện qua được hàm); `db/tests/test_sinh_tro_ly.py` (nháp chỉ của đúng người, đúng đơn vị; hạn mức; `da_tao`);
 `services/svc-files/tests/test_sinh_tu_van.py` (vòng công cụ với mô hình giả theo kịch bản, giới hạn bước, quay về
-cách cũ); `services/svc-files/tests/test_sinh_tro_ly.py` (thư viện mẫu, tóm tắt, thay đổi, dữ liệu mẫu);
+cách cũ, chế độ sửa với `rpc/sua` giả); `services/svc-files/tests/test_sinh_tro_ly.py` (thư viện mẫu, tóm tắt,
+thay đổi, dữ liệu mẫu);
 `scripts/kiem_sinh.py` qua WAF với token thật (văn thư bị từ chối,
 công tắc không lộ qua `/rest/v1`, mẫu in 13 650 ký tự lọt CRS, form xem trước trùng mô tả PostgREST sau khi tạo);
-trang: `apps/office/tests/sinhBuilder.test.ts`, `tests/e2e/sinh-builder.spec.ts` (giả hai API, không tạo bảng).
+trang: `apps/office/tests/sinhBuilder.test.ts`, `tests/e2e/sinh-builder.spec.ts` (giả các API, không tạo,
+sửa, gỡ bảng thật).
 
 ### 8.9. Luật cột và liên kết
 
@@ -965,11 +982,24 @@ luat: {"kieu": "nhieu_lua_chon", "lua_chon": ["Xe khách", "Máy bay", "Tàu h�
 
 `note()` của `/sinh` bỏ dòng này khỏi gợi ý dưới ô. `xem_truoc` của `tao` mang cùng luật dạng JSON Schema: `default`,
 `minimum`, `maximum`, `items.enum`, `uniqueItems`, `minItems`; cặp ngày nằm ở `x-moc-range` của gốc như
-`schema-form.js`. Trang `/sinh` chưa vẽ ô theo luật (mục 8.5), trợ lý tạo ứng dụng chưa đề xuất các khóa này.
+`schema-form.js`. Trợ lý tạo ứng dụng đề xuất các khóa này (mục 8.8);
+thẻ tóm tắt, danh sách thay đổi và dữ liệu mẫu của trợ lý ghi luật bằng lời thường.
+
+Trang `/sinh` đọc dòng `luat:` (`apps/sinh/public/openapi.js`) và vẽ ô theo luật; CSDL vẫn kiểm lại mọi luật:
+
+- Chọn nhiều: các ô đánh dấu theo `lua_chon`, không trùng; `bat_buoc` thì phải chọn ít nhất một.
+- `toi_thieu`, `toi_da`: giới hạn của ô số, báo dưới ô trước khi gửi.
+- `mac_dinh`: điền sẵn ở form thêm mới; `hom_nay` là ngày hôm nay theo giờ Việt Nam. Ô ngày giờ `bay_gio` để trống,
+  CSDL ghi lúc lưu.
+- `sau_cot`: hai ô ngày dùng `x-moc-range` của `schema-form.js` (bộ chọn ngày không mời chọn ngày trước); cặp có ô
+  ngày giờ thì trang so thời điểm trước khi gửi, báo "Không được trước «ô kia»".
+- Liên kết: ô chọn. Trang nạp `id` và cột nhãn (cột chữ đầu tiên) của bảng đích qua `/rest/v1` bằng token người
+  dùng, nên chỉ có dòng của đơn vị mình (RLS). Chưa nạp xong hay không nạp được thì vẫn là ô số `id`.
+- Danh sách hiện cột chọn nhiều nối bằng dấu phẩy, cột liên kết bằng nhãn của dòng được trỏ tới.
 
 Kiểm: `db/tests/test_sinh_luat.py` (từng khóa sai bị từ chối đúng `duong`, `ma`; dữ liệu vi phạm bị chặn ở vai người
 dùng; liên kết không ra khỏi đơn vị; chú thích có dòng `luat:`); `apps/sinh/tests/openapi.test.js` (`note()` bỏ dòng
-`luat:`, `duyet:`).
+`luat:`, `duyet:`); `apps/sinh/tests/luat.test.js` (ô theo từng luật, ô liên kết giữ `id` đang dùng, cặp ngày giờ).
 
 ### 8.10. Sửa, gỡ ứng dụng đã tạo
 
@@ -1013,7 +1043,11 @@ sửa mỗi đơn vị trong 24 giờ (`qua_han_muc`).
 (`khong_xoa_duoc`) khi đơn vị khác đã có dòng trong bảng, hay một bảng khác đang liên kết tới (mục 8.9). Gỡ xong thì
 tên bảng trống lại: đơn vị nào tạo lại thì là chủ mới.
 
-Trang Tạo ứng dụng và trợ lý chưa có chế độ sửa, gỡ: hiện chỉ gọi được thẳng API.
+Trang Tạo ứng dụng (#662) liệt kê ứng dụng đơn vị đã tạo (`da_tao`) và nháp có `bang`, mỗi mục có nút **Sửa ứng
+dụng này**: trang đọc `dac_ta`, xem trước bằng `sua` với `thu: true`, gửi `bang` cho trợ lý; nút tạo thành **Lưu thay
+đổi** (`thu: false`). Trao đổi khi sửa không lưu thành nháp. **Gỡ ứng dụng** gọi `xoa` sau khi người dùng gõ đúng tên
+ứng dụng; gỡ xóa luôn dữ liệu của đơn vị trong bảng, không có bước xem trước. WAF loại trừ 10037 cho `rpc/sua`
+([`platform/apisix/README.md`](../platform/apisix/README.md)); `xoa`, `dac_ta` không có chữ tự do nên không cần.
 
 Kiểm: `db/tests/test_sinh_sua.py` (từng thay đổi được và bị từ chối, xem trước không để lại gì kể cả lựa chọn mới,
 đơn vị khác không đọc, sửa, gỡ được, hạn mức, sổ kiểm toán có lệnh DDL).
@@ -1040,5 +1074,18 @@ Kiểm: `db/tests/test_sinh_sua.py` (từng thay đổi được và bị từ c
 - `sua` thêm duyệt được khi bảng chưa có dòng nào; đổi nhãn bước được; đổi vai, thêm bớt bước hay bỏ duyệt thì
   `khong_sua_duoc`. `xoa` bỏ cả kiểu `<bang>_trang_thai`.
 
+Trên `/sinh` (`apps/sinh/public/duyet.js`), bảng có dòng `duyet:` không có ô cho năm cột duyệt:
+
+- Mỗi dòng có nhãn trạng thái: Chờ duyệt kèm bước N/M và nhãn bước, Đã duyệt hay Từ chối; thêm lần duyệt gần nhất và
+  ý kiến nếu có.
+- Người có vai của bước đang chờ, không phải người tạo dòng, thấy ô ý kiến (không bắt buộc) và hai nút **Duyệt**,
+  **Từ chối**. Mỗi lần bấm là `PATCH /rest/v1/<bảng>?id=eq.<id>` chỉ có `trang_thai` (kèm `y_kien_duyet`). Trigger
+  từ chối thì trang báo nguyên câu của trigger, vd "duyệt: người tạo dòng không tự duyệt".
+- Ô **Chờ tôi duyệt** ở phần tìm, lọc (chỉ hiện khi vai của mình duyệt một bước) lọc dòng `trang_thai` Chờ duyệt,
+  `buoc_duyet` là bước của vai mình, `created_by` khác mình.
+- Dòng đã có kết quả không có nút Sửa, Xóa, trừ với quản trị đơn vị.
+- Vai, người đọc từ claim Hasura của token chỉ để hiện nút; trigger mới là nơi kiểm.
+
 Kiểm: `db/tests/test_sinh_duyet.py` (luồng hai bước, từng lần duyệt bị từ chối, đặc tả sai, khung giữ trigger, sửa
-thêm duyệt).
+thêm duyệt); `apps/sinh/tests/duyet.test.js` (khi nào có nút, thân `PATCH`, đường lọc Chờ tôi duyệt, câu của
+trigger).

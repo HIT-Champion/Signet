@@ -98,7 +98,8 @@ def test_edit_preview_then_apply(world):
     assert preview["thao_tac"] == [
         f"Thêm lựa chọn «Sân» cho sinh.{bang}.phong", f"Thêm lựa chọn «Phòng họp» cho sinh.{bang}.phong",
         f"Thêm cột sinh.{bang}.ghi_chu", f"Nới độ dài sinh.{bang}.ma_phieu lên 40 ký tự",
-        f"Đổi luật so_nguoi_gioi_han của sinh.{bang}", f"Đổi nhãn, gợi ý, luật hiện trên trang của sinh.{bang}.so_nguoi",
+        f"Đổi luật so_nguoi_gioi_han của sinh.{bang}",
+        f"Đổi nhãn, gợi ý, luật hiện trên trang của sinh.{bang}.so_nguoi",
         f"Bỏ bắt buộc sinh.{bang}.ngay_muon", "Thay báo cáo của đơn vị (1)", f"Đổi tên, giới thiệu của sinh.{bang}"]
     # cột mới luôn ở cuối bảng, như PostgREST sẽ trả
     assert list(preview["xem_truoc"]["properties"]) \
@@ -127,7 +128,8 @@ def test_edit_preview_then_apply(world):
     assert sql(f"select string_agg(ten, ',' order by ten) from sinh.bao_cao where bang = '{bang}'") \
         == [["Theo ngày,Tự thêm"]]
     assert sql(f"select loai, nguoi, dac_ta #>> '{{nhan,vi}}' from sinh_khung.tao_lan where bang = '{bang}'"
-               " order by id") == [["tao", world.admin_a.sub, "Mượn phòng"], ["sua", world.admin_a.sub, "Mượn phòng học"]]
+               " order by id") == [["tao", world.admin_a.sub, "Mượn phòng"],
+                                   ["sua", world.admin_a.sub, "Mượn phòng học"]]
     assert call(world.admin_a, f"select sinh_tao.dac_ta('{bang}')")["dac_ta"] == s
     assert sql("select count(*) > 0 from core.audit_log where action = 'ddl' and diff ->> 'lenh' = 'ALTER TYPE'"
                f" and entity_id like '%{bang}_phong%'") == [["t"]]

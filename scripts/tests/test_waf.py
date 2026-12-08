@@ -245,8 +245,8 @@ class RulesTest(unittest.TestCase):
         readme = read(APISIX / "README.md")
         ids = re.findall(r'"id:(10\d\d\d),', self.directives)
         self.assertEqual(ids, ["10010", "10011", "10020", "10030", "10031", "10032", "10033", "10034", "10035", "10036",
-                               "10040", "10050", "10060", "10061", "10070", "10080", "10081", "10090", "10091",
-                               "10092", "10093", "10094", "10095", "10099"])
+                               "10037", "10040", "10050", "10060", "10061", "10070", "10080", "10081", "10090",
+                               "10091", "10092", "10093", "10094", "10095", "10099"])
         removed = re.findall(r"SecRuleRemoveById (\d+)|SecRuleUpdateTargetById (\d+)", self.directives)
         removed = [a or b for a, b in removed]
         self.assertEqual(removed, ["920350", "942190"])
@@ -265,8 +265,8 @@ class RulesTest(unittest.TestCase):
         pattern = r'SecRule REQUEST_FILENAME "@(?:beginsWith|rx|streq) [^"]+"\s+"id:(\d+),\s*phase:1,pass,nolog,'
         scoped = re.findall(pattern, self.directives)
         self.assertEqual(scoped, ["10010", "10011", "10020", "10030", "10031", "10032", "10033", "10034", "10035",
-                                  "10036", "10040", "10050", "10070", "10080", "10081", "10090", "10093", "10094",
-                                  "10095", "10099"])
+                                  "10036", "10037", "10040", "10050", "10070", "10080", "10081", "10090", "10093",
+                                  "10094", "10095", "10099"])
         self.assertNotIn("ctl:ruleEngine=Off", self.directives)
         # tắt soi thân chỉ ở API lưu flow, thư viện của Node-RED (#366), đường neo hai đầu
         # đường có ".." không được gỡ: WAF so đường thô, APISIX chuyển đường đã chuẩn hóa (/tu-dong/library/../x)
@@ -348,7 +348,8 @@ class RulesTest(unittest.TestCase):
         want = {"10034": ("/api/sinh/tu-van", [f"json.lich_su.{i}.noi_dung" for i in range(int(turns[1]))] + spec),
                 "10035": ("/rest/v1/rpc/tao", ["json.mo_ta"] + spec),
                 "10036": ("/rest/v1/rpc/nhap_luu", ["json.tieu_de"]
-                          + [f"json.lich_su.{i}.noi_dung" for i in range(int(turns[1]))] + spec)}
+                          + [f"json.lich_su.{i}.noi_dung" for i in range(int(turns[1]))] + spec),
+                "10037": ("/rest/v1/rpc/sua", ["json.mo_ta"] + spec)}
         for rule_id, (path, keys) in want.items():
             self.assertIn(f'SecRule REQUEST_FILENAME "@streq {path}" "id:{rule_id},', self.directives)
             rule = self.exclusion(rule_id) + ","

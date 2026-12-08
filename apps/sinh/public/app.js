@@ -22,14 +22,16 @@
 // textContent, không bao giờ gán HTML. Mỗi dòng của bảng bao_cao (#587) có nút xem báo cáo: bảng số luôn có, biểu đồ
 // chỉ để nhìn (aria-hidden), độ dài thanh và màu gán qua el.style vì CSP chặn style=.
 // Bảng có mẫu in (bảng mau_in, #586) thì mỗi dòng có nút In: svc-files dựng PDF bằng token của người dùng, trang
-// tải về.
+// tải về. Luật cột (#663) vào form qua openapi.js; ô liên kết nạp dòng của bảng đích. Bảng có duyệt (#664): nhãn trạng
+// thái, nút Duyệt, Từ chối cho đúng vai, lọc "Chờ tôi duyệt" (duyet.js); trigger của khung CSDL kiểm lại.
 
 import { signIn, signOut } from './auth.js'
 import { BAO_CAO, banhTron, duongBaoCao, ketQua, kiemKhaiBao, loiBaoCao, so, thanh } from './bao-cao.js'
 import { locale, localize, saveLocale, savedLocale, setLocale, t } from './i18n.js'
-import { apps, filterColumns, formSchema, textColumns } from './openapi.js'
+import { buocCuaToi, coTheDuyet, suaDuoc, thanDuyet, trangThai } from './duyet.js'
+import { apps, cotNhan, filterColumns, formSchema, ganLienKet, loiSau, textColumns } from './openapi.js'
 import {
-  LOI, PAGE, daSua, docThan, docTraLoi, duong, duongIn, loiIn, ngayGio, tenNguoi, tongSo, trang, yeuCau,
+  LOI, PAGE, daSua, docThan, docTraLoi, duong, duongIn, loiIn, ngayGio, tenNguoi, toi, tongSo, trang, yeuCau,
 } from './rest.js'
 import { fields, mountForm, summary } from './schema-form.js'
 
@@ -48,12 +50,15 @@ const view = {
   total: null,      // tổng số dòng khớp tìm, lọc theo Content-Range
   tu: 0,            // offset: dòng đầu của trang đang xem
   trang: null,      // {truoc, sau}: offset của trang trước, trang sau (rest.js trang())
-  loc: { q: '', cot: '', giaTri: '' },   // tìm, lọc đang áp dụng
+  loc: { q: '', cot: '', giaTri: '', choToi: false },   // tìm, lọc đang áp dụng
   lan: 0,           // lần tải danh sách: trả lời của lần cũ (bấm trang liên tiếp, chuyển bảng) bị bỏ
   formMoi: null,    // form thêm mới đang hiện
   sua: null,        // {id, form} dòng đang sửa
   xem: null,        // {id, data, loi} báo cáo đang xem (bảng bao_cao): data là các dòng gộp, loi là hàm trả câu
   mau: [],          // [{id, ten}] mẫu in của bảng đang mở
+  toi: { vai: '', nguoi: '' },   // vai, người trong token (#664)
+  lienKet: new Map(),            // bảng đích của ô liên kết → [{id, nhan}] đã nạp (#663)
+  yKien: new Map(),              // id dòng → ý kiến duyệt đang gõ, giữ khi vẽ lại danh sách
 }
 
 /** Gọi /rest/v1 bằng token hiện tại → kết quả của docTraLoi, kèm tổng số dòng nếu có. */
@@ -106,9 +111,11 @@ function veBang(draft) {
   el('mo-ta-bang').textContent = a.help
   el('mo-ta-bang').hidden = !a.help
   view.form = formSchema(view.spec, view.bang)
+  apLuat()
   try {
     view.formMoi = mountForm(el('form-moi'), view.form.schema, {
-      lang: locale(), draft, idPrefix: 'moi-', submitLabel: t('create.submit'), onSubmit: them,
+      lang: locale(), draft, idPrefix: 'moi-', submitLabel: t('create.submit'),
+      onSubmit: kiemSau(() => view.formMoi, them),
     })
   } catch (err) {
     // mountForm ném lỗi khi schema không dùng được (vd kiểu cột lạ): báo, không vẽ form hỏng
@@ -118,6 +125,47 @@ function veBang(draft) {
   }
   veLoc()
 }
+
+/** Luật cột trang phải tự làm (#663): ô liên kết thành ô chọn theo dòng đích đã nạp; câu báo cho cặp sau_cot có ô
+ *  ngày giờ (schema-form.js chỉ kiểm cặp hai ô ngày, x-moc-range). */
+function apLuat() {
+  const { schema, sau } = view.form
+  ganLienKet(schema, view.lienKet, view.rows ?? [], t('form.empty'))
+  const nhan = Object.fromEntries(fields(schema, locale()).map((f) => [f.name, f.label]))
+  for (const [a, b] of sau) {
+    const p = schema.properties[b]
+    p['x-moc-ui'] = { ...p['x-moc-ui'], errors: { 'x-moc-sau': t('form.range', { other: nhan[a] }) } }
+  }
+}
+
+/** onSubmit của form: kiểm các cặp sau_cot có ô ngày giờ rồi mới gửi; CSDL vẫn kiểm lại. */
+const kiemSau = (form, gui) => async (data) => {
+  const loi = loiSau(view.form.sau, data)
+  if (Object.keys(loi).length) form().setErrors(loi)
+  else await gui(data)
+}
+
+/** Nạp dòng (id, cột nhãn) của các bảng đích của ô liên kết (#663) rồi vẽ lại để ô chọn, danh sách hiện nhãn. RLS
+ *  chỉ trả dòng của đơn vị mình. Không nạp được thì ô vẫn là ô số id. */
+async function taiLienKet() {
+  const bang = view.bang
+  const dich = [...new Set(Object.values(view.form.schema.properties).map((p) => p['x-moc-lien-ket']))]
+    .filter((b) => b && Object.hasOwn(view.spec.definitions, b) && !view.lienKet.has(b))
+  for (const b of dich) {
+    const nhan = cotNhan(view.spec, b)
+    const kq = await goi('GET', duong.lienKet(b, nhan))
+    if (bang !== view.bang) return
+    if (kq.ok && Array.isArray(kq.data)) {
+      view.lienKet.set(b, kq.data.map((r) => ({ id: r.id, nhan: (nhan && r[nhan]) || `#${r.id}` })))
+    }
+  }
+  if (!dich.length) return
+  veBang(view.formMoi?.values())
+  veDong()
+}
+
+/** Bước của bảng đang mở mà vai mình duyệt (0: không có, không hiện lọc "Chờ tôi duyệt"). */
+const buocToi = () => (view.form.duyet && view.toi.nguoi ? buocCuaToi(view.form.duyet, view.toi.vai) : 0)
 
 /** Ô tìm, lọc của bảng đang mở: ẩn ô nào bảng không có cột dùng được; giữ cột đang chọn nếu bảng vẫn có. */
 function veLoc() {
@@ -131,7 +179,9 @@ function veLoc() {
   chon.value = cot.has(dang) ? dang : ''
   el('o-tim').hidden = !coTim
   el('o-cot').hidden = el('o-gia-tri').hidden = !list.length
-  el('loc').hidden = !coTim && !list.length
+  el('o-cho-toi').hidden = !buocToi()
+  if (!buocToi()) el('cho-toi').checked = false
+  el('loc').hidden = !coTim && !list.length && !buocToi()
   goiY()
 }
 
@@ -146,15 +196,16 @@ function goiY() {
 
 /** Áp dụng tìm, lọc đang gõ: về trang đầu. */
 function apLoc() {
-  view.loc = { q: el('tim').value, cot: el('loc-cot').value, giaTri: el('loc-gia-tri').value }
+  view.loc = { q: el('tim').value, cot: el('loc-cot').value, giaTri: el('loc-gia-tri').value,
+    choToi: el('cho-toi').checked }
   view.tu = 0
   taiDong()
 }
 
-const dangLoc = () => Boolean(view.loc.q.trim() || (view.loc.cot && view.loc.giaTri.trim()))
+const dangLoc = () => Boolean(view.loc.q.trim() || (view.loc.cot && view.loc.giaTri.trim()) || view.loc.choToi)
 
 function veDong() {
-  const { schema, key } = view.form
+  const { schema, key, duyet } = view.form
   const rows = view.rows ?? []
   el('danh-sach').replaceChildren(...rows.map((row) => {
     const li = make('li', { className: 'the' })
@@ -167,7 +218,9 @@ function veDong() {
     dau.append(make('span', { className: 'gio', textContent: t('list.createdAt', { time: ngayGio(row.created_at) }) }),
       nutDong)
     const dangSua = key !== null && view.sua !== null && view.sua.id === row[key]
-    if (key !== null && !dangSua) {
+    // dòng đã có kết quả duyệt: chỉ quản trị đơn vị sửa, xóa (như trigger moc_duyet)
+    const sua = suaDuoc(duyet, row, view.toi.vai)
+    if (key !== null && !dangSua && sua) {
       const nut = make('button', { type: 'button', className: 'btn ghost', textContent: t('list.edit') })
       nut.addEventListener('click', () => moSua(row))
       nutDong.append(nut)
@@ -182,12 +235,13 @@ function veDong() {
     }
     // svc-files lấy dòng bằng id=eq.<id>: chỉ bảng có khóa chính là cột id (mặc định của Studio) mới in được
     if (key === 'id' && view.mau.length && duongIn(view.bang, row.id, view.mau[0].id)) nutDong.append(nutIn(row))
-    if (view.form.deletable && duong.xoa(view.bang, row.id)) {
+    if (view.form.deletable && sua && duong.xoa(view.bang, row.id)) {
       const nut = make('button', { type: 'button', className: 'btn ghost', textContent: t('list.delete') })
       nut.addEventListener('click', () => xoaDong(row, nut))
       nutDong.append(nut)
     }
     li.append(dau, dl)
+    if (duyet) li.append(veDuyet(row))
     if (dangXem) li.append(veBaoCao(row))
     if (dangSua) li.append(formSua(row))
     return li
@@ -203,6 +257,53 @@ function veDong() {
   el('trang-truoc').disabled = p.truoc === null
   el('trang-sau').disabled = p.sau === null
   view.trang = p
+}
+
+/** Trạng thái duyệt của một dòng (#664): nhãn, lần duyệt gần nhất, ý kiến; người duyệt được dòng này thì thêm ô ý
+ *  kiến và hai nút. */
+function veDuyet(row) {
+  const { duyet, key } = view.form
+  const box = make('div', { className: 'duyet' })
+  const tt = trangThai(duyet, row, locale())
+  box.append(make('p', { className: `nhan ${tt.lop}`, textContent: tt.chu }))
+  if (row.luc_duyet) {
+    box.append(make('p', { className: 'gio', textContent: t('approval.at', { time: ngayGio(row.luc_duyet) }) }))
+  }
+  if (row.y_kien_duyet) box.append(make('p', { textContent: t('approval.note', { text: row.y_kien_duyet }) }))
+  if (key === null || !coTheDuyet(duyet, row, view.toi)) return box
+  const id = row[key]
+  const o = make('div', { className: 'o-duyet' })
+  const yKien = make('textarea', { id: `y-kien-${id}`, rows: 2, maxLength: 1000, value: view.yKien.get(id) ?? '' })
+  yKien.addEventListener('input', () => view.yKien.set(id, yKien.value))
+  o.append(make('label', { htmlFor: yKien.id, textContent: t('approval.comment') }), yKien)
+  const nut = (dongY, chu) => {
+    const b = make('button', { type: 'button', className: dongY ? 'sf-submit' : 'btn ghost', textContent: chu })
+    b.addEventListener('click', () => duyetDong(row, dongY, yKien.value, b))
+    return b
+  }
+  const nutDuyet = make('div', { className: 'nut-dong' })
+  nutDuyet.append(nut(true, t('approval.approve')), nut(false, t('approval.reject')))
+  box.append(o, nutDuyet)
+  return box
+}
+
+/** Duyệt hay từ chối: PATCH ?id=eq.<id> chỉ đổi trang_thai, kèm y_kien_duyet (thanDuyet). Trigger từ chối (sai vai,
+ *  người tạo dòng, dòng đã có kết quả) thì báo nguyên câu của nó (docTraLoi). Xong thì tiêu điểm về tiêu đề danh
+ *  sách vì hai nút không còn. */
+async function duyetDong(row, dongY, yKien, nut) {
+  if (nut.getAttribute('aria-disabled') === 'true') return
+  const { key } = view.form
+  nut.setAttribute('aria-disabled', 'true')
+  const kq = daSua(await goi('PATCH', duong.row(view.bang, key, row[key]), thanDuyet(dongY, yKien)))
+  nut.removeAttribute('aria-disabled')
+  if (!kq.ok) {
+    baoLoi(() => t('approval.failed', { error: kq.message }))
+    return
+  }
+  view.yKien.delete(row[key])
+  baoTin(() => (dongY ? t('notice.approved') : t('notice.rejected')))
+  el('tieu-de-ds').focus()
+  await taiDong()
 }
 
 /** Xóa một dòng sau khi người dùng xác nhận: DELETE /rest/v1/<bảng>?id=eq.<id> (duong.xoa); RLS chỉ cho xóa dòng của
@@ -300,7 +401,8 @@ function formSua(row) {
   box.append(holder, huy)
   const draft = view.sua.form?.values()
   view.sua.form = mountForm(holder, view.form.schema, {
-    lang: locale(), values: row, draft, idPrefix: 'sua-', submitLabel: t('edit.submit'), onSubmit: luuSua,
+    lang: locale(), values: row, draft, idPrefix: 'sua-', submitLabel: t('edit.submit'),
+    onSubmit: kiemSau(() => view.sua.form, luuSua),
   })
   return box
 }
@@ -415,7 +517,9 @@ function dongBaoCao() {
 async function taiDong() {
   const lan = ++view.lan
   const { key, schema } = view.form
-  const kq = await goi('GET', duong.rows(view.bang, { ...view.loc, key, offset: view.tu, tim: textColumns(schema) }))
+  const cho = view.loc.choToi && buocToi() ? { buoc: buocToi(), nguoi: view.toi.nguoi } : null
+  const tim = textColumns(schema)
+  const kq = await goi('GET', duong.rows(view.bang, { ...view.loc, key, offset: view.tu, tim, cho }))
   if (lan !== view.lan) return            // đã chuyển bảng, trang hay tìm khác lúc đang tải
   if (!kq.ok) {
     baoLoi(() => t('error.loadRows', { error: kq.message }))
@@ -423,6 +527,8 @@ async function taiDong() {
   }
   view.rows = Array.isArray(kq.data) ? kq.data : []
   view.total = kq.total
+  // id liên kết của các dòng vừa tải có trong ô chọn của form sửa, kể cả khi danh sách đích nạp về thiếu
+  ganLienKet(view.form.schema, view.lienKet, view.rows, t('form.empty'))
   if (!view.rows.length && view.tu > 0) {   // trang vừa hết dòng (xóa dòng cuối của trang): lùi một trang
     view.tu = Math.max(0, view.tu - PAGE)
     await taiDong()
@@ -462,11 +568,14 @@ function moBang(table, { focus = true } = {}) {
   view.rows = null
   view.total = null
   view.tu = 0
-  view.loc = { q: '', cot: '', giaTri: '' }
+  view.loc = { q: '', cot: '', giaTri: '', choToi: false }
   el('tim').value = el('loc-gia-tri').value = el('loc-cot').value = ''
+  el('cho-toi').checked = false
   view.sua = null
   view.xem = null
   view.mau = []
+  view.lienKet = new Map()
+  view.yKien = new Map()
   veMenu()
   el('bang').hidden = view.bang === null
   if (view.bang === null) return
@@ -475,6 +584,7 @@ function moBang(table, { focus = true } = {}) {
   if (focus) el('tieu-de-bang').focus()
   taiDong()
   taiMau()
+  taiLienKet()
 }
 
 /** Quay lại tab: nạp lại mô tả API; bảng đổi (thêm cột trong Studio) thì vẽ lại, giữ chữ đang gõ ở form thêm mới. */
@@ -494,6 +604,7 @@ async function napLaiMoTa() {
   veBang(draft)
   veDong()
   taiDong()
+  taiLienKet()
 }
 
 /** Nút đổi ngôn ngữ: lưu lựa chọn, gán lại phần tĩnh rồi vẽ lại phần đang hiện, giữ chữ đang gõ. */
@@ -516,6 +627,7 @@ async function main() {
   const user = await signIn()
   if (!user) return
   view.nguoi = () => tenNguoi(user.access_token) || t('status.signedIn')
+  view.toi = toi(user.access_token)
   el('nguoi').textContent = view.nguoi()
   el('thoat').hidden = false
   el('thoat').addEventListener('click', () => signOut())
@@ -536,6 +648,7 @@ async function main() {
   })
   el('bo-loc').addEventListener('click', () => {
     el('tim').value = el('loc-gia-tri').value = el('loc-cot').value = ''
+    el('cho-toi').checked = false
     goiY()
     apLoc()
   })
