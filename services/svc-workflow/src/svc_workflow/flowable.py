@@ -320,6 +320,12 @@ class FlowableClient:
         return await self._request("POST", "/repository/deployments", params={"deploymentName": name},
                                    files={"file": (filename, content, "application/zip")})
 
+    async def delete_deployment(self, deployment_id: str) -> None:
+        """Xóa hẳn một deployment (cascade): định nghĩa quy trình, phiên đang chạy, việc, timer và lịch sử (act_hi_*)
+        của mọi phiên theo các định nghĩa đó."""
+        await self._request("DELETE", f"/repository/deployments/{_path_id(deployment_id)}",
+                            params={"cascade": "true"})
+
     async def resource(self, deployment_id: str, name: str) -> bytes | None:
         """Nội dung một tài nguyên của deployment; None nếu không có."""
         path = f"/repository/deployments/{_path_id(deployment_id)}/resourcedata/{quote(name, safe='')}"
