@@ -79,6 +79,9 @@ class FakeWorkflow:
             deployed, activated = bundle != self.current, int(self.suspended)
             self.current, self.suspended = bundle, False
             return json.dumps({"ok": True, **info, "deployed": deployed, "activated": activated}) + "\n"
+        if action == "purge":
+            deleted, self.current, self.suspended = int(self.current is not None), None, False
+            return json.dumps({"ok": True, "suspended": 0, "deleted": deleted}) + "\n"
         self.suspended = True
         return json.dumps({"ok": True, "suspended": 1}) + "\n"
 
@@ -360,6 +363,64 @@ class WorkflowFlow(unittest.TestCase):
         base.u.remove("bang-tin", state=self.state, system=self.system, dry_run=True, out=self.lines.append)
         self.assertEqual(len(self.wf.calls), calls)
         self.assertIn("4/6 quy trình: sẽ tạm dừng mọi định nghĩa quy trình", self.text())
+
+    def test_remove_purge_deletes_the_workflow_before_the_client(self) -> None:
+        self.install()
+        self.wf.down = True
+        with self.assertRaises(base.u.StepFailed) as ctx:
+            base.u.remove("bang-tin", state=self.state, system=self.system, purge_workflow=True,
+                          out=self.lines.append)
+        self.assertIn("bước 4/6 (quy trình)", str(ctx.exception))
+        self.assertIn("app-bang-tin", [c["clientId"] for c in self.system.kc.clients()])
+        self.wf.down = False
+        self.lines.clear()
+        base.u.remove("bang-tin", state=self.state, system=self.system, purge_workflow=True, out=self.lines.append)
+        self.assertEqual(self.wf.actions()[-1], "purge")
+        self.assertIsNone(self.wf.current)
+        self.assertIn("quy trình, đơn, lịch sử trong Flowable xóa hẳn", self.lines[0])
+        self.assertIn("4/6 quy trình: đã xóa 1 deployment cùng mọi đơn, việc, lịch sử", self.text())
+        self.assertNotIn("app-bang-tin", [c["clientId"] for c in self.system.kc.clients()])
+
+    def test_purge_cleans_an_app_removed_earlier(self) -> None:
+        self.install()
+        base.u.remove("bang-tin", state=self.state, system=self.system, out=self.lines.append)
+        self.assertTrue(self.wf.suspended)
+        with self.assertRaisesRegex(base.u.AppError, "không có ứng dụng"):            # không cờ: như trước
+            base.u.remove("bang-tin", state=self.state, system=self.system, out=self.lines.append)
+        calls = len(self.wf.calls)
+        self.lines.clear()
+        base.u.remove("bang-tin", state=self.state, system=self.system, dry_run=True, purge_workflow=True,
+                      out=self.lines.append)
+        self.assertEqual(len(self.wf.calls), calls)
+        self.assertIn("1/1 quy trình: sẽ xóa hẳn quy trình của ứng dụng trong Flowable", self.text())
+        self.lines.clear()
+        result = base.u.remove("bang-tin", state=self.state, system=self.system, purge_workflow=True,
+                               out=self.lines.append)
+        self.assertTrue(result["purged"])
+        self.assertEqual(self.wf.actions()[-1], "purge")
+        self.assertIn("1/1 quy trình: đã xóa 1 deployment", self.text())
+        with self.assertRaisesRegex(base.u.AppError, "không có ứng dụng"):            # chưa từng cài
+            base.u.remove("khac", state=self.state, system=self.system, purge_workflow=True, out=self.lines.append)
+
+    def test_purge_also_reaches_a_workflow_dropped_from_the_manifest(self) -> None:
+        self.install()
+        self.manifest.write_text(self.manifest.read_text(encoding="utf-8").replace(WORKFLOW, ""), encoding="utf-8")
+        self.install()                                                      # chỉ tạm dừng
+        self.lines.clear()
+        base.u.remove("bang-tin", state=self.state, system=self.system, purge_workflow=True, out=self.lines.append)
+        self.assertEqual(self.wf.actions()[-1], "purge")
+        self.assertIn("4/6 quy trình: đã xóa 1 deployment", self.text())
+
+    def test_cli_flag_and_rerun_hint(self) -> None:
+        parser = argparse.ArgumentParser()
+        base.u.add_parser(parser.add_subparsers(dest="group", required=True))
+        args = parser.parse_args(["app", "remove", "bang-tin", "--purge-workflow"])
+        self.assertTrue(args.purge_workflow)
+        self.assertFalse(parser.parse_args(["app", "remove", "bang-tin"]).purge_workflow)
+        err = io.StringIO()
+        with unittest.mock.patch("sys.stderr", err):
+            base.u._fail(base.u.StepFailed(4, 6, "quy trình", base.u.AppError("Flowable 500")), args)
+        self.assertIn("app remove bang-tin --purge-workflow (chạy lại", err.getvalue())
 
     def test_sync_redeploys_from_the_record(self) -> None:
         self.install()
