@@ -10,7 +10,8 @@ Mỗi thay đổi một dòng, kèm số issue hoặc PR trên GitHub; chi tiế
 
 ### Đã thêm
 
-
+- Đồng bộ tài khoản và đăng xuất giữa các tab cùng hồ sơ trình duyệt; bỏ phiên, bản nháp cũ khi đổi tài khoản trước
+  khi xác thực lại qua SSO, không chia sẻ token giữa tab (#668).
 - Cảnh báo vận hành: quản trị đơn vị chọn người nhận, tắt tạm một cảnh báo cho riêng đơn vị mình rồi bật lại trên
   trang Cảnh báo vận hành; Alertmanager gửi lỗi hay dừng thì có cảnh báo riêng, không tắt được (#660).
 - Bản cài đã chạy bản thử trước của #660 (tắt bằng lệnh tắt của Alertmanager): sau khi nâng cấp, người vận hành

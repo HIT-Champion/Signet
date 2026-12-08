@@ -2119,6 +2119,14 @@
     },
     "resultUnknown": "Chưa rõ kết quả tạo"
   },
+  "sessionSync": {
+    "logoutFailedTitle": "Chưa đăng xuất được khỏi SSO",
+    "logoutFailedDetail": "Phiên trong tab này đã được xóa, nhưng máy chủ SSO chưa xác nhận đăng xuất. Thử lại khi có kết nối. Hãy hoàn tất đăng xuất SSO trước khi rời máy dùng chung.",
+    "retryLogout": "Thử đăng xuất lại",
+    "title": "Phiên đăng nhập đã thay đổi",
+    "detail": "Phiên trong tab này đã được đóng theo yêu cầu đăng xuất từ tab khác. Trang này sẽ theo lần đăng nhập tiếp theo. Bản nháp chưa gửi trong tab này đã được bỏ để tránh gửi nhầm tài khoản.",
+    "login": "Đăng nhập"
+  },
   "opsAlerts": {
     "title": "Cảnh báo vận hành",
     "subtitle": "Ai trong đơn vị nhận cảnh báo của hệ thống, đơn vị tạm không nhận một cảnh báo khi đã biết sự cố",
