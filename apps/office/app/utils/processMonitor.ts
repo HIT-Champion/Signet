@@ -56,13 +56,18 @@ export interface ProcessInstanceDetail {
 }
 
 const ROW = 'id key name version app startedAt endedAt cancelled startedBy current { name assignee since }'
-export const LIST_QUERY = `query ($state: String, $offset: Int, $limit: Int) {
-  processInstances(state: $state, offset: $offset, limit: $limit) { total items { ${ROW} } }
+export const LIST_QUERY = `query ($state: String, $offset: Int, $limit: Int, $key: String) {
+  processInstances(state: $state, offset: $offset, limit: $limit, key: $key) { total items { ${ROW} } }
 }`
+const DIAGRAM = 'key width height nodes { id kind name x y w h state } edges { id name points state }'
+/** Mỗi quy trình của đơn vị: bản mới nhất, số phiên đang chạy, sơ đồ chưa tô (Action processMaps). */
+export interface ProcessMap { key: string; name: string | null; version: number; running: number;
+  diagram: DocumentProcess | null }
+export const MAPS_QUERY = `query { processMaps { key name version running diagram { ${DIAGRAM} } } }`
 export const DETAIL_QUERY = `query ($id: String!) {
   processInstance(id: $id) {
     instance { ${ROW} }
-    diagram { key width height nodes { id kind name x y w h state } edges { id name points state } }
+    diagram { ${DIAGRAM} }
     steps { id kind name startedAt endedAt assignee }
   }
 }`

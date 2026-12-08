@@ -22,8 +22,8 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 
-const { DETAIL_QUERY, DETAIL_REFRESH_MS, LIST_QUERY, LIST_REFRESH_MS, PAGE_SIZE, STATES, createRequestSlot, pageInfo,
-  processLabel, rowStatus } = await import('../app/utils/processMonitor.ts')
+const { DETAIL_QUERY, DETAIL_REFRESH_MS, MAPS_QUERY, LIST_QUERY, LIST_REFRESH_MS, PAGE_SIZE, STATES, createRequestSlot,
+  pageInfo, processLabel, rowStatus } = await import('../app/utils/processMonitor.ts')
 const source = (rel: string) => readFileSync(new URL(rel, import.meta.url), 'utf8')
 
 type Messages = { [key: string]: string | Messages }
@@ -111,13 +111,14 @@ test('rời trang bỏ hiệu lực lượt đang chờ mà không giữ khóa c
 test('hai câu GraphQL hỏi đúng trường của hợp đồng K6', () => {
   assert.deepEqual([...STATES], ['running', 'finished', 'all'])
   assert.ok(PAGE_SIZE >= 1 && PAGE_SIZE <= 100, 'limit của Action từ 1 tới 100')
-  assert.match(LIST_QUERY, /processInstances\(state: \$state, offset: \$offset, limit: \$limit\)/)
+  assert.match(LIST_QUERY, /processInstances\(state: \$state, offset: \$offset, limit: \$limit, key: \$key\)/)
   assert.match(DETAIL_QUERY, /processInstance\(id: \$id\)/)
-  const list = 'processInstances(state: $state, offset: $offset, limit: $limit)'
+  const list = 'processInstances(state: $state, offset: $offset, limit: $limit, key: $key)'
   assert.deepEqual(asked(LIST_QUERY, list), sdlFields('ProcessInstancePage'))
   assert.deepEqual(asked(LIST_QUERY, 'items'), sdlFields('ProcessInstanceRow'))
   assert.deepEqual(asked(LIST_QUERY, 'current'), sdlFields('CurrentStep'))
   assert.deepEqual(asked(DETAIL_QUERY, 'processInstance(id: $id)'), sdlFields('ProcessInstanceDetail'))
+  assert.deepEqual(asked(MAPS_QUERY, 'processMaps'), sdlFields('ProcessMap'))
   assert.deepEqual(asked(DETAIL_QUERY, 'instance'), sdlFields('ProcessInstanceRow'))
   assert.deepEqual(asked(DETAIL_QUERY, 'steps'), sdlFields('ProcessStep'))
   // sơ đồ cùng kiểu DocumentProcess của trang văn bản (processDiagram.test.ts kiểm câu hỏi ở đó)
@@ -142,7 +143,8 @@ test('trang /quy-trinh: chỉ lãnh đạo gọi, tự làm mới khi tab hiện
   assert.match(page, /<ProcessDiagram v-if="detail\.diagram" :diagram="detail\.diagram"/)
   assert.doesNotMatch(page, /bpmn-js/)
   const layout = source('../app/layouts/default.vue')
-  assert.match(layout, /if \(role === 'director'\) \{\s*items\.push\(\{ to: '\/quy-trinh', label: t\('nav\.monitor'\)/)
+  assert.match(layout,
+    /if \(role === 'director' \|\| role === 'tenant_admin'\) \{\s*items\.push\(\{ to: '\/quy-trinh', label: t\('nav\.monitor'\)/)
 })
 
 test('chữ monitor.* đủ ở vi và en, cùng tham số', () => {

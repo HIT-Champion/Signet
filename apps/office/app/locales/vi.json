@@ -1486,8 +1486,7 @@
   "monitor": {
     "title": "Giám sát quy trình",
     "subtitle": "Mọi phiên quy trình Flowable của đơn vị: văn bản và đơn của các ứng dụng",
-    "forbidden": "Chỉ lãnh đạo đơn vị xem được trang này.",
-    "hint": "Mỗi văn bản, mỗi đơn gửi lên là một phiên quy trình. Danh sách tự làm mới 15 giây, phiên đang mở 5 giây.",
+    "forbidden": "Chỉ lãnh đạo và quản trị đơn vị xem được trang này.",
     "filter": "Lọc theo trạng thái",
     "state": {
       "running": "Đang chạy",
@@ -1522,7 +1521,11 @@
       "userTask": "việc của người",
       "serviceTask": "việc tự động",
       "boundaryEvent": "hẹn giờ, sự kiện biên"
-    }
+    },
+    "processes": "Quy trình",
+    "allProcesses": "Tất cả quy trình",
+    "running": "{n} đang chạy",
+    "mapLabel": "Sơ đồ quy trình «{name}»"
   },
   "lineage": {
     "nav": "Phả hệ số liệu",

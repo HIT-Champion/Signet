@@ -72,11 +72,13 @@ class Monitor:
         self.processes_dir = processes_dir
         self._layouts: dict[str, dict[str, Any] | None] = {}  # id định nghĩa → bố cục; định nghĩa không đổi
 
-    async def instances(self, actor: Actor, state: Any = "running", offset: Any = 0, limit: Any = 20) -> dict:
-        if state not in STATES or not _int(offset, 0, 10**6) or not _int(limit, 1, MAX_LIMIT):
+    async def instances(self, actor: Actor, state: Any = "running", offset: Any = 0, limit: Any = 20,
+                        key: Any = None) -> dict:
+        if state not in STATES or not _int(offset, 0, 10**6) or not _int(limit, 1, MAX_LIMIT) \
+                or (key is not None and not (isinstance(key, str) and SAFE_KEY.fullmatch(key))):
             raise MonitorError("bad_request", f"state là running, finished hay all; limit từ 1 tới {MAX_LIMIT}", 400)
         query = {**STATES[state], "variables": [_tenant(actor)], "sort": "startTime", "order": "desc",
-                 "start": offset, "size": limit}
+                 "start": offset, "size": limit, **({"processDefinitionKey": key} if key else {})}
         try:
             rows, total = await self.flowable.historic_process_page(query)
             tasks = await asyncio.gather(*(self._open_tasks(r) for r in rows))
@@ -104,6 +106,23 @@ class Monitor:
         return {"instance": _row(row, tasks, names),
                 "diagram": with_states(found, activities) if found else None,
                 "steps": _steps(activities, found, names)}
+
+    async def maps(self, actor: Actor) -> list[dict[str, Any]]:
+        """Mỗi quy trình (bản deploy mới nhất của từng khóa) kèm số phiên đang chạy của đơn vị và sơ đồ chưa tô."""
+        try:
+            defs = await self.flowable.definitions(latest="true")
+
+            async def one(d: dict[str, Any]) -> dict[str, Any]:
+                _, running = await self.flowable.historic_process_page(
+                    {"processDefinitionKey": d["key"], "finished": False, "variables": [_tenant(actor)],
+                     "start": 0, "size": 1})
+                return {"key": d["key"], "name": d.get("name"), "version": d.get("version") or 0,
+                        "running": running, "diagram": await self._layout(str(d["id"]), d["key"])}
+
+            found = await asyncio.gather(*(one(d) for d in defs if d.get("key") and d.get("id")))
+        except FlowableError as exc:
+            raise MonitorError("workflow_unavailable", "Chưa lấy được quy trình, thử lại sau", 503) from exc
+        return sorted(found, key=lambda m: (-m["running"], str(m["name"] or m["key"]).casefold()))
 
     async def _open_tasks(self, row: dict[str, Any]) -> list[Task]:
         return [] if row.get("endTime") else await self.flowable.process_tasks(row["id"])

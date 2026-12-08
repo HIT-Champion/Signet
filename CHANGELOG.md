@@ -43,6 +43,8 @@ Mỗi thay đổi một dòng, kèm số issue hoặc PR trên GitHub; chi tiế
   sau khi gõ đúng tên ứng dụng (#662).
 - Trang Tạo ứng dụng thành khung trò chuyện: chip mẫu, cột nháp và ứng dụng đã tạo, ngăn Xem trước có sơ đồ
   duyệt, hộp xác nhận khi tạo, lưu, gỡ (#661).
+- Giám sát quy trình liệt kê quy trình của đơn vị kèm số phiên đang chạy, mỗi quy trình một sơ đồ; bấm phiên
+  thì tô nhánh đã rẽ và bước đang chờ; quản trị đơn vị được xem (#603).
 
 ## [1.6.0] - 2026-12-07
 

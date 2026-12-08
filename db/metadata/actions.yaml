@@ -129,6 +129,7 @@ actions:
       type: query
     permissions:
       - role: director
+      - role: tenant_admin
   - name: processInstance
     definition:
       kind: ""
@@ -141,6 +142,20 @@ actions:
       type: query
     permissions:
       - role: director
+      - role: tenant_admin
+  - name: processMaps
+    definition:
+      kind: ""
+      handler: '{{MOC_WORKFLOW_URL}}/actions/processMaps'
+      forward_client_headers: true
+      headers:
+        - name: X-Moc-Action-Secret
+          value_from_env: MOC_ACTION_SECRET
+      timeout: 15
+      type: query
+    permissions:
+      - role: director
+      - role: tenant_admin
   # Kênh SMS, Zalo của thông báo (#365): phần chung của svc-workflow, chạy cả khi tắt Văn phòng điện tử nên route riêng
   # /actions/channels/…; người gọi chỉ đọc, sửa kênh của chính mình (biến phiên). Mọi vai trò người dùng
   - name: myChannels
@@ -267,6 +282,7 @@ custom_types:
     - name: DocumentProcess
     - name: ProcessNode
     - name: ProcessEdge
+    - name: ProcessMap
     - name: ProcessInstancePage
     - name: ProcessInstanceRow
     - name: CurrentStep

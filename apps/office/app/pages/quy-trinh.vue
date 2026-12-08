@@ -19,19 +19,25 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 import {
-  DETAIL_QUERY, DETAIL_REFRESH_MS, LIST_QUERY, LIST_REFRESH_MS, PAGE_SIZE, STATES, STEP_KINDS, createRequestSlot,
-  pageInfo, processLabel, rowStatus,
+  DETAIL_QUERY, DETAIL_REFRESH_MS, LIST_QUERY, LIST_REFRESH_MS, MAPS_QUERY, PAGE_SIZE, STATES, STEP_KINDS,
+  createRequestSlot, pageInfo, processLabel, rowStatus,
 } from '~/utils/processMonitor'
-import type { MonitorState, ProcessInstanceDetail, ProcessInstanceRow } from '~/utils/processMonitor'
+import type { MonitorState, ProcessInstanceDetail, ProcessInstanceRow, ProcessMap } from '~/utils/processMonitor'
 
-// Giám sát quy trình (#603), chỉ lãnh đạo: mọi phiên Flowable của đơn vị — văn bản lẫn đơn của ứng dụng cắm thêm —
-// từ Action processInstances; bấm một phiên thì Action processInstance trả sơ đồ (vẽ từ BPMN của đúng bản đã deploy,
-// ứng dụng mới cài vẽ được ngay) và các bước theo thời gian. Danh sách tự làm mới 15 giây, phiên đang mở 5 giây; tab
-// ẩn thì thôi, hiện lại thì tải ngay. Hasura từ chối vai trò khác, nên trang chỉ gọi khi là lãnh đạo.
+// Giám sát quy trình (#603), lãnh đạo và quản trị đơn vị (chỉ xem): mọi phiên Flowable của đơn vị — văn bản lẫn đơn của
+// ứng dụng cắm thêm — từ Action processInstances; bấm một phiên thì Action processInstance trả sơ đồ (vẽ từ BPMN của
+// đúng bản đã deploy, ứng dụng mới cài vẽ được ngay) và các bước theo thời gian. Danh sách tự làm mới 15 giây, phiên
+// đang mở 5 giây; tab ẩn thì thôi, hiện lại thì tải ngay. Hasura từ chối vai trò khác, nên trang chỉ gọi khi là lãnh
+// đạo hay quản trị đơn vị.
 const { t } = useI18n()
 const { gql } = useApi()
 const claims = useAuth().claims
-const allowed = computed(() => claims.value?.role === 'director')
+// cột trái: mỗi quy trình một sơ đồ (Action processMaps); chọn một quy trình thì danh sách lọc theo khóa của nó
+const allowed = computed(() => claims.value?.role === 'director' || claims.value?.role === 'tenant_admin')
+const maps = ref<ProcessMap[]>([])
+const mapsFailure = ref('')
+const processKey = ref<string | null>(null)
+const currentMap = computed(() => maps.value.find((m) => m.key === processKey.value) ?? null)
 
 const state = ref<MonitorState>('running')
 const offset = ref(0)
@@ -50,7 +56,7 @@ let detailTimer: ReturnType<typeof setInterval> | undefined
 async function loadList(replace = false) {
   const request = listRequest.begin(replace)
   if (!request) return
-  const want = { state: state.value, offset: offset.value, limit: PAGE_SIZE }
+  const want = { state: state.value, offset: offset.value, limit: PAGE_SIZE, key: processKey.value }
   try {
     const data = await gql<{ processInstances: { total: number; items: ProcessInstanceRow[] } }>(LIST_QUERY, want)
     if (!request.isCurrent()) return
@@ -82,6 +88,19 @@ async function loadDetail(replace = false) {
   }
 }
 
+async function loadMaps() {
+  try {
+    maps.value = (await gql<{ processMaps: ProcessMap[] }>(MAPS_QUERY)).processMaps
+    mapsFailure.value = ''
+  } catch (e) { mapsFailure.value = errorText(t, e) }
+}
+function pickProcess(key: string | null) {
+  processKey.value = key
+  offset.value = 0
+  selected.value = null
+  detail.value = null
+  void loadList(true)
+}
 function choose(id: string) {
   if (selected.value === id) return
   selected.value = id
@@ -99,6 +118,7 @@ function turn(by: number) {
   void loadList(true)
 }
 function refresh() {
+  void loadMaps()
   void loadList()
   void loadDetail()
 }
@@ -108,8 +128,9 @@ function onVisible() {
 }
 onMounted(() => {
   if (!allowed.value) return
+  void loadMaps()
   void loadList()
-  listTimer = setInterval(() => { if (!document.hidden) void loadList() }, LIST_REFRESH_MS)
+  listTimer = setInterval(() => { if (!document.hidden) { void loadList(); void loadMaps() } }, LIST_REFRESH_MS)
   detailTimer = setInterval(() => { if (!document.hidden) void loadDetail() }, DETAIL_REFRESH_MS)
   document.addEventListener('visibilitychange', onVisible)
 })
@@ -135,8 +156,32 @@ function kindLabel(kind: string) {
     </PageHeader>
     <p v-if="!allowed" class="moc-empty">{{ t('monitor.forbidden') }}</p>
 
-    <div v-else class="moc-stack">
-      <p class="moc-note">{{ t('monitor.hint') }}</p>
+    <div v-else class="pm-grid">
+    <nav class="pm-processes" :aria-label="t('monitor.processes')" data-testid="monitor-processes">
+      <h2 class="moc-block-title mb-2">{{ t('monitor.processes') }}</h2>
+      <p v-if="mapsFailure" class="moc-state" role="alert">{{ mapsFailure }}</p>
+      <ul>
+        <li>
+          <button type="button" :aria-current="processKey === null ? 'true' : undefined" @click="pickProcess(null)">
+            {{ t('monitor.allProcesses') }}
+          </button>
+        </li>
+        <li v-for="m in maps" :key="m.key">
+          <button type="button" :aria-current="processKey === m.key ? 'true' : undefined"
+            :data-testid="`monitor-process-${m.key}`" @click="pickProcess(m.key)">
+            <span>{{ m.name || m.key }}</span>
+            <small>{{ t('monitor.running', { n: m.running }) }}</small>
+          </button>
+        </li>
+      </ul>
+    </nav>
+    <div class="moc-stack min-w-0">
+      <section v-if="currentMap && !selected" class="moc-block min-w-0" data-testid="monitor-map">
+        <h2 id="monitor-map-title" class="moc-block-title mb-2">{{ currentMap.name || currentMap.key }}</h2>
+        <ProcessDiagram v-if="currentMap.diagram" :diagram="currentMap.diagram" title-id="monitor-map-title" plain
+          :label="t('monitor.mapLabel', { name: currentMap.name || currentMap.key })" />
+        <p v-else class="text-sm text-stone-500">{{ t('monitor.noDiagram') }}</p>
+      </section>
       <div class="flex flex-wrap items-center gap-2" role="group" :aria-label="t('monitor.filter')">
         <button v-for="s in STATES" :key="s" type="button" :class="s === state ? 'btn-primary' : 'btn-secondary'"
           :aria-pressed="s === state" :data-testid="`monitor-state-${s}`" @click="show(s)">
@@ -232,5 +277,19 @@ function kindLabel(kind: string) {
         </template>
       </section>
     </div>
+    </div>
   </div>
 </template>
+
+<style scoped>
+.pm-grid { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 24px; align-items: start; }
+.pm-processes { position: sticky; top: 16px; }
+.pm-processes button {
+  width: 100%; min-height: 44px; padding: 8px 10px; display: flex; justify-content: space-between; gap: 8px;
+  text-align: left; font-size: 14px; border-radius: 8px;
+}
+.pm-processes button:hover, .pm-processes button[aria-current="true"] { background: var(--active); }
+.pm-processes button[aria-current="true"] { font-weight: 600; }
+.pm-processes small { flex: none; font-size: 12px; color: var(--muted); font-weight: 400; }
+@media (max-width: 900px) { .pm-grid { grid-template-columns: minmax(0, 1fr); } .pm-processes { position: static; } }
+</style>
