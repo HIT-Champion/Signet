@@ -975,7 +975,9 @@
       },
       "alert": {
         "silenced": "Silence an operational alert",
-        "unsilenced": "Remove an alert silence"
+        "unsilenced": "Remove an alert silence",
+        "muted": "Mute an operational alert for the unit",
+        "unmuted": "Unmute an operational alert for the unit"
       }
     },
     "entity": {
@@ -999,7 +1001,8 @@
         "tenants": "Organisation",
         "notification_deliveries": "Notification delivery (email, webhook)",
         "import_jobs": "Import batch",
-        "alert_recipients": "Operational alert recipients"
+        "alert_recipients": "Operational alert recipients",
+        "alert_mutes": "Operational alerts muted by the unit"
       },
       "ai": {
         "questions": "Question to the assistant"
@@ -2115,7 +2118,7 @@
   },
   "opsAlerts": {
     "title": "Operational alerts",
-    "subtitle": "Who in your unit receives system alerts, and silencing an alert for a while once the issue is known",
+    "subtitle": "Who in your unit receives system alerts, and muting an alert for your unit once the issue is known",
     "recipients": "Alert recipients",
     "recipientsDefault": "Nobody chosen: every unit administrator gets alerts in the notification bell (and email, Zalo… if the installation has them on).",
     "recipientsChosen": "Only the people below get alerts; remove them all and every unit administrator gets them again.",
@@ -2124,24 +2127,21 @@
     "add": "Add recipient",
     "remove": "Remove",
     "removeLabel": "Remove {name} from alert recipients",
-    "silences": "Silenced alerts",
-    "silencesHint": "A silence applies to every unit on the system and ends by itself. Only the unit that created it can remove it.",
+    "mutes": "Muted alerts",
+    "mutesHint": "Only your unit stops getting notifications of that alert, until the time you pick; other units and the server operator still get them. The two alerts about alert delivery (AlertDeliveryFailing, AlertmanagerDown) cannot be muted.",
     "alertname": "Alert (rule name)",
-    "duration": "Silence for",
+    "duration": "Mute for",
     "hours": "{n} hour | {n} hours",
     "reason": "Reason",
-    "silence": "Silence",
-    "silenced": "Alert silenced",
-    "noSilences": "No alert is silenced",
+    "mute": "Mute",
+    "muted": "Alert muted for your unit",
+    "noMutes": "Your unit has no muted alert",
     "until": "until {at}",
-    "byUnit": "Unit {unit}",
-    "byServer": "Server operator",
-    "unsilence": "Remove",
-    "unsilenceLabel": "Remove the silence on {name}",
+    "unmute": "Unmute",
+    "unmuteLabel": "Unmute {name} for your unit",
     "error": {
-      "not_yours": "This silence was created by another unit or the server operator: only they can remove it",
-      "not_found": "The silence is gone (expired or removed): refresh the page",
-      "alertmanager_unavailable": "Alertmanager cannot be reached: silences cannot be listed, created or removed now, try again later"
+      "not_found": "This alert is no longer muted (expired or unmuted): refresh the page",
+      "not_mutable": "Alerts about alert delivery cannot be muted"
     }
   }
 }

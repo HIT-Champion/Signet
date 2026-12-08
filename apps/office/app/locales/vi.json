@@ -975,7 +975,9 @@
       },
       "alert": {
         "silenced": "Tắt tạm cảnh báo vận hành",
-        "unsilenced": "Gỡ lệnh tắt tạm cảnh báo"
+        "unsilenced": "Gỡ lệnh tắt tạm cảnh báo",
+        "muted": "Tắt tạm cảnh báo vận hành cho đơn vị",
+        "unmuted": "Bật lại cảnh báo vận hành cho đơn vị"
       }
     },
     "entity": {
@@ -999,7 +1001,8 @@
         "tenants": "Đơn vị",
         "notification_deliveries": "Gửi thông báo qua email, webhook",
         "import_jobs": "Lô nạp văn bản",
-        "alert_recipients": "Người nhận cảnh báo vận hành"
+        "alert_recipients": "Người nhận cảnh báo vận hành",
+        "alert_mutes": "Cảnh báo vận hành đơn vị tắt tạm"
       },
       "ai": {
         "questions": "Câu hỏi cho trợ lý"
@@ -2115,7 +2118,7 @@
   },
   "opsAlerts": {
     "title": "Cảnh báo vận hành",
-    "subtitle": "Ai trong đơn vị nhận cảnh báo của hệ thống, tắt tạm một cảnh báo khi đã biết sự cố",
+    "subtitle": "Ai trong đơn vị nhận cảnh báo của hệ thống, đơn vị tạm không nhận một cảnh báo khi đã biết sự cố",
     "recipients": "Người nhận cảnh báo",
     "recipientsDefault": "Chưa chọn ai: mọi quản trị đơn vị nhận cảnh báo ở chuông thông báo (và email, Zalo… nếu bản cài đã bật).",
     "recipientsChosen": "Chỉ những người dưới đây nhận cảnh báo; bỏ hết thì mọi quản trị đơn vị nhận như mặc định.",
@@ -2124,24 +2127,21 @@
     "add": "Thêm người nhận",
     "remove": "Bỏ",
     "removeLabel": "Bỏ {name} khỏi người nhận cảnh báo",
-    "silences": "Tắt tạm cảnh báo",
-    "silencesHint": "Lệnh tắt có hiệu lực với mọi đơn vị trên hệ thống, tự hết khi tới giờ. Đơn vị nào tạo thì đơn vị đó gỡ.",
+    "mutes": "Tắt tạm cảnh báo",
+    "mutesHint": "Chỉ đơn vị mình không nhận thông báo của cảnh báo đó, tự hết khi tới giờ; đơn vị khác và người vận hành vẫn nhận. Hai cảnh báo về đường gửi cảnh báo (AlertDeliveryFailing, AlertmanagerDown) không tắt được.",
     "alertname": "Cảnh báo (tên luật)",
     "duration": "Tắt trong",
     "hours": "{n} giờ",
     "reason": "Lý do",
-    "silence": "Tắt tạm",
-    "silenced": "Đã tắt tạm cảnh báo",
-    "noSilences": "Không có cảnh báo nào đang bị tắt",
+    "mute": "Tắt tạm",
+    "muted": "Đã tắt tạm cảnh báo cho đơn vị",
+    "noMutes": "Đơn vị không tắt cảnh báo nào",
     "until": "tới {at}",
-    "byUnit": "Đơn vị {unit}",
-    "byServer": "Người vận hành máy chủ",
-    "unsilence": "Gỡ",
-    "unsilenceLabel": "Gỡ lệnh tắt cảnh báo {name}",
+    "unmute": "Bật lại",
+    "unmuteLabel": "Bật lại cảnh báo {name} cho đơn vị",
     "error": {
-      "not_yours": "Lệnh tắt này do đơn vị khác hoặc người vận hành máy chủ tạo: chỉ nơi tạo gỡ được",
-      "not_found": "Lệnh tắt không còn (đã hết hạn hoặc đã gỡ): làm mới trang",
-      "alertmanager_unavailable": "Chưa gọi được Alertmanager: chưa xem, tắt, gỡ được lệnh tắt tạm, thử lại sau"
+      "not_found": "Cảnh báo này không còn bị tắt (đã hết hạn hoặc đã bật lại): làm mới trang",
+      "not_mutable": "Cảnh báo về đường gửi cảnh báo không tắt được"
     }
   }
 }

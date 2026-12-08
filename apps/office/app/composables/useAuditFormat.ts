@@ -82,7 +82,7 @@ export function useAuditFormat(names: { value: Map<string, string> }, department
     if (col === 'user_id' || col === 'signer_id') return names.value.get(String(value)) ?? String(value)
     if (col === 'department_id') return departments.value.get(String(value)) ?? String(value)
     if (col === 'to_tenant_id') return units?.value.get(String(value)) ?? String(value)
-    // ends_at: giờ hết của lệnh tắt tạm cảnh báo (alert.silenced, #660)
+    // ends_at: giờ hết của lệnh tắt tạm cảnh báo (alert.silenced, alert.muted, #660)
     if (col === 'registered_at' || col === 'archived_at' || col === 'delivered_at' || col === 'ends_at') {
       return fmtDateTime(String(value))
     }

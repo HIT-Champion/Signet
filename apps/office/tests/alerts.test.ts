@@ -20,7 +20,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { MAX_REASON, SILENCE_HOURS, candidates, silenceProblem } from '../app/utils/alerts.ts'
+import { MAX_REASON, MUTE_HOURS, UNMUTABLE, candidates, muteProblem } from '../app/utils/alerts.ts'
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8')
 
@@ -34,17 +34,20 @@ test('người chọn được: chưa có trong danh sách nhận, xếp theo t�
   assert.deepEqual(candidates(users, []).map((u) => u.id), ['u2', 'u1', 'u3'])
 })
 
-test('form tắt tạm: tên luật, số giờ trong danh sách (tối đa 7 ngày), có lý do không quá 300 ký tự', () => {
-  assert.equal(silenceProblem('ComponentDown', 4, 'Bảo trì CSDL'), null)
-  assert.equal(silenceProblem(' SlowRoute ', 168, '  x  '), null)
+test('form tắt tạm: tên luật tắt được, số giờ trong danh sách (tối đa 7 ngày), có lý do không quá 300 ký tự', () => {
+  assert.equal(muteProblem('ComponentDown', 4, 'Bảo trì CSDL'), null)
+  assert.equal(muteProblem(' SlowRoute ', 168, '  x  '), null)
   for (const name of ['', 'Component Down', 'Tên-có-dấu', '9Gio', 'x'.repeat(101)]) {
-    assert.equal(silenceProblem(name, 4, 'lý do'), 'alertname', name)
+    assert.equal(muteProblem(name, 4, 'lý do'), 'alertname', name)
   }
-  for (const hours of [0, 2, 169, Number.NaN]) assert.equal(silenceProblem('SlowRoute', hours, 'lý do'), 'hours')
+  for (const hours of [0, 2, 169, Number.NaN]) assert.equal(muteProblem('SlowRoute', hours, 'lý do'), 'hours')
   for (const reason of ['', '   ', 'x'.repeat(MAX_REASON + 1)]) {
-    assert.equal(silenceProblem('SlowRoute', 4, reason), 'reason')
+    assert.equal(muteProblem('SlowRoute', 4, reason), 'reason')
   }
-  assert.deepEqual(SILENCE_HOURS, [1, 4, 24, 72, 168])
+  assert.deepEqual(MUTE_HOURS, [1, 4, 24, 72, 168])
+  // cảnh báo về đường gửi: đơn vị tắt thì không còn biết chuông, email của mình hỏng
+  for (const name of UNMUTABLE) assert.equal(muteProblem(` ${name} `, 4, 'lý do'), 'unmutable', name)
+  assert.deepEqual(UNMUTABLE, ['AlertDeliveryFailing', 'AlertmanagerDown'])
 })
 
 test('trang Cảnh báo vận hành chỉ có trong menu của quản trị đơn vị', () => {
@@ -57,11 +60,14 @@ test('trang Cảnh báo vận hành chỉ có trong menu của quản trị đơ
 test('câu của trang, của dòng sổ tắt tạm có ở cả hai ngôn ngữ', () => {
   for (const lang of ['vi', 'en']) {
     const messages = JSON.parse(read(`../app/locales/${lang}.json`))
-    for (const code of ['not_yours', 'not_found', 'alertmanager_unavailable']) {
+    for (const code of ['not_found', 'not_mutable']) {
       assert.ok(messages.opsAlerts.error[code], `${lang} ${code}`)
     }
+    // dòng sổ cũ (alert.silenced, bản trước #660) vẫn hiện được
     assert.ok(messages.audit.action.alert.silenced && messages.audit.action.alert.unsilenced, lang)
+    assert.ok(messages.audit.action.alert.muted && messages.audit.action.alert.unmuted, lang)
     assert.ok(messages.audit.entity.ops.silence && messages.audit.entity.core.alert_recipients, lang)
+    assert.ok(messages.audit.entity.core.alert_mutes, lang)
     assert.match(messages.opsAlerts.hours, /\{n\}/, lang)
   }
 })
