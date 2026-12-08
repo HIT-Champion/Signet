@@ -21,9 +21,11 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { CHO, DA_DUYET, TU_CHOI, buocCuaToi, coTheDuyet, suaDuoc, thanDuyet, trangThai } from '../public/duyet.js'
+import {
+  CHO, DA_DUYET, TU_CHOI, buocCuaToi, coTheDuyet, dongLichSu, suaDuoc, thanDuyet, trangThai,
+} from '../public/duyet.js'
 import { setLocale } from '../public/i18n.js'
-import { docTraLoi, duong, toi, yeuCau } from '../public/rest.js'
+import { docTraLoi, duong, toi, yeuCauDuyet } from '../public/rest.js'
 
 const BUOC = [{ vai: 'manager', nhan: { vi: 'Trưởng phòng duyệt', en: 'Manager' } },
   { vai: 'director', nhan: { vi: 'Giám đốc duyệt', en: '' } }]
@@ -62,15 +64,35 @@ test('dòng đã có kết quả: chỉ quản trị đơn vị sửa, xóa; dò
   }
 })
 
-test('duyệt là PATCH ?id=eq.<id> chỉ có trang_thai, kèm y_kien_duyet khi có chữ', () => {
-  assert.deepEqual(thanDuyet(true), { trang_thai: DA_DUYET })
-  assert.deepEqual(thanDuyet(false, '  \n '), { trang_thai: TU_CHOI })
-  assert.deepEqual(thanDuyet(false, '  Thiếu\r\nchữ ký  '), { trang_thai: TU_CHOI, y_kien_duyet: 'Thiếu\nchữ ký' })
-  const [url, init] = yeuCau('tk', 'PATCH', duong.row('dat_phong', 'id', 5), thanDuyet(true, 'Đồng ý'))
-  assert.equal(url, '/rest/v1/dat_phong?id=eq.5')
-  assert.equal(init.method, 'PATCH')
-  assert.deepEqual(Object.keys(JSON.parse(init.body)), ['trang_thai', 'y_kien_duyet'])
-  assert.equal(init.headers.Prefer, 'return=representation')
+test('duyệt là POST tới svc-workflow (động cơ quy trình): kết quả, kèm ý kiến khi có chữ; GET là lịch sử', () => {
+  assert.deepEqual(thanDuyet(true), { ket_qua: 'duyet' })
+  assert.deepEqual(thanDuyet(false, '  \n '), { ket_qua: 'tu_choi' })
+  assert.deepEqual(thanDuyet(false, '  Thiếu\r\nchữ ký  '), { ket_qua: 'tu_choi', y_kien: 'Thiếu\nchữ ký' })
+  const [url, init] = yeuCauDuyet('tk', 'dat_phong', 5, thanDuyet(true, 'Đồng ý'))
+  assert.equal(url, '/api/workflow/sinh/duyet/dat_phong/5')
+  assert.equal(init.method, 'POST')
+  assert.deepEqual(JSON.parse(init.body), { ket_qua: 'duyet', y_kien: 'Đồng ý' })
+  assert.equal(init.headers.Authorization, 'Bearer tk')
+  const [read, get] = yeuCauDuyet('tk', 'dat_phong', 5)
+  assert.equal(read, url)
+  assert.equal(get.method, 'GET')
+  assert.equal(get.body, undefined)
+  // lỗi của svc-workflow {detail: {code, message}}: câu của trigger vẫn hiện nguyên văn
+  const loi = docTraLoi(403, { detail: { code: 'forbidden', message: 'duyệt: người tạo dòng không tự duyệt' } })
+  assert.deepEqual([loi.ok, loi.message], [false, 'duyệt: người tạo dòng không tự duyệt'])
+})
+
+test('lịch sử duyệt: mỗi bước một dòng, nhãn theo ngôn ngữ, đang chờ hay kết quả kèm người, ý kiến', () => {
+  const gio = (iso) => `[${iso}]`
+  setLocale('vi')
+  assert.equal(dongLichSu(BUOC, { buoc: 1, vai: 'manager', nguoi: 'Trần B', ket_qua: 'duyet', y_kien: 'Được',
+    bat_dau: 'a', xong: 'b' }, gio), 'Bước 1: Trưởng phòng duyệt — Đã duyệt bởi Trần B lúc [b] — Ý kiến: Được')
+  assert.equal(dongLichSu(BUOC, { buoc: 2, vai: 'director', nguoi: null, ket_qua: null, y_kien: null,
+    bat_dau: 'c', xong: null }, gio), 'Bước 2: Giám đốc duyệt — đang chờ từ [c]')
+  setLocale('en')
+  assert.equal(dongLichSu(BUOC, { buoc: 2, vai: 'director', nguoi: null, ket_qua: 'tu_choi', bat_dau: 'c',
+    xong: 'd' }, gio, 'en'), 'Step 2: Giám đốc duyệt — Rejected by an approver at [d]')
+  setLocale('vi')
 })
 
 test('lọc "Chờ tôi duyệt": dòng Chờ duyệt ở bước của vai mình, không do mình tạo', () => {

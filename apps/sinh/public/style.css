@@ -111,6 +111,8 @@ h1:focus-visible, h2:focus-visible { outline: 2px solid var(--focus); outline-of
 .duyet { display: grid; gap: 0.5rem; justify-items: start; margin-top: 0.75rem; padding-top: 0.75rem;
   border-top: 1px solid #d9ddd4; }
 .duyet p { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
+.lich-su summary { cursor: pointer; font-size: 0.875rem; min-height: 24px; }
+.lich-su ul { margin: 0.35rem 0 0; padding-left: 1.25rem; }
 .o-duyet { display: grid; gap: 0.35rem; width: 100%; }
 .o-duyet label { font-weight: 600; font-size: 0.875rem; }
 .o-duyet textarea { width: 100%; min-height: 44px; padding: 0.5rem 0.65rem; border: 1px solid #8a8466;

@@ -15,8 +15,9 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // Duyệt một, hai bước của bảng sinh (#664). Trigger sinh_khung.duyet (migration 1792281605400_sinh_duyet) là nơi kiểm
-// thật; trang chỉ hiện nút cho đúng người, dựng thân PATCH và chép luật "dòng đã có kết quả" để ẩn nút Sửa, Xóa. Hàm
-// thuần, chữ lấy từ i18n.js: test bằng node --test.
+// thật; trang chỉ hiện nút cho đúng người, dựng thân yêu cầu duyệt và chép luật "dòng đã có kết quả" để ẩn nút Sửa,
+// Xóa. Duyệt đi qua động cơ quy trình (svc-workflow, quy trình Flowable sinh-duyet): svc-workflow ghi bằng token của
+// người duyệt rồi hoàn thành việc; lịch sử duyệt đọc từ Flowable. Hàm thuần, chữ lấy từ i18n.js: test bằng node --test.
 
 import { t } from './i18n.js'
 import { multiLine } from './schema-form.js'
@@ -38,10 +39,23 @@ export function coTheDuyet(duyet, row, toi) {
 /** Hiện nút Sửa, Xóa (như trigger): bảng không có duyệt, dòng còn chờ, hoặc quản trị đơn vị. */
 export const suaDuoc = (duyet, row, vai) => !duyet || row.trang_thai === CHO || vai === 'tenant_admin'
 
-/** Thân PATCH của một lần duyệt: chỉ trang_thai, kèm y_kien_duyet khi có chữ. Trigger từ chối lần duyệt đổi ô khác. */
+/** Thân POST /api/workflow/sinh/duyet/<bảng>/<id> của một lần duyệt: kết quả, kèm ý kiến khi có chữ. */
 export function thanDuyet(dongY, yKien = '') {
   const y = multiLine(yKien)
-  return { trang_thai: dongY ? DA_DUYET : TU_CHOI, ...(y ? { y_kien_duyet: y } : {}) }
+  return { ket_qua: dongY ? 'duyet' : 'tu_choi', ...(y ? { y_kien: y } : {}) }
+}
+
+/** Một bước trong lịch sử duyệt (GET cùng đường, từ Flowable) → dòng chữ: bước, nhãn bước, người, kết quả hay đang
+ *  chờ, ý kiến. ngayGio: hàm định dạng giờ của trang. */
+export function dongLichSu(duyet, b, ngayGio, lang = 'vi') {
+  const nhan = duyet[b.buoc - 1]?.nhan
+  const label = nhan?.[lang] || nhan?.vi || b.vai || ''
+  const ketQua = { duyet: 'approval.approved', tu_choi: 'approval.rejected' }[b.ket_qua]
+  const parts = [t('approval.stepOf', { step: b.buoc, label })]
+  parts.push(ketQua ? t('approval.by', { result: t(ketQua), name: b.nguoi || t('approval.someone'),
+    time: b.xong ? ngayGio(b.xong) : '' }) : t('approval.waiting', { time: b.bat_dau ? ngayGio(b.bat_dau) : '' }))
+  if (b.y_kien) parts.push(t('approval.note', { text: b.y_kien }))
+  return parts.join(' — ')
 }
 
 /** Nhãn trạng thái của dòng → {lop (lớp CSS), chu}. Còn chờ thì kèm bước N/M và nhãn bước theo lang. */
