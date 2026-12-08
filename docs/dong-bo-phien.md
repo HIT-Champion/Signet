@@ -6,8 +6,10 @@ riêng cho mỗi vai trò. Cửa sổ ẩn danh chung một phiên có thể v�
 
 ## Hành vi
 
-- Đăng nhập thành công ở một tab: các tab còn lại bỏ phiên cũ, tải lại document và xác thực qua
-  SSO Keycloak. Danh tính/quyền lấy từ token do SSO cấp, không lấy từ tin nhắn giữa tab.
+- Đăng nhập thành công ở một tab: tab đang giữ cùng tài khoản giữ nguyên trang và bản nháp.
+  Tab giữ tài khoản khác bỏ phiên cũ, tải lại document và xác thực qua SSO Keycloak.
+  Danh tính/quyền lấy từ token do SSO cấp, không lấy từ tin nhắn giữa tab.
+- Trang xác thực văn bản công khai và trạng thái hệ thống giữ nguyên, không bị chuyển vào SSO.
 - Đăng xuất: tab khác bỏ phiên và ở trang công khai `/phien-dang-nhap`. Trang này tiếp tục nghe
   sự kiện đăng nhập để theo tài khoản tiếp theo, tránh tự SSO lại khi logout server chưa xong.
 - Trước khi đổi phiên, giao diện cũ bị vô hiệu hóa và ẩn; bản nháp trình duyệt `moc-draft:*` và
@@ -19,8 +21,10 @@ riêng cho mỗi vai trò. Cửa sổ ẩn danh chung một phiên có thể v�
 ## Cơ chế và giới hạn
 
 `BroadcastChannel` và sự kiện `storage` truyền **chỉ** version, mã sự kiện, mã tab ngẫu nhiên,
-loại đăng nhập/đăng xuất và thời điểm tăng dần. Token vẫn ở `sessionStorage` của từng tab;
-không đưa token, mật khẩu hoặc thông tin người dùng vào thông điệp hay `localStorage`.
+loại đăng nhập/đăng xuất, thời điểm tăng dần và dấu so sánh tài khoản SHA-256 của issuer+subject.
+Dấu này là định danh giả danh ổn định, chỉ dùng tránh phá nháp khi đăng nhập cùng tài khoản,
+không cấp quyền và không phải token. Token vẫn ở `sessionStorage` của từng tab;
+không đưa token, mật khẩu, subject thô, tên hoặc email vào thông điệp hay `localStorage`.
 
 Revision được kiểm trước khi khôi phục/lấy token và khi focus, pageshow, visibilitychange.
 Tab ngủ/đóng băng đồng bộ khi được trình duyệt chạy lại; không cam kết chạy ngay khi hệ điều hành
@@ -33,7 +37,7 @@ chính sách SSO của Keycloak vẫn áp dụng cho phiên phía máy chủ.
 
 ## Kiểm thử
 
-- `cd apps/office && npm test && npm run build`: luật validation, chống trùng/thứ tự, bắt kịp
+- `cd apps/office && npm test && npm run build`: luật validation, dấu tài khoản, chống trùng/thứ tự, bắt kịp
   revision và build production.
 - `cd tests/e2e && npx playwright test session-sync-mocked.spec.ts`: kiểm UI với endpoint OIDC
   mô phỏng, đổi tài khoản, xóa nháp, logout/relogin, cách ly context, không vòng lặp, dự phòng

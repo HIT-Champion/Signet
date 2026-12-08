@@ -15,7 +15,12 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { UserManager, WebStorageStateStore, type User } from 'oidc-client-ts'
-import { browserSessionSync, type SessionNotice } from '~/utils/sessionSync'
+import {
+  accountFingerprint,
+  browserSessionSync,
+  sessionReturnTo,
+  type SessionNotice,
+} from '~/utils/sessionSync'
 
 // Đăng nhập một lần qua Keycloak (F2.1): luồng Authorization Code + PKCE, token giữ trong sessionStorage của
 // tab, tự gia hạn bằng refresh token. Vai trò, đơn vị, phòng đọc từ claim của Hasura trong access token —
@@ -46,32 +51,76 @@ let manager: Promise<UserManager> | null = null
 let sync: ReturnType<typeof browserSessionSync> | null = null
 let changing = false
 let epoch = 0
+let pending: Promise<void> = Promise.resolve()
+let noticeVersion = 0
+let latestNotice: SessionNotice | null = null
 const SYNC_RETURN = 'signet-session-return'
 
-function stable() {
+async function stable() {
   sync?.check()
+  let observed: Promise<void>
+  do {
+    observed = pending
+    await observed
+  } while (observed !== pending)
   if (changing) throw new Error('session_changed')
 }
 
-async function followSession(n: SessionNotice) {
+async function followSession(n: SessionNotice, version: number) {
   if (changing) return
+  const path = window.location.pathname
+  const publicPage = path === '/trang-thai' || path === '/xac-thuc' || path.startsWith('/xac-thuc/')
+  const m = await getManager()
+  const current = user.value ?? (await m.getUser())
+  const sameAccount =
+    n.kind === 'login' &&
+    current &&
+    n.account === (await accountFingerprint(m.settings.authority, current.profile.sub))
+  if (version !== noticeVersion || sameAccount) return
+  if (changing) return
+  if (publicPage) {
+    // Giữ nguyên trang công khai, nhưng không để token cũ sống lại khi đi vào trang có đăng nhập.
+    user.value = null
+    dropDrafts()
+    dropChatHistory()
+    sessionStorage.setItem(SYNC_RETURN, n.kind)
+    m.stopSilentRenew()
+    await m.removeUser()
+    return
+  }
   changing = true
   epoch++
   user.value = null
   // Dừng tải tài nguyên. Che và vô hiệu hóa UI cũ trước khi chuyển sang document mới.
   window.stop()
   const app = document.getElementById('__nuxt')
-  if (app) { app.inert = true; app.style.visibility = 'hidden' }
+  if (app) {
+    app.inert = true
+    app.style.visibility = 'hidden'
+  }
   dropDrafts()
   dropChatHistory()
-  try { sessionStorage.setItem(SYNC_RETURN, n.kind) } catch { /* oidc vẫn dùng userStore riêng */ }
   try {
-    const m = await getManager()
+    sessionStorage.setItem(SYNC_RETURN, n.kind)
+  } catch {
+    /* oidc vẫn dùng userStore riêng */
+  }
+  try {
     m.stopSilentRenew()
     await m.removeUser()
   } finally {
     // Đăng xuất ở tab khác phải ở lại màn công khai, không SSO lại trước khi logout server hoàn tất.
-    window.location.replace(n.kind === 'logout' ? '/phien-dang-nhap' : '/')
+    const returnTo =
+      path !== '/dang-nhap' && path !== '/phien-dang-nhap'
+        ? path + window.location.search + window.location.hash
+        : '/'
+    const kind = latestNotice?.kind ?? n.kind
+    try {
+      sessionStorage.setItem(SYNC_RETURN, kind)
+    } catch {
+      /* giữ đường đi an toàn */
+    }
+    window.location.replace(kind === 'logout' ? '/phien-dang-nhap' : sessionReturnTo(returnTo))
   }
 }
 
@@ -107,11 +156,21 @@ export function getManager(): Promise<UserManager> {
         automaticSilentRenew: true,
         loadUserInfo: false,
       })
-      m.events.addUserLoaded((u) => { if (!changing) user.value = u })
-      m.events.addUserUnloaded(() => { user.value = null })
-      m.events.addSilentRenewError(() => { user.value = null })
+      m.events.addUserLoaded((u) => {
+        if (!changing) user.value = u
+      })
+      m.events.addUserUnloaded(() => {
+        user.value = null
+      })
+      m.events.addSilentRenewError(() => {
+        user.value = null
+      })
       sync = browserSessionSync(cfg.realm, cfg.clientId, (n) => {
-        void followSession(n).catch(() => { /* finally đã điều hướng, không phục hồi phiên cũ */ })
+        latestNotice = n
+        pending = followSession(n, ++noticeVersion)
+        void pending.catch(() => {
+          /* giữ lỗi để stable() chặn phục hồi phiên cũ */
+        })
       })
       return m
     })
@@ -138,7 +197,7 @@ export function useAuth() {
 
   async function restore(): Promise<User | null> {
     const m = await getManager()
-    stable()
+    await stable()
     // Nếu xóa userStore bị lỗi, tuyệt đối không phục hồi token cũ ở document tiếp theo.
     if (sessionStorage.getItem(SYNC_RETURN)) return null
     const current = epoch
@@ -151,7 +210,7 @@ export function useAuth() {
     if (u?.refresh_token) {
       try {
         const refreshed = await m.signinSilent()
-        stable()
+        await stable()
         if (current !== epoch) throw new Error('session_changed')
         user.value = refreshed
         return user.value
@@ -165,47 +224,67 @@ export function useAuth() {
 
   async function login(returnTo = '/'): Promise<void> {
     const m = await getManager()
-    stable()
+    await stable()
     await m.signinRedirect({ state: { returnTo } })
   }
 
   async function finishLogin(): Promise<string> {
     const u = await (await getManager()).signinRedirectCallback()
-    stable()
+    await stable()
     user.value = u
     // Callback do tab khác yêu cầu chỉ nhận phiên SSO, không phát lại gây vòng lặp mọi tab.
     let following = false
     try {
       following = sessionStorage.getItem(SYNC_RETURN) === 'login'
       sessionStorage.removeItem(SYNC_RETURN)
-    } catch { /* nếu storage bị chặn, oidc userStore cũng không hoạt động */ }
-    if (!following) sync?.publish('login')
+    } catch {
+      /* nếu storage bị chặn, oidc userStore cũng không hoạt động */
+    }
+    if (!following) {
+      const m = await getManager()
+      const account = await accountFingerprint(m.settings.authority, u.profile.sub)
+      await stable()
+      sync?.publish('login', account)
+    }
     const state = u.state as { returnTo?: string } | undefined
-    return state?.returnTo && state.returnTo.startsWith('/') ? state.returnTo : '/'
+    return sessionReturnTo(state?.returnTo)
   }
 
   async function logout(): Promise<void> {
-    stable()
+    await stable()
     const m = await getManager()
-    stable()
+    await stable()
     changing = true
     epoch++
     user.value = null
     sync?.publish('logout')
     dropDrafts()
-    dropChatHistory()       // lịch sử trò chuyện của trang Hỏi đáp (utils/chatHistory.ts) không ở lại máy dùng chung
-    await m.signoutRedirect()
+    dropChatHistory() // lịch sử trò chuyện của trang Hỏi đáp (utils/chatHistory.ts) không ở lại máy dùng chung
+    try {
+      await m.signoutRedirect()
+    } catch {
+      try {
+        await m.removeUser()
+      } finally {
+        try {
+          sessionStorage.setItem(SYNC_RETURN, 'logout')
+        } catch {
+          /* không chuyển nơi lưu token */
+        }
+        window.location.replace('/phien-dang-nhap')
+      }
+    }
   }
 
   async function accessToken(): Promise<string> {
-    stable()
+    await stable()
     let u = user.value
     if (!u || u.expired) u = await restore()
     if (!u) {
       await login(window.location.pathname + window.location.search)
       throw new Error('session')
     }
-    stable()
+    await stable()
     return u.access_token
   }
 

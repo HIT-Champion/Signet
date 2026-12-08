@@ -23,11 +23,11 @@ test('session: same-profile tabs follow logout and a different account without s
   try {
     await expect(a.getByRole('link', { name: 'Ứng dụng', exact: true })).toBeVisible()
     const b = await a.context().newPage()
-    const synchronized = a.waitForEvent('framenavigated', { predicate: (frame) => frame === a.mainFrame() })
+    await a.evaluate(() => sessionStorage.setItem('moc-draft:same-account', 'keep this draft'))
     await b.goto('/')
     await expect(b.getByRole('button', { name: 'Đăng xuất', exact: true })).toBeVisible()
     // Login của b có thể đồng bộ lại a trước khi bước logout tiếp theo bắt đầu.
-    await synchronized
+    await expect.poll(() => a.evaluate(() => sessionStorage.getItem('moc-draft:same-account'))).toBe('keep this draft')
     await expect(a.getByRole('button', { name: 'Đăng xuất', exact: true })).toBeVisible()
     await a.evaluate(() => sessionStorage.setItem('moc-draft:test-old-user', 'old account draft'))
     await b.getByRole('button', { name: 'Đăng xuất', exact: true }).click()
@@ -48,7 +48,7 @@ test('session: same-profile tabs follow logout and a different account without s
       expect(username).toBe('giamkhao')
       const metadata = await page.evaluate(() => Object.keys(localStorage)
         .filter((k) => k.startsWith('signet-session:')).map((k) => JSON.parse(localStorage.getItem(k)!)))
-      for (const n of metadata) expect(Object.keys(n).sort()).toEqual(['at', 'id', 'kind', 'sender', 'version'])
+      for (const n of metadata) expect(Object.keys(n).sort()).toEqual(['account', 'at', 'id', 'kind', 'sender', 'version'])
     }
   } finally { await a.context().close() }
 })
