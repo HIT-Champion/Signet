@@ -309,11 +309,11 @@ test('schema-form.js là bản chép từng byte của apps/nghi-phep', () => {
 test('gọi /rest/v1: địa chỉ, token, Prefer; tổng số dòng; thân không phải JSON', () => {
   assert.equal(API, '/rest/v1')
   assert.equal(duong.spec(), '/')
-  assert.equal(duong.rows('yeu_cau'), `/yeu_cau?order=created_at.desc&limit=${PAGE}`)
+  assert.equal(duong.rows('yeu_cau'), `/yeu_cau?order=created_at.desc&limit=${PAGE}&offset=0`)
   assert.equal(duong.create('yeu_cau'), '/yeu_cau')
   // giá trị khóa đi vào chuỗi truy vấn: mã hóa, không chèn được toán tử hay tham số khác
   assert.equal(duong.row('yeu_cau', 'id', 'a&b=eq.1'), '/yeu_cau?id=eq.a%26b%3Deq.1')
-  assert.equal(duong.rows('bảng?x'), `/b%E1%BA%A3ng%3Fx?order=created_at.desc&limit=${PAGE}`)
+  assert.equal(duong.rows('bảng?x'), `/b%E1%BA%A3ng%3Fx?order=created_at.desc&limit=${PAGE}&offset=0`)
 
   const [url, init] = yeuCau('tok', 'GET', duong.spec())
   assert.equal(url, '/rest/v1/')

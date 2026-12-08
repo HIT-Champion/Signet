@@ -87,8 +87,8 @@ export function apps(spec, lang = 'vi') {
 }
 
 /**
- * Schema cho schema-form.js từ definitions.<bảng>: { schema, key } (key: tên cột khóa chính để sửa bằng PATCH, null
- * nếu không có). Không có bảng thì null.
+ * Schema cho schema-form.js từ definitions.<bảng>: { schema, key, deletable } (key: tên cột khóa chính để sửa bằng
+ * PATCH, null nếu không có; deletable: trang xóa được dòng). Không có bảng thì null.
  *  - Bỏ cột chuẩn, khóa chính một cột, cột kiểu lạ.
  *  - Ô theo kiểu cột: text nhiều dòng, timestamp/timestamptz chọn ngày giờ, json/jsonb nhiều dòng kiểm JSON, mảng
  *    enum nhiều ô đánh dấu, mảng khác chỉ đọc (không bắt buộc, không gửi).
@@ -138,5 +138,24 @@ export function formSchema(spec, table) {
   const schema = { type: 'object', title: title.label || table, properties, 'x-moc-order': Object.keys(properties) }
   if (title.en) schema['x-moc-title'] = bilingual(title)
   if (required.length) schema.required = required
-  return { schema, key }
+  // #659: trang chỉ xóa bằng id=eq.<số> (duong.xoa), nên cần khóa chính là cột id kiểu số nguyên (mặc định của Studio)
+  return { schema, key, deletable: key === 'id' && props.id.type === 'integer' }
+}
+
+// Tên cột đi thẳng vào tham số của PostgREST (#659): chữ thường không dấu, số, "_"; dấu phẩy, chấm, ngoặc trong tên
+// làm đổi cấu trúc bộ lọc
+const TEN_COT = /^[a-z_][a-z0-9_]*$/
+const kieu = (p) => [p.type].flat().filter((x) => x !== 'null')
+
+/** Cột ô Tìm so bằng ilike (#659): cột chữ của form (string, không enum, không date, uuid, không ô ngày giờ). */
+export function textColumns(schema) {
+  return Object.entries(schema.properties).filter(([name, p]) => TEN_COT.test(name) && kieu(p).join() === 'string'
+    && !p.enum && !p.format && p['x-moc-ui']?.widget !== 'datetime').map(([name]) => name)
+}
+
+/** Cột lọc được bằng eq (#659): bỏ json, mảng, ngày giờ (khớp tới từng phần giây nên lọc theo giá trị vô ích). */
+export function filterColumns(schema) {
+  return Object.entries(schema.properties).filter(([name, p]) => TEN_COT.test(name)
+    && !kieu(p).some((x) => x === 'object' || x === 'array') && p['x-moc-ui']?.widget !== 'datetime')
+    .map(([name]) => name)
 }
