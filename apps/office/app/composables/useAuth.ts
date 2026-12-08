@@ -230,12 +230,20 @@ export function useAuth() {
   }
 
   async function finishLogin(): Promise<string> {
-    const u = await (await getManager()).signinRedirectCallback()
+    const m = await getManager()
+    const previous = await m.getUser()
+    const u = await m.signinRedirectCallback()
     await stable()
     user.value = u
-    const m = await getManager()
     const account = await accountFingerprint(m.settings.authority, u.profile.sub)
     await stable()
+    const accountChanged =
+      previous && (await accountFingerprint(m.settings.authority, previous.profile.sub)) !== account
+    await stable()
+    if (accountChanged) {
+      dropDrafts()
+      dropChatHistory()
+    }
     // Callback do tab khác yêu cầu chỉ nhận phiên SSO, không phát lại gây vòng lặp mọi tab.
     let following = false
     try {

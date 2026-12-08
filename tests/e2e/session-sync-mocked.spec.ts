@@ -175,6 +175,44 @@ async function waitIdentity(p: Page, name: string) {
   await p.getByRole('button', { name: 'Đăng xuất', exact: true }).waitFor()
 }
 
+test('mock OIDC: the login publisher also clears the previous account draft', async ({
+  browser,
+  baseURL,
+}) => {
+  const h = await harness(browser, baseURL!)
+  try {
+    const page = await h.c.newPage()
+    await page.goto(baseURL! + '/')
+    await waitIdentity(page, 'alice')
+    await page.evaluate(() => sessionStorage.setItem('moc-draft:publisher-old', 'private alice'))
+    // Reauthenticate from the callback retry screen without an earlier logout/removeUser.
+    await page.goto(baseURL! + '/dang-nhap?error=access_denied')
+    await page.getByRole('button', { name: 'Thử lại', exact: true }).waitFor()
+    assert.equal(
+      await page.evaluate(() => sessionStorage.getItem('moc-draft:publisher-old')),
+      'private alice'
+    )
+    await page.getByRole('button', { name: 'Thử lại', exact: true }).click()
+    await waitIdentity(page, 'alice')
+    assert.equal(
+      await page.evaluate(() => sessionStorage.getItem('moc-draft:publisher-old')),
+      'private alice'
+    )
+    await page.goto(baseURL! + '/dang-nhap?error=access_denied')
+    await page.getByRole('button', { name: 'Thử lại', exact: true }).waitFor()
+    assert.equal(
+      await page.evaluate(() => sessionStorage.getItem('moc-draft:publisher-old')),
+      'private alice'
+    )
+    h.setAccount('bob')
+    await page.getByRole('button', { name: 'Thử lại', exact: true }).click()
+    await waitIdentity(page, 'bob')
+    assert.equal(await page.evaluate(() => sessionStorage.getItem('moc-draft:publisher-old')), null)
+  } finally {
+    await h.c.close()
+  }
+})
+
 for (const fallback of [false, true]) {
   test(`mock OIDC: cross-tab ${fallback ? 'storage fallback' : 'BroadcastChannel'}`, async ({
     browser,
