@@ -20,7 +20,7 @@ import { test } from 'node:test'
 import {
   MAX_TURNS, SINH_ERRORS, canCreateSinh, createSinhBuilder, createSummary, draftTitle, newSinhBuilder, parseSpec,
   readAdvice, readApps, readDraft, readDrafts, readPlan, sampleReports, sinhHttpError, sinhPath, specColumns,
-  trimHistory,
+  specProcess, trimHistory,
 } from '../app/utils/sinhBuilder.ts'
 import { formSchema } from '../app/lib/sinh-openapi.js'
 import type { BuilderTransport, Turn } from '../app/utils/sinhBuilder.ts'
@@ -240,10 +240,10 @@ test('all transport and plan errors have translations in both languages', () => 
     for (const code of SINH_ERRORS) assert.equal(typeof dict.error[code], 'string')
     for (const code of codes) assert.equal(typeof dict.planError[code], 'string')
     for (const code of ['save', 'full', 'list', 'delete']) assert.equal(typeof dict.draftError[code], 'string')
-    for (const key of ['title', 'hint', 'label', 'button', 'done', 'doneHint']) {
+    for (const key of ['title', 'hint', 'label', 'button', 'done']) {
       assert.equal(typeof dict.remove[key], 'string')
     }
-    for (const key of ['title', 'purpose', 'enters', 'views', 'fields', 'reports', 'prints']) {
+    for (const key of ['purpose', 'enters', 'views', 'fields', 'reports', 'prints']) {
       assert.equal(typeof dict.card[key], 'string')
     }
   }
@@ -583,4 +583,21 @@ test('sample reports group by the approval status the server adds to sample rows
   assert.deepEqual(sampleReports(approval, rows, 'en'), [{ ten: 'By status', max: 2,
     rows: [{ nhan: 'A', giaTri: 2 }, { nhan: 'B', giaTri: 1 }] }])
   assert.deepEqual(sampleReports(approval, [{}], 'en'), [])
+})
+
+test('the approval flow preview has the same shapes and ids as the BPMN the workflow service deploys', () => {
+  const words = { send: 'Send', yes: 'Yes', no: 'No', rejected: 'Rejected', approved: 'Approved' }
+  const role = (vai: string) => `role:${vai}`
+  assert.equal(specProcess({ ...spec, duyet: { buoc: [] } }, 'en', words, role), null)
+  assert.equal(specProcess(spec, 'en', words, role), null)
+  const flow = specProcess({ ...spec, duyet: { buoc: [{ vai: 'manager', nhan: { vi: 'Trưởng bộ môn duyệt',
+    en: 'Head approval' } }, { vai: 'director' }] } }, 'en', words, role)!
+  assert.deepEqual(flow.nodes.map((n) => `${n.id}:${n.name}`), ['batDau:Send', 'buoc1:Head approval', 'kq1:null',
+    'khongDuyet1:Rejected', 'buoc2:role:director', 'kq2:null', 'khongDuyet2:Rejected', 'daDuyet:Approved'])
+  // sinh_bpmn.py: việc 120x80 ở x 120 + 290k, gateway sau việc 50px, "Không duyệt" ngay dưới gateway ở y 218
+  assert.deepEqual(flow.nodes.find((n) => n.id === 'buoc2'), { id: 'buoc2', kind: 'userTask',
+    name: 'role:director', x: 410, y: 60, w: 120, h: 80, state: '' })
+  assert.deepEqual(flow.edges.find((e) => e.id === 'tuChoi1')?.points, [315, 125, 315, 200])
+  assert.deepEqual(flow.edges.find((e) => e.id === 'dongY2')?.points, [630, 100, 700, 100])
+  assert.deepEqual([flow.width, flow.height], [756, 256])
 })

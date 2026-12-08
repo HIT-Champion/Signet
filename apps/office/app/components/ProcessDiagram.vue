@@ -25,7 +25,8 @@ import type { DocumentProcess, StepState } from '~/utils/processDiagram'
 // điểm để cuộn bằng phím, <svg role="img">, mỗi phần tử một <g> có <title>; hình học ở utils/processDiagram.ts. Sơ đồ
 // giữ đúng cỡ của DI (chữ 12px), không co theo cột. Ba trạng thái khác nhau cả ở nét (liền, dày, đứt) chứ không chỉ ở
 // màu; danh sách bước dạng chữ ở dưới cho trình đọc màn hình.
-const props = defineProps<{ diagram: DocumentProcess; titleId: string }>()
+// plain: sơ đồ một quy trình chưa chạy (xem trước ứng dụng sinh): nét liền trung tính, không chú giải, không trạng thái
+const props = defineProps<{ diagram: DocumentProcess; titleId: string; label?: string; plain?: boolean }>()
 const { t } = useI18n()
 const view = computed(() => diagramView(props.diagram))
 
@@ -34,6 +35,8 @@ const TONE: Record<StepState, { shape: string; text: string; width: number; dash
   active: { shape: 'fill-amber-100 stroke-amber-800', text: 'fill-stone-900 font-semibold', width: 3.5 },
   '': { shape: 'fill-white stroke-stone-400', text: 'fill-stone-600', width: 1.25, dash: '5 4' },
 }
+const PLAIN = { shape: 'fill-white stroke-stone-500', text: 'fill-stone-900', width: 1.5, dash: undefined }
+const tone = (s: StepState) => props.plain ? PLAIN : TONE[s]
 const LEGEND: StepState[] = ['done', 'active', '']
 // viền trắng quanh chữ: chữ nằm cạnh hay đè lên đường vẫn đọc được
 const HALO = { 'stroke-width': 3, 'stroke-linejoin': 'round', 'paint-order': 'stroke' } as const
@@ -49,7 +52,7 @@ const stateText = (s: StepState) => t(`doc.process.${STATE_KEY[s]}`)
     >
       <svg
         :viewBox="view.viewBox" :width="view.width" :height="view.height" class="block max-w-none" role="img"
-        :aria-label="t('doc.process.label')"
+        :aria-label="label || t('doc.process.label')"
       >
         <defs>
           <marker
@@ -83,26 +86,26 @@ const stateText = (s: StepState) => t(`doc.process.${STATE_KEY[s]}`)
           v-for="s in view.shapes" :key="s.id" :data-testid="`node-${s.id}`" :data-state="s.state"
           :data-kind="s.kind"
         >
-          <title>{{ s.name }} — {{ stateText(s.state) }}</title>
+          <title>{{ s.name }}{{ plain ? '' : ` — ${stateText(s.state)}` }}</title>
           <rect
             v-if="s.shape === 'rect'" :x="s.x" :y="s.y" :width="s.w" :height="s.h" rx="10"
-            :class="TONE[s.state].shape" :stroke-width="TONE[s.state].width" :stroke-dasharray="TONE[s.state].dash"
+            :class="tone(s.state).shape" :stroke-width="tone(s.state).width" :stroke-dasharray="tone(s.state).dash"
           />
           <template v-else-if="s.shape === 'circle'">
             <circle
-              :cx="s.cx" :cy="s.cy" :r="s.r" :class="TONE[s.state].shape"
-              :stroke-width="TONE[s.state].width + (s.ring === 'thick' ? 1.5 : 0)"
-              :stroke-dasharray="TONE[s.state].dash"
+              :cx="s.cx" :cy="s.cy" :r="s.r" :class="tone(s.state).shape"
+              :stroke-width="tone(s.state).width + (s.ring === 'thick' ? 1.5 : 0)"
+              :stroke-dasharray="tone(s.state).dash"
             />
             <circle
-              v-if="s.ring === 'double'" :cx="s.cx" :cy="s.cy" :r="s.r - 4" :class="TONE[s.state].shape"
+              v-if="s.ring === 'double'" :cx="s.cx" :cy="s.cy" :r="s.r - 4" :class="tone(s.state).shape"
               stroke-width="1.25"
             />
           </template>
           <template v-else>
             <polygon
-              :points="s.points" :class="TONE[s.state].shape" :stroke-width="TONE[s.state].width"
-              :stroke-dasharray="TONE[s.state].dash"
+              :points="s.points" :class="tone(s.state).shape" :stroke-width="tone(s.state).width"
+              :stroke-dasharray="tone(s.state).dash"
             />
             <path
               v-if="s.mark" :d="s.mark" fill="none" class="stroke-stone-700" stroke-width="2.5"
@@ -111,7 +114,7 @@ const stateText = (s: StepState) => t(`doc.process.${STATE_KEY[s]}`)
           </template>
           <text
             v-if="s.label.lines.length" :x="s.label.x" :y="s.label.y" :text-anchor="s.label.anchor"
-            :font-size="FONT" :class="[TONE[s.state].text, 'stroke-white']" v-bind="HALO"
+            :font-size="FONT" :class="[tone(s.state).text, 'stroke-white']" v-bind="HALO"
           >
             <tspan v-for="(line, i) in s.label.lines" :key="i" :x="s.label.x" :dy="i ? LINE_H : 0">{{ line }}</tspan>
           </text>
@@ -119,7 +122,7 @@ const stateText = (s: StepState) => t(`doc.process.${STATE_KEY[s]}`)
       </svg>
     </div>
 
-    <ul class="flex flex-wrap gap-x-5 gap-y-2 text-sm text-stone-700" data-testid="process-legend">
+    <ul v-if="!plain" class="flex flex-wrap gap-x-5 gap-y-2 text-sm text-stone-700" data-testid="process-legend">
       <li v-for="s in LEGEND" :key="s" class="flex items-center gap-2">
         <svg class="h-4 w-6 shrink-0" viewBox="0 0 24 16" aria-hidden="true">
           <rect
@@ -136,7 +139,7 @@ const stateText = (s: StepState) => t(`doc.process.${STATE_KEY[s]}`)
       <ol class="mt-2 list-decimal space-y-1 pl-5 text-sm" :aria-labelledby="`${titleId}-steps`">
         <li v-for="s in view.steps" :key="s.id" :data-testid="`step-${s.id}`" :data-state="s.state">
           <span class="text-stone-900" :class="{ 'font-semibold': s.state === 'active' }">{{ s.name }}</span>
-          <span class="text-stone-500"> — {{ stateText(s.state) }}</span>
+          <span v-if="!plain" class="text-stone-500"> — {{ stateText(s.state) }}</span>
         </li>
       </ol>
     </div>

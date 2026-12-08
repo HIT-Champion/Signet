@@ -19,6 +19,8 @@
 // #662: chế độ sửa ứng dụng đơn vị đã tạo (rpc/dac_ta đọc, rpc/sua xem trước và lưu, rpc/xoa gỡ); trao đổi sửa không
 // lưu nháp (nháp có bang là ứng dụng đã tạo).
 import { titleOf } from './chatHistory.ts'
+import type { DocumentProcess, ProcessEdge, ProcessNode } from './processDiagram.ts'
+import type { DocumentProcess, ProcessEdge, ProcessNode } from './processDiagram.ts'
 
 export type Spec = Record<string, unknown>
 export interface Turn { vai: 'nguoi' | 'tro_ly'; noi_dung: string }
@@ -217,6 +219,41 @@ export function sampleReports(spec: Spec | null, rows: Record<string, unknown>[]
     out.push({ ten: str(r.ten) || group.nhan, rows: values, max: Math.max(0, ...values.map((x) => x.giaTri)) })
   }
   return out
+}
+
+export interface FlowLabels { send: string; yes: string; no: string; rejected: string; approved: string }
+/** Sơ đồ quy trình duyệt của đặc tả (duyet.buoc) cùng hình học với svc_workflow/sinh_bpmn.py, để ngăn xem trước vẽ
+ *  đúng hình Flowable sẽ dùng; nhãn bước theo ngôn ngữ, thiếu thì theo vai (roleName). Không có bước nào: null. */
+export function specProcess(spec: Spec | null, lang: string, words: FlowLabels,
+  roleName: (vai: string) => string): DocumentProcess | null {
+  const steps = objects(isObject(spec?.duyet) ? spec.duyet.buoc : null)
+  if (!steps.length) return null
+  const [TASK_W, TASK_H, GW, EV, ROW_Y, REJECT_Y, GAP] = [120, 80, 50, 36, 100, 218, 290]
+  const x = steps.map((_, i) => 120 + i * GAP)
+  const endX = x.at(-1)! + GAP
+  const nodes: ProcessNode[] = []
+  const edges: ProcessEdge[] = []
+  const node = (id: string, kind: string, name: string | null, left: number, top: number, w: number, h: number) =>
+    nodes.push({ id, kind, name, x: left, y: top, w, h, state: '' })
+  const edge = (id: string, name: string | null, ...points: number[]) => edges.push({ id, name, points, state: '' })
+  node('batDau', 'startEvent', words.send, 40, ROW_Y - EV / 2, EV, EV)
+  edge('vao1', null, 40 + EV, ROW_Y, x[0]!, ROW_Y)
+  steps.forEach((step, k) => {
+    const i = k + 1
+    const left = x[k]!
+    const gw = left + TASK_W + 50
+    const mid = gw + GW / 2
+    node(`buoc${i}`, 'userTask', label(step.nhan, lang) || str(step.nhan) || roleName(str(step.vai)),
+      left, ROW_Y - TASK_H / 2, TASK_W, TASK_H)
+    node(`kq${i}`, 'exclusiveGateway', null, gw, ROW_Y - GW / 2, GW, GW)
+    node(`khongDuyet${i}`, 'endEvent', words.rejected, mid - EV / 2, REJECT_Y - EV / 2, EV, EV)
+    edge(`sau${i}`, null, left + TASK_W, ROW_Y, gw, ROW_Y)
+    edge(`tuChoi${i}`, words.no, mid, ROW_Y + GW / 2, mid, REJECT_Y - EV / 2)
+    edge(`dongY${i}`, words.yes, gw + GW, ROW_Y, i < steps.length ? x[i]! : endX, ROW_Y)
+  })
+  node('daDuyet', 'endEvent', words.approved, endX, ROW_Y - EV / 2, EV, EV)
+  // như so_do.py: mép phải, mép dưới xa nhất cộng lề 20
+  return { key: 'sinh', width: endX + EV + 20, height: REJECT_Y + EV / 2 + 20, nodes, edges }
 }
 
 export const SINH_ERRORS = [

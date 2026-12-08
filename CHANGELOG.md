@@ -41,6 +41,8 @@ Mỗi thay đổi một dòng, kèm số issue hoặc PR trên GitHub; chi tiế
   bước, lịch sử duyệt trên `/sinh`, phiên hiện ở Giám sát quy trình (#664).
 - Trợ lý và trang Tạo ứng dụng sửa, gỡ ứng dụng đơn vị đã tạo: đọc bản đang chạy, xem trước rồi lưu bản sửa, gỡ
   sau khi gõ đúng tên ứng dụng (#662).
+- Trang Tạo ứng dụng thành khung trò chuyện: chip mẫu, cột nháp và ứng dụng đã tạo, ngăn Xem trước có sơ đồ
+  duyệt, hộp xác nhận khi tạo, lưu, gỡ (#661).
 
 ## [1.6.0] - 2026-12-07
 
