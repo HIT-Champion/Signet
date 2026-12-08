@@ -17,7 +17,7 @@
 """Triển khai quy trình của một ứng dụng lên Flowable của lõi — ``moc app install | remove`` gọi trong container:
 
     docker compose exec -T svc-workflow python -m svc_workflow.apps.deploy check|install <tên>  < gói (zip, base64)
-    docker compose exec -T svc-workflow python -m svc_workflow.apps.deploy remove <tên>
+    docker compose exec -T svc-workflow python -m svc_workflow.apps.deploy remove|purge <tên>
 
 - ``check``: kiểm gói (bundle.py), cho biết đã triển khai đúng bản này chưa; không đổi gì (``--dry-run``);
 - ``install``: kiểm gói, rồi triển khai thành MỘT deployment nếu deployment mới nhất của ứng dụng không phải đúng bản
@@ -25,7 +25,9 @@
   dừng (ứng dụng từng bị gỡ: đơn đang dở chạy tiếp);
 - ``remove``: tạm dừng (suspend) mọi định nghĩa quy trình của ứng dụng cùng các phiên đang chạy — không bắt đầu được
   đơn mới, việc đang mở không làm tiếp được; lịch sử, biến, đơn đang dở giữ nguyên trong Flowable (gỡ không xóa dữ
-  liệu, như schema CSDL của ứng dụng).
+  liệu, như schema CSDL của ứng dụng);
+- ``purge`` (``moc app remove --purge-workflow``, #325): tạm dừng như ``remove``, rồi xóa hẳn mọi deployment
+  ``app/<tên>@…`` kèm định nghĩa, đơn (cả đơn đang dở), việc, timer, lịch sử, biến của chúng. Không hoàn tác được.
 
 Thông tin đăng nhập Flowable lấy đúng như lúc dịch vụ khởi động: ``Settings.from_env(with_secrets(os.environ))`` —
 mật khẩu rest-admin trong két OpenBao (AppRole của svc-workflow, tệp role_id/secret_id gắn ở /run/openbao), không
@@ -53,7 +55,7 @@ from ..openbao import with_secrets
 from .bpmn import NAME
 from .bundle import Bundle, BundleError, check_bundle, deployment_prefix
 
-ACTIONS = ("check", "install", "remove")
+ACTIONS = ("check", "install", "remove", "purge")
 
 
 def summary(bundle: Bundle) -> dict[str, Any]:
@@ -102,6 +104,19 @@ async def remove(flowable: FlowableClient, app: str) -> dict[str, Any]:
     return {"ok": True, "suspended": suspended}
 
 
+async def purge(flowable: FlowableClient, app: str) -> dict[str, Any]:
+    # tạm dừng trước: lỗi giữa chừng thì deployment còn lại không nhận đơn, không ai làm tiếp việc dở (không đua với
+    # lúc xóa); chạy lại thì xóa nốt
+    done = await remove(flowable, app)
+    prefix, deleted = deployment_prefix(app), 0
+    while rows := [r for r in await flowable.deployments(f"{prefix}%", size=100)
+                   if str(r.get("name", "")).startswith(prefix)]:
+        for r in rows:
+            await flowable.delete_deployment(r["id"])
+            deleted += 1
+    return {**done, "deleted": deleted}
+
+
 def _client() -> FlowableClient:
     settings = Settings.from_env(with_secrets(os.environ))
     return FlowableClient(settings.flowable_url, settings.flowable_user, settings.flowable_password)
@@ -118,7 +133,7 @@ async def run(action: str, app: str, bundle: Bundle | None, client: FlowableClie
         if action == "install":
             assert bundle is not None
             return await install(client, bundle)
-        return await remove(client, app)
+        return await (purge if action == "purge" else remove)(client, app)
     finally:
         await client.aclose()
 
@@ -133,7 +148,7 @@ def main(argv: list[str] | None = None, *, stdin: Any = None, client: Any = None
         print(json.dumps({"ok": False, "errors": [f"tên ứng dụng {args.name!r} không hợp lệ"]}, ensure_ascii=False))
         return 0
     bundle = None
-    if args.action != "remove":
+    if args.action in ("check", "install"):
         try:
             data = base64.b64decode((stdin or sys.stdin).read().strip(), validate=True)
             bundle = check_bundle(args.name, data)

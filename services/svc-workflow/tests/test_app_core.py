@@ -131,6 +131,12 @@ def test_definitions_and_state():
     assert seen[0].url.raw_path.decode().endswith("/repository/process-definitions/k%3A1%3Ad")
 
 
+def test_delete_deployment_cascades():
+    _, seen = calls([(204, None)], lambda c: c.delete_deployment("d-1"))
+    assert seen[0].method == "DELETE" and seen[0].url.path.endswith("/repository/deployments/d-1")
+    assert dict(seen[0].url.params) == {"cascade": "true"}
+
+
 def test_start_definition_query_and_complete_typed():
     variables = [{"name": "soNgay", "type": "long", "value": 3}]
     got, seen = calls([(201, {"id": "p-1"})], lambda c: c.start_definition("k:1:d", variables))

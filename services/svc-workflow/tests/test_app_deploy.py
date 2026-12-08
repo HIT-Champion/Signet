@@ -216,6 +216,41 @@ def test_remove_suspends_and_install_activates_again(fl):
     assert not any(d["suspended"] for d in fl.defs.values())
 
 
+def test_purge_deletes_every_deployment_of_the_app_with_its_requests(fl):
+    run(deploy.install(fl, check_bundle(APP, bundle_zip())))
+    run(deploy.install(fl, check_bundle(APP, bundle_zip(BPMN.replace("P2D", "P5D")))))
+    # "app/nghi@" không phải tiền tố của "app/nghi-phep@" (và ngược lại): ứng dụng khác không mất gì
+    other = check_bundle("nghi", bundle_zip(BPMN.replace("nghi-phep.", "nghi."), app="nghi"))
+    run(deploy.install(fl, other))
+    mine = next(d for d in fl.defs if d.startswith(f"{APP}."))
+    pid = run(fl.start_definition(mine, []))
+    fl.add_task("t-1", pid)
+    assert run(deploy.purge(fl, APP)) == {"ok": True, "suspended": 2, "deleted": 2}
+    assert [d["name"] for d in fl.deployed] == [other.name]
+    assert all(d["key"].startswith("nghi.") and not d["suspended"] for d in fl.defs.values())
+    assert fl.instances == {} and fl.tasks == {}
+    assert run(deploy.purge(fl, APP)) == {"ok": True, "suspended": 0, "deleted": 0}
+
+
+def test_purge_suspends_before_deleting_and_a_rerun_finishes(fl):
+    run(deploy.install(fl, check_bundle(APP, bundle_zip())))
+    run(deploy.install(fl, check_bundle(APP, bundle_zip(BPMN.replace("P2D", "P5D")))))
+    delete = fl.delete_deployment
+
+    async def fails_on_the_second(deployment_id: str) -> None:
+        if len(fl.deployed) == 1:
+            raise FlowableError("Flowable trả 500", 500)
+        await delete(deployment_id)
+
+    fl.delete_deployment = fails_on_the_second
+    with pytest.raises(FlowableError):
+        run(deploy.purge(fl, APP))
+    assert len(fl.deployed) == 1 and all(d["suspended"] for d in fl.defs.values())    # còn lại không nhận đơn
+    fl.delete_deployment = delete
+    assert run(deploy.purge(fl, APP)) == {"ok": True, "suspended": 0, "deleted": 1}
+    assert fl.deployed == [] and fl.defs == {}
+
+
 def test_check_tells_whether_the_bundle_is_current(fl):
     b = check_bundle(APP, bundle_zip())
     assert run(deploy.check(fl, b))["current"] is False
@@ -245,6 +280,8 @@ def test_cli_install_check_remove(capsys, fl):
     assert code == 0 and out["current"] is True
     code, out, _ = cli(capsys, ["remove", APP], None, fl)
     assert code == 0 and out == {"ok": True, "suspended": 1}
+    code, out, _ = cli(capsys, ["purge", APP], None, fl)                    # không đọc stdin
+    assert code == 0 and out == {"ok": True, "suspended": 0, "deleted": 1} and fl.deployed == []
 
 
 def test_cli_reports_a_rejected_bundle_as_ok_false(capsys, fl):
