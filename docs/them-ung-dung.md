@@ -311,7 +311,7 @@ container `svc-workflow`:
 
 ```bash
 docker compose exec -T svc-workflow python -m svc_workflow.apps.deploy check|install <tên>   # stdin: zip base64
-docker compose exec -T svc-workflow python -m svc_workflow.apps.deploy remove <tên>
+docker compose exec -T svc-workflow python -m svc_workflow.apps.deploy remove|purge <tên>
 ```
 
 Lệnh lấy thông tin đăng nhập Flowable đúng như lúc dịch vụ khởi động (`Settings.from_env(with_secrets(…))`: mật khẩu
@@ -331,6 +331,13 @@ các phiên đang chạy — không xóa deployment: lịch sử đơn (`act_hi_
 schema CSDL của ứng dụng gỡ không bị xóa. API coi ứng dụng là đã gỡ (`404 app_not_installed`) khi không định nghĩa nào
 của deployment mới nhất còn chạy. Cài lại thì bật lại, đơn đang dở làm tiếp. Khi gỡ, bước quy trình chạy trước bước xóa
 client Keycloak: lỗi thì client còn nguyên, chạy lại `moc app remove` gỡ tiếp (#332).
+
+`moc app remove <tên> --purge-workflow` (#325) xóa hẳn thay cho tạm dừng: svc-workflow (`deploy purge`) tạm dừng như
+trên rồi xóa mọi deployment `app/<tên>@…` kèm `cascade` — định nghĩa, đơn (cả đơn đang dở), việc, timer, biến, lịch sử
+(`act_hi_*`) của ứng dụng không còn trong Flowable, không hoàn tác được. Bước này vẫn chạy trước bước xóa client
+Keycloak; lỗi giữa chừng thì deployment còn lại đã tạm dừng, chạy lại lệnh xóa nốt. Cờ dùng được cả với ứng dụng đã gỡ
+từ trước (khi đó lệnh chỉ làm bước này) và với quy trình đã bỏ khỏi manifest. Schema CSDL của ứng dụng và tệp đính kèm
+đã tải lên svc-files giữ nguyên.
 
 **Kiểm BPMN theo danh sách trắng** (`svc_workflow/apps/bpmn.py`). BPMN của ứng dụng chạy trong cùng động cơ với quy
 trình Văn phòng điện tử và bằng quyền của động cơ: `scriptTask` chạy mã, `serviceTask` gọi lớp Java hay bean, listener
@@ -470,7 +477,8 @@ Giới hạn:
   của Flowable.
 - "Đơn của tôi" đọc lịch sử theo các `processKey` trong bản cài mới nhất, từng trang (`limit` tới 100, `offset` tới
   10 000); chưa lọc theo trạng thái hay ngày.
-- Gỡ không xóa gì khỏi Flowable; chưa có lệnh dọn lịch sử quy trình của ứng dụng đã gỡ.
+- Gỡ chỉ tạm dừng quy trình; `--purge-workflow` xóa hẳn mọi đơn của ứng dụng cùng lúc, chưa xóa được theo đơn hay
+  theo mốc thời gian.
 - Chỉ người gửi hủy được đơn, và chỉ khi đơn còn chờ duyệt; không rút lại đơn đã xong, không ủy quyền.
 
 ## 2. Ứng dụng nhận gì từ lõi

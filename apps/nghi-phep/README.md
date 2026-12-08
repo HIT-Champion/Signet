@@ -5,6 +5,7 @@
 ```bash
 python3 scripts/moc.py app install apps/nghi-phep/app.yaml      # make app-install APP=apps/nghi-phep/app.yaml
 python3 scripts/moc.py app remove nghi-phep                     # gỡ: trang, client, container; lịch sử đơn còn
+python3 scripts/moc.py app remove nghi-phep --purge-workflow    # gỡ và xóa hẳn mọi đơn, lịch sử trong Flowable
 ```
 
 Nhân viên gửi đơn nghỉ phép; trưởng phòng **của chính phòng người gửi** duyệt hoặc từ chối kèm ghi chú; nghỉ quá 3 ngày

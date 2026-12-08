@@ -8,6 +8,11 @@ Mỗi thay đổi một dòng, kèm số issue hoặc PR trên GitHub; chi tiế
 
 ## [Chưa phát hành]
 
+### Đã thêm
+
+- `moc app remove <tên> --purge-workflow` xóa hẳn quy trình, đơn, lịch sử của ứng dụng trong Flowable, dùng được cả
+  với ứng dụng đã gỡ; gỡ không cờ vẫn chỉ tạm dừng, giữ lịch sử (#325).
+
 ## [1.6.0] - 2026-12-07
 
 Tạo ứng dụng sinh từ lời mô tả: quản trị đơn vị trao đổi yêu cầu với trợ lý, xem trước đúng biểu mẫu `/sinh`, kiểm
