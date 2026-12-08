@@ -54,6 +54,8 @@ from ..sinh_duyet import SinhDuyet, SinhDuyetError
 from ..sla import Deadlines
 from ..workflow import Workflow, WorkflowError
 
+# Giám sát quy trình: lãnh đạo và quản trị đơn vị (chỉ xem)
+MONITOR_ROLES = frozenset({"director", "tenant_admin"})
 log = logging.getLogger("svc_workflow")
 
 # Thân yêu cầu đọc bằng tay để lỗi nào cũng trả đúng định dạng Action, nên khai cho tài liệu OpenAPI ở đây.
@@ -192,7 +194,8 @@ class Office:
 
         @app.post("/actions/{name}",
                      summary="Chạy một Hasura Action: receiveIncoming, registerIncoming, submitOutgoing, myTasks, "
-                             "completeTask, otSensorMap, documentProcess, processInstances, processInstance",
+                             "completeTask, otSensorMap, documentProcess, processInstances, processInstance, "
+                             "processMaps",
                      openapi_extra=ACTION_DOC)
         async def action(name: str, request: Request) -> JSONResponse:
             given = request.headers.get("x-moc-action-secret", "")
@@ -229,13 +232,16 @@ class Office:
                     result = await workflow.document_process(
                         actor, str(payload.get("documentId", "")), settings.processes_dir,
                     )
-                elif name == "processInstances" and actor.role == "director":
-                    # giám sát quy trình (#603): mọi phiên của đơn vị, văn bản lẫn đơn của ứng dụng; chỉ lãnh đạo
+                elif name == "processInstances" and actor.role in MONITOR_ROLES:
+                    # giám sát quy trình (#603): mọi phiên của đơn vị, văn bản lẫn đơn của ứng dụng; lãnh đạo và quản
+                    # trị đơn vị, chỉ xem
                     given = {k: v for k, v in payload.items() if v is not None}
                     result = await monitor.instances(actor, given.get("state", "running"), given.get("offset", 0),
-                                                     given.get("limit", 20))
-                elif name == "processInstance" and actor.role == "director":
+                                                     given.get("limit", 20), given.get("key"))
+                elif name == "processInstance" and actor.role in MONITOR_ROLES:
                     result = await monitor.instance(actor, payload.get("id"))
+                elif name == "processMaps" and actor.role in MONITOR_ROLES:
+                    result = await monitor.maps(actor)
                 elif name == "completeTask":
                     task_id, outcome = str(payload.get("taskId", "")), str(payload.get("outcome", ""))
                     # việc duyệt dòng sinh: ghi qua PostgREST bằng token người duyệt (Hasura chuyển header của client)

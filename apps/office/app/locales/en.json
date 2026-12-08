@@ -1486,8 +1486,7 @@
   "monitor": {
     "title": "Process monitor",
     "subtitle": "Every Flowable process instance of your unit: documents and requests of all apps",
-    "forbidden": "Only unit directors can open this page.",
-    "hint": "Every document and every request submitted runs as a process instance. The list refreshes every 15 seconds, the open instance every 5 seconds.",
+    "forbidden": "Only unit directors and tenant administrators can open this page.",
     "filter": "Filter by state",
     "state": {
       "running": "Running",
@@ -1522,7 +1521,11 @@
       "userTask": "user task",
       "serviceTask": "automatic task",
       "boundaryEvent": "timer or boundary event"
-    }
+    },
+    "processes": "Processes",
+    "allProcesses": "All processes",
+    "running": "{n} running",
+    "mapLabel": "Process diagram of “{name}”"
   },
   "lineage": {
     "nav": "Data lineage",

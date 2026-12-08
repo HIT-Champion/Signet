@@ -44,6 +44,10 @@ def run(coro):
     return asyncio.run(coro)
 
 
+def key_of(row: dict[str, Any]) -> str:
+    return row["processDefinitionId"].partition(":")[0]
+
+
 def definition_id(key: str, version: int) -> str:
     return f"{key}:{version}:def-{version}"
 
@@ -72,6 +76,7 @@ class MonitorFlowable(FakeFlowable):
     def deploy(self, key: str, version: int, raw: bytes) -> None:
         deployment = f"dep-{key}-{version}"
         self.defs[definition_id(key, version)] = {
+            "id": definition_id(key, version), "key": key, "version": version, "name": key,
             "deploymentId": deployment,
             "resource": f"http://flowable/repository/deployments/{deployment}/resources/workflow%2F{key}.bpmn20.xml"}
         self.resources[(deployment, f"workflow/{key}.bpmn20.xml")] = raw
@@ -84,7 +89,16 @@ class MonitorFlowable(FakeFlowable):
         return [r for r in self.history
                 if all({v["name"]: v["value"] for v in r["variables"]}.get(k) == x for k, x in wanted.items())
                 and ("finished" not in query or bool(r["endTime"]) == query["finished"])
-                and query.get("processInstanceId", r["id"]) == r["id"]]
+                and query.get("processInstanceId", r["id"]) == r["id"]
+                and query.get("processDefinitionKey", key_of(r)) == key_of(r)]
+
+    async def definitions(self, **params: Any) -> list[dict[str, Any]]:
+        assert params == {"latest": "true"}
+        latest: dict[str, dict[str, Any]] = {}
+        for d in self.defs.values():
+            if d["key"] not in latest or d["version"] > latest[d["key"]]["version"]:
+                latest[d["key"]] = d
+        return list(latest.values())
 
     async def historic_process_page(self, query: dict[str, Any]) -> tuple[list[dict[str, Any]], int]:
         rows = sorted(self._matching(query), key=lambda r: r["startTime"], reverse=True)
@@ -261,20 +275,40 @@ def test_actions_for_director_with_the_graphql_shape(client):
     assert set(detail["diagram"]) == graphql_type("DocumentProcess")
     r = action(client, "processInstances", "director", {"state": "x"})
     assert r.status_code == 400 and r.json()["extensions"]["code"] == "bad_request"
-    for role in ("clerk", "staff", "manager", "tenant_admin"):
+    # quản trị đơn vị chỉ xem được như lãnh đạo; vai trò khác bị từ chối
+    assert action(client, "processInstance", "tenant_admin", {"id": "p-moi"}).status_code == 200
+    r = action(client, "processMaps", "tenant_admin", {})
+    assert r.status_code == 200 and all(set(m) == graphql_type("ProcessMap") for m in r.json())
+    for role in ("clerk", "staff", "manager"):
         r = action(client, "processInstance", role, {"id": "p-moi"})
         assert r.status_code == 403 and r.json()["extensions"]["code"] == "forbidden", role
 
 
 def test_hasura_metadata_declares_the_actions():
     sdl = (ROOT / "db" / "metadata" / "actions.graphql").read_text(encoding="utf-8")
-    assert "processInstances(state: String, offset: Int, limit: Int): ProcessInstancePage!" in sdl
+    assert "processInstances(state: String, offset: Int, limit: Int, key: String): ProcessInstancePage!" in sdl
+    assert "processMaps: [ProcessMap!]!" in sdl
     assert "processInstance(id: String!): ProcessInstanceDetail!" in sdl
     meta = (ROOT / "db" / "metadata" / "actions.yaml").read_text(encoding="utf-8")
-    for name in ("processInstances", "processInstance"):
+    for name in ("processInstances", "processInstance", "processMaps"):
         block = re.search(rf"^  - name: {name}\n(.*?)(?=^  - name: |^custom_types:)", meta, re.S | re.M)
         assert block, name
         assert "type: query" in block.group(1) and f"/actions/{name}'" in block.group(1)
-        assert re.findall(r"- role: (\w+)", block.group(1)) == ["director"]
-    for name in ("ProcessInstancePage", "ProcessInstanceRow", "CurrentStep", "ProcessInstanceDetail", "ProcessStep"):
+        assert re.findall(r"- role: (\w+)", block.group(1)) == ["director", "tenant_admin"]
+    for name in ("ProcessInstancePage", "ProcessInstanceRow", "CurrentStep", "ProcessInstanceDetail", "ProcessStep",
+                 "ProcessMap"):
         assert f"    - name: {name}\n" in meta, name
+
+
+def test_maps_list_each_latest_process_with_running_count_and_plain_diagram(monitor):
+    maps = run(monitor.maps(actor("director")))
+    assert [(m["key"], m["version"], m["running"]) for m in maps] == [("nghi-phep.don", 2, 1)]
+    assert maps[0]["diagram"]["key"] == "nghi-phep.don"
+    assert {n.get("state") for n in maps[0]["diagram"]["nodes"].values()} <= {None, ""}
+
+
+def test_instances_filtered_by_process_key(monitor):
+    page = run(monitor.instances(actor("director"), "all", key="van-ban-den"))
+    assert [r["id"] for r in page["items"]] == ["p-vb"]
+    with pytest.raises(MonitorError):
+        run(monitor.instances(actor("director"), "all", key="../x"))

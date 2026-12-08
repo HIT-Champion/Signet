@@ -53,6 +53,22 @@ input Boolean_comparison_exp {
   _nin: [Boolean!]
 }
 
+type CurrentStep {
+  "Tên người đã nhận việc; null: chưa ai nhận"
+  assignee: String
+  name: String!
+  since: String!
+}
+
+type DocumentProcess {
+  edges: [ProcessEdge!]!
+  height: Float!
+  "van-ban-den hoặc van-ban-di"
+  key: String!
+  nodes: [ProcessNode!]!
+  width: Float!
+}
+
 type HeldAlert {
   alertname: String!
   "Câu summary của luật"
@@ -84,6 +100,78 @@ type MyChannel {
   link_expires_at: timestamptz
   "SMS: số trong danh bạ đã che, còn mã nước và ba số cuối; null khi danh bạ chưa có số (quản trị thêm)"
   phone: String
+}
+
+type ProcessEdge {
+  id: String!
+  name: String
+  "Các điểm gãy x1, y1, x2, y2, …"
+  points: [Float!]!
+  state: String!
+}
+
+type ProcessInstanceDetail {
+  diagram: DocumentProcess
+  instance: ProcessInstanceRow!
+  "Theo thời gian bắt đầu; không có đường đi, gateway, boundary chưa bắn"
+  steps: [ProcessStep!]!
+}
+
+type ProcessInstancePage {
+  items: [ProcessInstanceRow!]!
+  total: Int!
+}
+
+type ProcessInstanceRow {
+  "Tên ứng dụng (phần trước dấu chấm của key); null với quy trình Văn phòng"
+  app: String
+  "Đã xong vì bị hủy, không phải tới sự kiện kết thúc"
+  cancelled: Boolean!
+  "Bước đang chờ; rỗng khi đã xong"
+  current: [CurrentStep!]!
+  "null: đang chạy"
+  endedAt: String
+  "id phiên Flowable"
+  id: String!
+  "van-ban-den, van-ban-di hoặc <ứng dụng>.<khóa>"
+  key: String!
+  name: String
+  startedAt: String!
+  "Tên người gửi theo danh bạ; null khi quy trình không ghi (văn bản đến) hay danh bạ không có"
+  startedBy: String
+  "Bản deploy của định nghĩa quy trình: 1, 2, …"
+  version: Int!
+}
+
+type ProcessMap {
+  diagram: DocumentProcess
+  key: String!
+  name: String
+  running: Int!
+  version: Int!
+}
+
+type ProcessNode {
+  h: Float!
+  id: String!
+  "Tên thẻ BPMN: startEvent, endEvent, userTask, serviceTask, exclusiveGateway, parallelGateway, boundaryEvent"
+  kind: String!
+  name: String
+  state: String!
+  w: Float!
+  x: Float!
+  y: Float!
+}
+
+type ProcessStep {
+  assignee: String
+  endedAt: String
+  "id phần tử BPMN, lặp lại khi một bước chạy lại"
+  id: String!
+  "Loại phần tử theo Flowable: startEvent, userTask, serviceTask, boundaryEvent, endEvent…"
+  kind: String!
+  name: String
+  startedAt: String!
 }
 
 "Boolean expression to compare columns of type \"String\". All fields are combined with logical 'AND'."
@@ -2303,6 +2391,9 @@ type query_root {
     "filter the rows returned"
     where: office_v_intake_accuracy_bool_exp
   ): office_v_intake_accuracy_aggregate!
+  processInstance(id: String!): ProcessInstanceDetail!
+  processInstances(key: String, limit: Int, offset: Int, state: String): ProcessInstancePage!
+  processMaps: [ProcessMap!]!
 }
 
 type subscription_root {

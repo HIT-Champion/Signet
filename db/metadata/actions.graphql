@@ -54,7 +54,12 @@ type Query {
 
 type Query {
   "Giám sát quy trình (#603): phiên Flowable của đơn vị, mới nhất trước. state running (mặc định) | finished | all"
-  processInstances(state: String, offset: Int, limit: Int): ProcessInstancePage!
+  processInstances(state: String, offset: Int, limit: Int, key: String): ProcessInstancePage!
+}
+
+type Query {
+  "Mỗi quy trình (bản deploy mới nhất từng khóa): số phiên đang chạy của đơn vị và sơ đồ chưa tô"
+  processMaps: [ProcessMap!]!
 }
 
 type Query {
@@ -181,6 +186,14 @@ type ProcessEdge {
 
 # Giám sát quy trình (#603), hợp đồng K6: chỉ khung quy trình và tên người theo danh bạ — không biến thô, dữ liệu form
 # hay trích yếu văn bản. Luật ở svc_workflow/giam_sat.py
+type ProcessMap {
+  key: String!
+  name: String
+  version: Int!
+  running: Int!
+  diagram: DocumentProcess
+}
+
 type ProcessInstancePage {
   total: Int!
   items: [ProcessInstanceRow!]!
