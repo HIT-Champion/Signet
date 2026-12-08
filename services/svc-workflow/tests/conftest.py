@@ -234,6 +234,8 @@ class FakeHasura:
     units: dict[str, str] = field(default_factory=lambda: {str(TENANT): "Khoa Công nghệ thông tin",
                                                            str(OTHER): "Khoa Kinh tế"})
     tenant_users: dict[uuid.UUID, dict[str, dict[str, Any]]] = field(default_factory=dict)
+    # người nhận cảnh báo vận hành quản trị đơn vị đã chọn (core.alert_recipients, #660), theo đơn vị
+    alert_recipients: dict[uuid.UUID, set[str]] = field(default_factory=dict)
     dispatches: dict[str, dict[str, Any]] = field(default_factory=dict)
     arrived: dict[str, dict[str, Any]] = field(default_factory=dict)
     copied: set[str] = field(default_factory=set)
@@ -504,6 +506,9 @@ class FakeHasura:
             pool = self.tenant_users.get(actor.tenant_id, self.users)
             return {"core_users": [{"id": u, "role": r["role"], "department_id": r["department_id"],
                                     "full_name": r.get("full_name", u)} for u, r in pool.items() if r["enabled"]]}
+        if op == "AlertRecipients":
+            return {"core_alert_recipients": [{"user_id": u} for u in sorted(self.alert_recipients.get(
+                actor.tenant_id, set()))]}
         if op == "Brief":
             doc = {DOC: self.document, OUT: self.outgoing}.get(variables["id"]) or self.arrived.get(variables["id"])
             return {"office_documents_by_pk": {"summary": "Công văn về chuyển đổi số", "symbol": None,

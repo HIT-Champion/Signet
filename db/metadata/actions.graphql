@@ -79,6 +79,21 @@ type Mutation {
   ): NotifyFromFlowOutput!
 }
 
+type Query {
+  "Tắt tạm cảnh báo vận hành (#660): lệnh tắt đang có hiệu lực hoặc chờ trong Alertmanager, cảnh báo nó đang giữ"
+  alertSilences: AlertSilences!
+}
+
+type Mutation {
+  "Tắt tạm mọi thông báo của một cảnh báo (tên luật) trong 1–168 giờ, kèm lý do; có hiệu lực với cả bản cài, ghi sổ"
+  silenceAlert(alertname: String!, hours: Int!, comment: String!): AlertSilences!
+}
+
+type Mutation {
+  "Gỡ một lệnh tắt tạm do đơn vị người gọi tạo; ghi sổ kiểm toán"
+  unsilenceAlert(id: String!): AlertSilences!
+}
+
 type ReceiveIncomingOutput {
   document_id: uuid!
 }
@@ -232,4 +247,37 @@ type MyChannel {
   link_expires_at: timestamptz
   "Zalo: địa chỉ mở bot của đơn vị (MOC_ZALO_BOT_URL), nếu có"
   bot_url: String
+}
+
+"Lệnh tắt tạm và cảnh báo Alertmanager đang giữ (#660)"
+type AlertSilences {
+  "Lệnh đang có hiệu lực hoặc chờ của mọi đơn vị, hết sớm trước"
+  silences: [AlertSilence!]!
+  "Cảnh báo đang bật, mỗi tên luật một dòng"
+  alerts: [HeldAlert!]!
+}
+
+"Một lệnh tắt tạm của Alertmanager"
+type AlertSilence {
+  id: String!
+  "Điều kiện khớp như amtool in ra, vd alertname=\"SlowRoute\""
+  matchers: String!
+  "Tên cảnh báo bị tắt; null khi lệnh không khớp theo đúng một tên (tạo bằng amtool)"
+  alertname: String
+  starts_at: timestamptz!
+  ends_at: timestamptz!
+  comment: String!
+  "Mã đơn vị tạo; null khi tạo bằng amtool trên máy chủ"
+  unit: String
+  "Người tạo (id trong danh bạ), chỉ khi cùng đơn vị với người gọi"
+  created_by: String
+  "Đơn vị người gọi tạo, nên gỡ được"
+  mine: Boolean!
+}
+
+"Một cảnh báo Alertmanager đang giữ, theo tên luật"
+type HeldAlert {
+  alertname: String!
+  "Câu summary của luật"
+  summary: String!
 }

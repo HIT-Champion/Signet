@@ -14,14 +14,21 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-"""Cảnh báo vận hành (alerts.py, #284): đọc webhook của Alertmanager, token, gửi quản trị mọi đơn vị, chống trùng.
+"""Cảnh báo vận hành (alerts.py, #284): đọc webhook của Alertmanager, token, gửi quản trị mọi đơn vị, chống trùng;
+người nhận quản trị đơn vị chọn, tắt tạm qua API của Alertmanager kèm sổ kiểm toán (#660).
 
 Đường thật Prometheus → Alertmanager → svc-workflow → chuông: ``make demo-canh-bao`` (bước CI luồng chính)."""
 
 from __future__ import annotations
 
 import copy
+import json
+import re
+import uuid
+from datetime import datetime
+from pathlib import Path
 
+import httpx2
 import pytest
 from fastapi.testclient import TestClient
 
@@ -187,3 +194,214 @@ def test_token_is_checked_and_never_printed():
     for bad in ("ngan", "co dau cach 0123456789", "x" * 201):
         with pytest.raises(ConfigError, match="MOC_ALERT_TOKEN"):
             Settings.from_env({**ENV, "MOC_ALERT_TOKEN": bad})
+
+
+# --- người nhận (#660) ----------------------------------------------------------------------------------------------
+
+def test_chosen_recipients_replace_the_admins_of_their_own_unit_only(admins, flowable):
+    admins.users["u-it"] = {**admin("u-it"), "role": "staff"}
+    admins.alert_recipients[TENANT] = {"u-it"}
+    with client_for(admins, flowable) as client:
+        assert post(client).status_code == 204
+    # đơn vị đã chọn: chỉ người được chọn (quản trị không nhận nữa); đơn vị chưa chọn: mọi quản trị như cũ
+    assert sorted((n["user_id"], n["tenant_id"]) for n in admins.notifications) == [
+        ("u-admin-kt", OTHER), ("u-it", TENANT)]
+
+
+def test_recipient_whose_account_is_closed_falls_back_to_the_admins(admins, flowable):
+    admins.users["u-nghi"] = {**admin("u-nghi"), "role": "staff", "enabled": False}
+    admins.alert_recipients[TENANT] = {"u-nghi", "u-khong-co"}
+    with client_for(admins, flowable) as client:
+        assert post(client).status_code == 204
+    assert {n["user_id"] for n in admins.notifications if n["tenant_id"] == TENANT} == {"u-admin"}
+
+
+# --- tắt tạm (#660) -------------------------------------------------------------------------------------------------
+
+class FakeAlertmanager:
+    """API v2 của Alertmanager: lệnh tắt (tạo, đọc, gỡ = hết hạn), cảnh báo đang giữ; ghi lại thân các lần tạo."""
+
+    def __init__(self) -> None:
+        self.silences: dict[str, dict] = {}
+        self.alerts: list = []
+        self.posted: list[dict] = []
+        self.down = False
+
+    def add(self, created_by: str, alertname: str = "SlowRoute", state: str = "active") -> str:
+        sid = str(uuid.uuid4())
+        self.silences[sid] = {"id": sid, "status": {"state": state}, "createdBy": created_by, "comment": "bảo trì",
+                              "startsAt": "2026-12-08T01:00:00Z", "endsAt": "2026-12-08T05:00:00Z",
+                              "matchers": [{"name": "alertname", "value": alertname, "isRegex": False,
+                                            "isEqual": True}]}
+        return sid
+
+    def __call__(self, request: httpx2.Request) -> httpx2.Response:
+        if self.down:
+            raise httpx2.ConnectError("không tới được", request=request)
+        method, path = request.method, request.url.path
+        if (method, path) == ("GET", "/api/v2/silences"):
+            return httpx2.Response(200, json=list(self.silences.values()))
+        if (method, path) == ("GET", "/api/v2/alerts"):
+            return httpx2.Response(200, json=self.alerts)
+        if (method, path) == ("POST", "/api/v2/silences"):
+            body = json.loads(request.content)
+            self.posted.append(body)
+            sid = str(uuid.uuid4())
+            self.silences[sid] = {**body, "id": sid, "status": {"state": "active"}}
+            return httpx2.Response(200, json={"silenceID": sid})
+        sid = path.removeprefix("/api/v2/silence/")
+        if sid in self.silences and method == "GET":
+            return httpx2.Response(200, json=self.silences[sid])
+        if sid in self.silences and method == "DELETE":
+            self.silences[sid]["status"] = {"state": "expired"}
+            return httpx2.Response(200)
+        return httpx2.Response(404, json="silence not found")
+
+
+@pytest.fixture
+def am() -> FakeAlertmanager:
+    return FakeAlertmanager()
+
+
+def am_client(hasura, flowable, am):
+    client = client_for(hasura, flowable)
+    client.app.state.alerts.alertmanager = httpx2.AsyncClient(base_url="http://alertmanager:9093",
+                                                              transport=httpx2.MockTransport(am))
+    return client
+
+
+def action(client, name, payload=None, *, user="u-admin", tenant=TENANT, role="tenant_admin", secret="bi-mat-action"):
+    body = {"action": {"name": name}, "input": payload or {},
+            "session_variables": {"x-hasura-role": role, "x-hasura-user-id": user, "x-hasura-tenant-id": str(tenant)}}
+    return client.post(f"/actions/alerts/{name}", json=body, headers={"X-Moc-Action-Secret": secret})
+
+
+def audit_rows(hasura) -> list[dict]:
+    return [w[1]["e"] for w in hasura.writes if w[0] == "GhiSoTatCanhBao"]
+
+
+QUIET = {"alertname": "SlowRoute", "hours": 4, "comment": "Nâng cấp Hasura\ntối nay"}
+
+
+def test_admin_silences_an_alert_lists_it_and_removes_it_with_audit(hasura, flowable, am):
+    with am_client(hasura, flowable, am) as client:
+        r = action(client, "silenceAlert", QUIET)
+        assert r.status_code == 200
+        [(sid, sent)] = [(s["id"], p) for s, p in zip(am.silences.values(), am.posted, strict=True)]
+        assert sent["matchers"] == [{"name": "alertname", "value": "SlowRoute", "isRegex": False, "isEqual": True}]
+        assert sent["createdBy"] == f"signet:{TENANT}:u-admin" and sent["comment"] == "Nâng cấp Hasura tối nay"
+        hours = datetime.fromisoformat(sent["endsAt"]) - datetime.fromisoformat(sent["startsAt"])
+        assert hours.total_seconds() == 4 * 3600
+        [row] = r.json()["silences"]
+        assert row | {"starts_at": None} == {
+            "id": sid, "matchers": 'alertname="SlowRoute"', "alertname": "SlowRoute", "starts_at": None,
+            "ends_at": sent["endsAt"], "comment": "Nâng cấp Hasura tối nay", "unit": str(TENANT)[:8],
+            "created_by": "u-admin", "mine": True}
+
+        # quản trị đơn vị khác thấy lệnh (cả bản cài bị tắt) và đơn vị tạo, không thấy ai tạo, không gỡ được
+        [seen] = action(client, "alertSilences", user="u-admin-kt", tenant=OTHER).json()["silences"]
+        assert (seen["mine"], seen["created_by"], seen["unit"]) == (False, None, str(TENANT)[:8])
+        r = action(client, "unsilenceAlert", {"id": sid}, user="u-admin-kt", tenant=OTHER)
+        assert r.status_code == 403 and r.json()["extensions"]["code"] == "not_yours"
+        assert am.silences[sid]["status"]["state"] == "active"
+
+        r = action(client, "unsilenceAlert", {"id": sid})
+        assert r.status_code == 200 and r.json()["silences"] == []
+        assert am.silences[sid]["status"]["state"] == "expired"
+    created, removed = audit_rows(hasura)
+    assert created == {"actor_id": "u-admin", "actor_kind": "user", "request_id": created["request_id"],
+                       "action": "alert.silenced", "entity": "ops.silence", "entity_id": sid,
+                       "diff": {"alertname": "SlowRoute", "hours": 4, "ends_at": sent["endsAt"],
+                                "comment": "Nâng cấp Hasura tối nay"}}
+    assert created["request_id"]                    # mã yêu cầu để nối sổ với nhật ký
+    assert (removed["action"], removed["entity_id"], removed["diff"]) == (
+        "alert.unsilenced", sid, {"alertname": "SlowRoute", "ends_at": sent["endsAt"]})
+    # chỉ dòng sổ của đơn vị người làm
+    assert {w[2].tenant_id for w in hasura.writes if w[0] == "GhiSoTatCanhBao"} == {TENANT}
+
+
+def test_board_lists_live_silences_and_the_alerts_alertmanager_holds(hasura, flowable, am):
+    am.add("admin")                                         # tạo bằng amtool trong container
+    am.add(f"signet:{TENANT}:u-admin", "Cu", state="expired")
+    am.alerts = [{"labels": {"alertname": "ComponentDown"}, "annotations": {"summary": "Thành phần csdl gián đoạn"}},
+                 {"labels": {"alertname": "ComponentDown"}, "annotations": {"summary": "Thành phần tim-kiem…"}},
+                 {"labels": {"alertname": "DemoCanhBao"}}, {"labels": {"alertname": "sai tên"}}, "rác"]
+    with am_client(hasura, flowable, am) as client:
+        board = action(client, "alertSilences").json()
+    [row] = board["silences"]
+    assert (row["alertname"], row["unit"], row["mine"], row["created_by"]) == ("SlowRoute", None, False, None)
+    assert board["alerts"] == [{"alertname": "ComponentDown", "summary": "Thành phần csdl gián đoạn"},
+                               {"alertname": "DemoCanhBao", "summary": "DemoCanhBao"}]
+
+
+@pytest.mark.parametrize("payload", [
+    {**QUIET, "alertname": "Slow Route"}, {**QUIET, "alertname": ""}, {**QUIET, "alertname": 5},
+    {**QUIET, "alertname": "x" * 101}, {**QUIET, "hours": 0}, {**QUIET, "hours": 169}, {**QUIET, "hours": "4"},
+    {**QUIET, "hours": 4.5}, {**QUIET, "hours": True}, {**QUIET, "comment": ""}, {**QUIET, "comment": " \x00 "},
+    {**QUIET, "comment": "x" * 301}, {**QUIET, "comment": None}, {"alertname": "SlowRoute", "hours": 4},
+])
+def test_silence_input_is_checked_before_alertmanager_is_called(hasura, flowable, am, payload):
+    with am_client(hasura, flowable, am) as client:
+        r = action(client, "silenceAlert", payload)
+    assert r.status_code == 400 and r.json()["extensions"]["code"] == "bad_request"
+    assert am.posted == [] and audit_rows(hasura) == []
+
+
+def test_only_hasura_and_tenant_admins_may_call(hasura, flowable, am):
+    with am_client(hasura, flowable, am) as client:
+        assert action(client, "alertSilences", secret="sai").status_code == 401
+        for role in ("director", "clerk", "service", "tu_dong"):
+            r = action(client, "silenceAlert", QUIET, role=role)
+            assert r.status_code == 403 and r.json()["extensions"]["code"] == "forbidden"
+        assert action(client, "silenceEverything").status_code == 400
+        r = client.post("/actions/alerts/alertSilences", content=b"{khong-phai-json",
+                        headers={"X-Moc-Action-Secret": "bi-mat-action"})
+        assert r.status_code == 400
+    assert am.posted == []
+
+
+def test_unsilence_refuses_bad_unknown_expired_and_amtool_silences(hasura, flowable, am):
+    by_amtool = am.add("admin")
+    expired = am.add(f"signet:{TENANT}:u-admin", state="expired")
+    with am_client(hasura, flowable, am) as client:
+        assert action(client, "unsilenceAlert", {"id": "../../-/reload"}).status_code == 400
+        assert action(client, "unsilenceAlert", {"id": str(uuid.uuid4())}).status_code == 404
+        assert action(client, "unsilenceAlert", {"id": expired}).status_code == 404
+        r = action(client, "unsilenceAlert", {"id": by_amtool})
+        assert r.status_code == 403 and r.json()["extensions"]["code"] == "not_yours"
+    assert am.silences[by_amtool]["status"]["state"] == "active" and audit_rows(hasura) == []
+
+
+def test_silence_without_an_audit_row_is_removed_at_once(hasura, flowable, am):
+    hasura.fail_writes = "Không gọi được Hasura"
+    with am_client(hasura, flowable, am) as client:
+        r = action(client, "silenceAlert", QUIET)
+    assert r.status_code == 503 and r.json()["extensions"]["code"] == "unavailable"
+    [silence] = am.silences.values()
+    assert silence["status"]["state"] == "expired"
+
+
+def test_alertmanager_unreachable_is_503(hasura, flowable, am):
+    am.down = True
+    with am_client(hasura, flowable, am) as client:
+        for name, payload in (("alertSilences", None), ("silenceAlert", QUIET)):
+            r = action(client, name, payload)
+            assert r.status_code == 503 and r.json()["extensions"]["code"] == "alertmanager_unavailable"
+    assert audit_rows(hasura) == []
+
+
+def test_hasura_metadata_routes_the_actions_here_for_tenant_admins_only():
+    root = Path(__file__).resolve().parents[3]
+    sdl = (root / "db" / "metadata" / "actions.graphql").read_text(encoding="utf-8")
+    for line in ("alertSilences: AlertSilences!",
+                 "silenceAlert(alertname: String!, hours: Int!, comment: String!): AlertSilences!",
+                 "unsilenceAlert(id: String!): AlertSilences!"):
+        assert line in sdl
+    meta = (root / "db" / "metadata" / "actions.yaml").read_text(encoding="utf-8")
+    for name in ("alertSilences", "silenceAlert", "unsilenceAlert"):
+        block = re.search(rf"^  - name: {name}\n(.*?)(?=^  - name: |^custom_types:)", meta, re.S | re.M)
+        assert block and f"/actions/alerts/{name}'" in block.group(1), name
+        assert re.findall(r"- role: (\w+)", block.group(1)) in (["tenant_admin"], []), name   # [] = *alert_admin
+    assert "permissions: &alert_admin\n      - role: tenant_admin\n" in meta
+    for name in ("AlertSilences", "AlertSilence", "HeldAlert"):
+        assert f"    - name: {name}\n" in meta, name
