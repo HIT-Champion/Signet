@@ -135,6 +135,12 @@ Bố cục lấy theo tệp hiện hành: phiên khởi chạy trước khi có 
 phải đọc DI theo `processDefinitionId` của phiên. `so_do.py` thuộc lõi (`scripts/ranh_gioi_loi.py`), không biết gì về
 Văn phòng; phần đọc văn bản nằm ở `workflow.py`.
 
+**Duyệt dòng của ứng dụng tạo từ mô tả** (#664, `sinh_duyet.py`, luôn bật): quy trình chung `sinh-duyet` ở
+`processes/sinh/` (thư mục riêng để phần này tự triển khai cả khi Văn phòng tắt). Vòng nền đọc hàng
+`core.sinh_duyet_viec` do trigger `moc_duyet` ghi rồi đưa Flowable theo CSDL; duyệt từ `completeTask` hay
+`POST /api/workflow/sinh/duyet/{bảng}/{id}` ghi qua PostgREST (`MOC_REST_URL`) bằng token của người duyệt;
+`GET` cùng đường là lịch sử duyệt. Chi tiết: [`docs/them-ung-dung.md`](../../docs/them-ung-dung.md) mục 8.11.
+
 **Giám sát quy trình** (#603, `giam_sat.py`, Action `processInstances`, `processInstance`): danh sách lấy từ
 `/query/historic-process-instances` lọc theo biến `tenantId`, kèm việc đang mở của từng phiên đang chạy. Bố cục của
 một phiên đọc từ BPMN của đúng bản đã deploy (`/repository/deployments/{id}/resourcedata/{tệp}`), nên ứng dụng vừa
@@ -292,6 +298,7 @@ Két chưa sẵn sàng thì thử lại tới 60 giây; két từ chối (`400`/
 | `CENTRIFUGO_API_KEY` | trống | Khóa HTTP API của Centrifugo; trống thì chỉ lưu thông báo, không đẩy realtime |
 | `MOC_CENTRIFUGO_URL` | `http://centrifugo:9000` | Cổng nội bộ của Centrifugo (API), không qua APISIX |
 | `MOC_DIRECTORY_SYNC_INTERVAL_S`, `MOC_RECONCILE_INTERVAL_S`, `MOC_SLA_POLL_INTERVAL_S` | `15`, `300`, `5` | `0` tắt vòng nền |
+| `MOC_REST_URL`, `MOC_SINH_DUYET_INTERVAL_S` | `http://rest:3000`, `3` | PostgREST nội bộ để ghi quyết định duyệt dòng sinh bằng token người duyệt; chu kỳ đọc hàng `core.sinh_duyet_viec` (`0` tắt vòng nền) |
 | `MOC_DISPATCH_INTERVAL_S` | `30` | Chu kỳ vòng nền liên thông (F3.12); ngắn để lần thử lại đúng hẹn. `0` tắt |
 | `MOC_FILES_URL` | `http://svc-files:8000` | Dựng bản phát hành văn bản đi, chép bản phát hành khi liên thông; gọi bằng token tài khoản dịch vụ của client `svc-workflow` |
 | `MOC_NGSI_URL` | trống | Context broker NGSI-LD, vd `http://scorpio:9090`; trống thì tắt IT/OT (`/ot/notify` trả 404) |

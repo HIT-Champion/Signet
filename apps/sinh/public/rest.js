@@ -134,10 +134,32 @@ export const LOI = Object.freeze({
   500: 'error.unavailable',
 })
 
+/** Duyệt qua động cơ quy trình (#664): POST thân thanDuyet, không có thân thì GET lịch sử duyệt của dòng. Đường của
+ *  svc-workflow qua cổng, không qua /rest/v1: svc-workflow ghi bằng chính token này rồi hoàn thành việc trong
+ *  Flowable. */
+export function yeuCauDuyet(token, table, id, data) {
+  const headers = { Authorization: `Bearer ${token}`, Accept: 'application/json' }
+  const init = { method: data === undefined ? 'GET' : 'POST', headers, cache: 'no-store' }
+  if (data !== undefined) {
+    headers['Content-Type'] = 'application/json'
+    init.body = JSON.stringify(data)
+  }
+  return [`/api/workflow/sinh/duyet/${encodeURIComponent(table)}/${encodeURIComponent(String(id))}`, init]
+}
+
+/** Sơ đồ quy trình duyệt của một dòng (#664): GET của svc-workflow → {diagram} (null khi phiên chưa chạy). */
+export function yeuCauSoDo(token, table, id) {
+  const headers = { Authorization: `Bearer ${token}`, Accept: 'application/json' }
+  return [`/api/workflow/sinh/so-do/${encodeURIComponent(table)}/${encodeURIComponent(String(id))}`,
+    { method: 'GET', headers, cache: 'no-store' }]
+}
+
 /** Trả lời → {ok: true, data} hoặc {ok: false, status, code, message} (code: mã lỗi trong JSON của PostgREST, vd
  *  57014). 403 không kèm JSON của PostgREST là WAF ở cổng chặn nội dung gửi lên, không phải thiếu quyền. */
 export function docTraLoi(status, body) {
   if (status >= 200 && status < 300) return { ok: true, data: body }
+  // lỗi của svc-workflow (duyệt qua động cơ quy trình, #664): {detail: {code, message}}
+  if (isMap(body?.detail)) body = body.detail
   const code = typeof body?.code === 'string' ? body.code : null
   // câu của trigger duyệt (sinh_khung.duyet, #664) viết cho người dùng: hiện nguyên văn
   if (typeof body?.message === 'string' && /^duy\u1ec7t: /.test(body.message)) {

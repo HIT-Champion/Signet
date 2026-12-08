@@ -39,7 +39,7 @@ input Boolean_comparison_exp {
 
 type CompleteTaskOutput {
   document: office_documents
-  document_id: uuid!
+  document_id: uuid
   task_id: String!
 }
 
@@ -182,10 +182,11 @@ input String_comparison_exp {
 type WorkTask {
   created_at: timestamptz!
   document: office_documents
-  document_id: uuid!
+  document_id: uuid
   due_on: date
   form_key: String!
   id: String!
+  link: String
   name: String!
   urgency: String!
 }

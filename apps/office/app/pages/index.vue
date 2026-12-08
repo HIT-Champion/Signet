@@ -26,7 +26,8 @@ interface InboxTask {
   created_at: string
   due_on: string | null
   urgency: string
-  document_id: string
+  document_id: string | null
+  link: string | null
   document: { symbol: string | null; summary: string; issuer_name: string | null; register_number: number | null; status: string } | null
 }
 
@@ -72,7 +73,8 @@ const visible = computed(() => {
     if (filter.value === 'today' && !dueToday(task)) return false
     if (filter.value === 'urgent' && !urgent(task)) return false
     const doc = task.document
-    return normalize([doc?.summary, doc?.symbol, doc?.issuer_name].join(' ')).includes(needle)
+    // việc duyệt dòng sinh (#664) không có văn bản: tìm theo tên bảng
+    return normalize([doc?.summary, doc?.symbol, doc?.issuer_name, sinhTask(task.link)?.table].join(' ')).includes(needle)
   })
 })
 // Lịch hạn: chọn một ô (một ngày, quá hạn, sau hai tuần, chưa có hạn) thì chỉ xem việc của ô đó
@@ -141,7 +143,7 @@ async function load() {
   failure.value = ''
   try {
     const data = await gql<{ myTasks: InboxTask[] }>(`{
-      myTasks { id name form_key created_at due_on urgency document_id
+      myTasks { id name form_key created_at due_on urgency document_id link
         document { symbol summary issuer_name register_number status } }
     }`)
     if (mine === seq) tasks.value = data.myTasks
@@ -266,7 +268,7 @@ watch(lastPush, (n) => { if (n?.kind.startsWith('task.')) load() })
           <span v-else class="sg-due-text"><b>{{ t('desk.noDeadline') }}</b></span>
         </h2>
         <TransitionGroup name="sg-task" tag="ul" class="sg-task-list">
-          <TaskQueueItem v-for="task in list" :key="task.id" :task="task" />
+          <TaskQueueItem v-for="task in list" :key="task.id" :task="task" @done="load" />
         </TransitionGroup>
       </section>
     </div>

@@ -111,6 +111,32 @@ h1:focus-visible, h2:focus-visible { outline: 2px solid var(--focus); outline-of
 .duyet { display: grid; gap: 0.5rem; justify-items: start; margin-top: 0.75rem; padding-top: 0.75rem;
   border-top: 1px solid #d9ddd4; }
 .duyet p { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
+.lich-su summary { cursor: pointer; font-size: 0.875rem; min-height: 24px; }
+.lich-su ul { margin: 0.35rem 0 0; padding-left: 1.25rem; }
+/* sơ đồ quy trình duyệt của dòng (so-do.js): ba trạng thái khác cả nét (liền, dày, đứt), không chỉ màu */
+.so-do { margin: 0.5rem 0; }
+.so-do-cuon { overflow-x: auto; border: 1px solid var(--butter-edge); border-radius: 8px; background: #fff; }
+.so-do-cuon:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.so-do-cuon svg { display: block; max-width: none; }
+.so-do-hinh.done { fill: #eef3e6; stroke: #4d6b2f; }
+.so-do-hinh.active { fill: #fde9b8; stroke: #8a5a00; }
+.so-do-hinh.todo { fill: #fff; stroke: #9a9a8e; }
+.so-do-duong { stroke: #9a9a8e; }
+.so-do-duong.xong { stroke: #4d6b2f; }
+.so-do-mui { fill: #9a9a8e; }
+.so-do-mui.xong { fill: #4d6b2f; }
+.so-do-dau { stroke: #44443c; }
+.so-do-chu, .so-do-nhanh {
+  fill: #2b2b26; stroke: #fff; stroke-width: 3px; stroke-linejoin: round; paint-order: stroke;
+}
+.so-do-chu.active { font-weight: 600; }
+.so-do-chu.todo, .so-do-nhanh { fill: #55554c; }
+.so-do-chu-giai { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; list-style: none; padding: 0;
+  margin: 0.5rem 0 0; font-size: 0.875rem; }
+.so-do-chu-giai li { display: flex; align-items: center; gap: 0.4rem; }
+.so-do-buoc { margin: 0.35rem 0 0; padding-left: 1.25rem; font-size: 0.875rem; }
+.so-do-buoc li[data-state='active'] { font-weight: 600; }
+.lich-su .ghi-chu { margin: 0.35rem 0 0; font-size: 0.875rem; color: #55554c; }
 .o-duyet { display: grid; gap: 0.35rem; width: 100%; }
 .o-duyet label { font-weight: 600; font-size: 0.875rem; }
 .o-duyet textarea { width: 100%; min-height: 44px; padding: 0.5rem 0.65rem; border: 1px solid #8a8466;

@@ -108,16 +108,19 @@ type SubmitOutgoingOutput {
   status: String!
 }
 
+# document_id rỗng: việc duyệt dòng của ứng dụng tạo từ mô tả (quy trình sinh-duyet, #664)
 type CompleteTaskOutput {
   task_id: String!
-  document_id: uuid!
+  document_id: uuid
 }
 
+# link: trang mở việc ngoài Văn phòng (bảng của /sinh với việc duyệt sinh-duyet, #664); việc văn bản thì rỗng
 type WorkTask {
   id: String!
   name: String!
   form_key: String!
-  document_id: uuid!
+  document_id: uuid
+  link: String
   created_at: timestamptz!
   due_on: date
   urgency: String!

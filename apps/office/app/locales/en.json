@@ -78,6 +78,10 @@
       "duyetDonVi": "Approve and sign",
       "chinhSua": "Revise draft",
       "phatHanh": "Number and issue"
+    },
+    "sinh": {
+      "buoc1": "Approve, step 1",
+      "buoc2": "Approve, step 2"
     }
   },
   "event": {
@@ -115,6 +119,10 @@
     "sourceCode": "Sender’s verification code: {code}"
   },
   "inbox": {
+    "sinhRow": "Approve row #{row} of the {table} app",
+    "sinhApprove": "Approve",
+    "sinhReject": "Reject",
+    "sinhOpen": "View the row in the app",
     "title": "My tasks",
     "empty": "Nothing is waiting for you.",
     "received": "Received",
@@ -882,6 +890,7 @@
     "opsResolved": "Alert resolved: {message}",
     "flowMessage": "Automation: {title}",
     "aiUnitChanged": "Tenant administrator changed the AI model: {target}",
+    "sinhApproval": "A row is waiting for your approval (step {step} of {total})",
     "aiDefault": "server default"
   },
   "channels": {

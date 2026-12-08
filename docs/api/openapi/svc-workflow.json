@@ -965,6 +965,240 @@
         }
       }
     },
+    "/api/workflow/sinh/duyet/{bang}/{dong}": {
+      "get": {
+        "tags": [
+          "Duyệt dòng của ứng dụng tạo từ mô tả"
+        ],
+        "summary": "Lịch sử duyệt của một dòng: bước, vai, người, kết quả, ý kiến, lúc nhận, lúc xong",
+        "operationId": "history_api_workflow_sinh_duyet__bang___dong__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "bang",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Bang"
+            }
+          },
+          {
+            "name": "dong",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Dong"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": true
+                  },
+                  "title": "Response History Api Workflow Sinh Duyet  Bang   Dong  Get"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Thiếu hoặc sai token, hoặc token không phải của client app-sinh"
+          },
+          "404": {
+            "description": "Không có dòng này, hoặc dòng không thuộc đơn vị của người gọi"
+          },
+          "503": {
+            "description": "Chưa gọi được CSDL hay động cơ quy trình"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Duyệt dòng của ứng dụng tạo từ mô tả"
+        ],
+        "summary": "Duyệt hay từ chối bước đang chờ của một dòng; việc trong Flowable xong cùng lượt",
+        "operationId": "decide_api_workflow_sinh_duyet__bang___dong__post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "bang",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Bang"
+            }
+          },
+          {
+            "name": "dong",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Dong"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Decide Api Workflow Sinh Duyet  Bang   Dong  Post"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Thiếu hoặc sai token, hoặc token không phải của client app-sinh"
+          },
+          "404": {
+            "description": "Không có dòng này, hoặc dòng không thuộc đơn vị của người gọi"
+          },
+          "503": {
+            "description": "Chưa gọi được CSDL hay động cơ quy trình"
+          },
+          "400": {
+            "description": "Trigger moc_duyet từ chối (vd dòng đã có kết quả)"
+          },
+          "403": {
+            "description": "Không phải vai của bước đang chờ, hoặc là người tạo dòng"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "ket_qua"
+                ],
+                "properties": {
+                  "ket_qua": {
+                    "type": "string",
+                    "enum": [
+                      "duyet",
+                      "tu_choi"
+                    ]
+                  },
+                  "y_kien": {
+                    "type": "string",
+                    "maxLength": 1000
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/workflow/sinh/so-do/{bang}/{dong}": {
+      "get": {
+        "tags": [
+          "Duyệt dòng của ứng dụng tạo từ mô tả"
+        ],
+        "summary": "Sơ đồ quy trình duyệt của một dòng: bước đã qua, nhánh đã đi, bước đang chờ",
+        "operationId": "diagram_api_workflow_sinh_so_do__bang___dong__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "bang",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Bang"
+            }
+          },
+          {
+            "name": "dong",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Dong"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Diagram Api Workflow Sinh So Do  Bang   Dong  Get"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Thiếu hoặc sai token, hoặc token không phải của client app-sinh"
+          },
+          "404": {
+            "description": "Không có dòng này, hoặc dòng không thuộc đơn vị của người gọi"
+          },
+          "503": {
+            "description": "Chưa gọi được CSDL hay động cơ quy trình"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/actions/channels/{name}": {
       "post": {
         "summary": "Kênh thông báo của chính người gọi (SMS, Zalo): myChannels, setMyChannel",

@@ -121,8 +121,9 @@ def test_inbox_has_own_and_group_tasks_of_own_tenant_urgent_first(workflow, flow
 
 def test_groups_follow_role_and_department():
     assert actor("director").groups == [DIRECTOR_GROUP]
-    assert actor("manager", dept=DEPT_DT).groups == [MANAGER_DT_GROUP]
-    assert actor("manager").groups == []                 # thiếu phòng thì không nhận việc của phòng nào
+    # t:<đơn vị>:manager: việc duyệt dòng sinh của mọi trưởng phòng (#664); thiếu phòng thì không nhận việc phòng nào
+    assert actor("manager", dept=DEPT_DT).groups == [MANAGER_DT_GROUP, f"t:{TENANT}:manager"]
+    assert actor("manager").groups == [f"t:{TENANT}:manager"]
     assert actor("staff", dept=DEPT_DT).groups == []
     assert actor("tenant_admin").groups == []
 

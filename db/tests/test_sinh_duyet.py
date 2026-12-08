@@ -21,6 +21,8 @@ người tạo dòng không tự duyệt, người duyệt không sửa ô khác
 
 from __future__ import annotations
 
+import contextlib
+import dataclasses
 import json
 
 import pytest
@@ -103,6 +105,43 @@ def test_two_step_approval(world):
                               " where ma_phieu = 'P2'")
     assert state(bang, "P2") == ["Từ chối", 1, "Trùng lịch", world.manager_a2.sub, True, 10]
     as_user(world.admin_a, f"delete from sinh.{bang} where ma_phieu = 'P2'")
+
+
+def test_each_approval_change_queues_a_workflow_event(world):
+    """Migration 1792281605600: thêm dòng, quyết định một bước, xóa dòng còn chờ → một dòng hàng cho svc-workflow (đưa
+    quy trình sinh-duyet theo CSDL); sửa ô nghiệp vụ thì không. Trigger chạy quyền moc_harness để ghi được hàng."""
+    bang = created(world.admin_a, dspec(fresh()))
+    row(world.staff_a1, bang, "Q1")
+    row(world.staff_a1, bang, "Q2")
+    as_user(world.manager_a2, f"update sinh.{bang} set trang_thai = 'Đã duyệt', y_kien_duyet = 'Được'"
+                              " where ma_phieu = 'Q1'")
+    as_user(world.staff_a1, f"update sinh.{bang} set so_nguoi = 11 where ma_phieu = 'Q1'")
+    as_user(world.staff_a1, f"delete from sinh.{bang} where ma_phieu = 'Q2'")
+    hang = sql("select su_kien, vai::text, created_by, trang_thai, buoc_duyet, coalesce(nguoi_duyet, '-'),"
+               f" coalesce(y_kien_duyet, '-') from core.sinh_duyet_viec where bang = '{bang}' order by id")
+    vai, s = '["manager", "director"]', world.staff_a1.sub
+    assert hang == [["them", vai, s, "Chờ duyệt", "1", "-", "-"], ["them", vai, s, "Chờ duyệt", "1", "-", "-"],
+                    ["quyet", vai, s, "Chờ duyệt", "2", world.manager_a2.sub, "Được"],
+                    ["xoa", vai, s, "Chờ duyệt", "1", "-", "-"]]
+    assert sql("select prosecdef, proowner::regrole::text from pg_proc"
+               " where oid = 'sinh_khung.duyet()'::regprocedure") == [["t", "moc_harness"]]
+
+
+def test_another_unit_cannot_decide_delete_or_queue(world):
+    """Trigger chạy quyền moc_harness nhưng không đọc, sửa bảng nào: dòng bị đụng vẫn do RLS của người gọi chọn. Vai
+    manager của đơn vị B duyệt, xóa dòng của đơn vị A theo mã hay thêm dòng mang đơn vị A: không dòng nào đổi,
+    hàng của đơn vị A không thêm gì."""
+    bang = created(world.admin_a, dspec(fresh()))
+    row(world.staff_a1, bang, "X1")
+    manager_b = dataclasses.replace(world.clerk_b, role="manager")
+    as_user(manager_b, f"update sinh.{bang} set trang_thai = 'Đã duyệt' where ma_phieu = 'X1'")
+    as_user(manager_b, f"delete from sinh.{bang} where ma_phieu = 'X1'")
+    with contextlib.suppress(SQLError):   # thêm dòng mang đơn vị A: bị từ chối thì hàng ghi trong trigger cũng lùi
+        as_user(manager_b, f"insert into sinh.{bang} (tenant_id, phong, ma_phieu, so_nguoi, ngay_muon)"
+                           f" values ('{world.tenant_a}', 'A1-305', 'X2', 10, '2026-12-05')")
+    assert state(bang, "X1") == ["Chờ duyệt", 1, None, None, False, 10]
+    assert sql(f"select su_kien from core.sinh_duyet_viec where bang = '{bang}' and tenant_id = '{world.tenant_a}'"
+               " order by id") == [["them"]]
 
 
 @pytest.mark.parametrize(("change", "error"), [

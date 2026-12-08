@@ -171,15 +171,18 @@ class FlowableClient:
         for path in sorted(pathlib.Path(directory).glob("*.bpmn20.xml")):
             content = path.read_bytes()
             name = f"{path.name.removesuffix('.bpmn20.xml')}@{hashlib.sha256(content).hexdigest()[:12]}"
-            existing = await self._request("GET", "/repository/deployments", params={"name": name})
-            if existing["data"]:
-                continue
-            await self._request(
-                "POST", "/repository/deployments", params={"deploymentName": name},
-                files={"file": (path.name, content, "text/xml")},
-            )
-            deployed.append(name)
+            if await self.deploy_file(name, path.name, content):
+                deployed.append(name)
         return deployed
+
+    async def deploy_file(self, name: str, filename: str, content: bytes) -> bool:
+        """Deploy một tệp BPMN khi chưa có deployment tên ``name`` (tên gắn băm nội dung) → True khi vừa deploy."""
+        existing = await self._request("GET", "/repository/deployments", params={"name": name})
+        if existing["data"]:
+            return False
+        await self._request("POST", "/repository/deployments", params={"deploymentName": name},
+                            files={"file": (filename, content, "text/xml")})
+        return True
 
     # --- phiên quy trình ----------------------------------------------------------------------------
 

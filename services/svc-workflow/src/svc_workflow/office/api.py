@@ -50,6 +50,7 @@ from ..notify import Notifier
 from ..ot import MAP_ROLES, TOKEN_HEADER, OtBridge, map_result
 from ..parts import action_doc, action_error, deploy_processes, error_doc, every
 from ..schemas import FormSchema, SchemaFileError
+from ..sinh_duyet import SinhDuyet, SinhDuyetError
 from ..sla import Deadlines
 from ..workflow import Workflow, WorkflowError
 
@@ -87,6 +88,7 @@ class Office:
     deadlines: Deadlines
     advisor: Advisor | None
     ot: OtBridge | None
+    sinh: SinhDuyet | None = None       # việc duyệt dòng của ứng dụng tạo từ mô tả trong hộp việc (#664)
 
     @classmethod
     def build(
@@ -98,6 +100,7 @@ class Office:
         *,
         files: FilesClient | None = None,
         ot: OtBridge | None = None,
+        sinh: SinhDuyet | None = None,
     ) -> Self:
         files = files or FilesClient(settings.files_url, ServiceToken(
             settings.keycloak_url, settings.realm, settings.directory_client_id, settings.directory_client_secret))
@@ -116,7 +119,7 @@ class Office:
         # F4.3: tác tử gợi ý giao việc nhận việc moc-goi-y của nhánh song song với bước chỉ đạo; không chạy thì nhánh
         # tự hết sau PT10M (timer boGoiY), văn bản vẫn tới lãnh đạo như thường
         advisor = Advisor(hasura, flowable, files, settings) if settings.suggest_poll_interval_s > 0 else None
-        return cls(settings, flowable, files, workflow, dispatcher, deadlines, advisor, ot)
+        return cls(settings, flowable, files, workflow, dispatcher, deadlines, advisor, ot, sinh)
 
     def jobs(self) -> list[Coroutine[Any, Any, None]]:
         """Triển khai BPMN văn bản, rồi các vòng định kỳ của Văn phòng; chu kỳ 0 thì vòng đó không chạy."""
@@ -234,12 +237,17 @@ class Office:
                 elif name == "processInstance" and actor.role == "director":
                     result = await monitor.instance(actor, payload.get("id"))
                 elif name == "completeTask":
-                    result = await workflow.complete_task(
-                        actor, str(payload.get("taskId", "")), str(payload.get("outcome", "")), payload.get("data"),
-                    )
+                    task_id, outcome = str(payload.get("taskId", "")), str(payload.get("outcome", ""))
+                    # việc duyệt dòng sinh: ghi qua PostgREST bằng token người duyệt (Hasura chuyển header của client)
+                    auth = request.headers.get("authorization", "")
+                    result = (await self.sinh.complete_task(actor, auth[7:] if auth[:7].lower() == "bearer " else "",
+                                                            task_id, outcome, payload.get("data"))
+                              if self.sinh is not None else None)
+                    if result is None:
+                        result = await workflow.complete_task(actor, task_id, outcome, payload.get("data"))
                 else:
                     return action_error(403, "forbidden", "Vai trò không được dùng thao tác này")
-            except (WorkflowError, MonitorError) as exc:
+            except (WorkflowError, MonitorError, SinhDuyetError) as exc:
                 log.info(json.dumps({"event": "office.action.rejected", "action": name, "code": exc.code,
                                      "fields": exc.fields, "user_id": actor.user_id, "request_id": actor.request_id}))
                 return action_error(exc.status, exc.code, exc.message, exc.fields)

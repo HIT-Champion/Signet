@@ -131,6 +131,10 @@ class Settings:
     notify_webhook_kinds: tuple[str, ...] = ()
     notify_interval_s: float = 5.0
     public_url: str = ""
+    # Duyệt dòng của ứng dụng tạo từ mô tả (#664, sinh_duyet.py): PostgREST trong mạng nội bộ (ghi quyết định bằng token
+    # người duyệt, trigger moc_duyet kiểm) và chu kỳ đọc hàng core.sinh_duyet_viec; 0 thì không chạy vòng nền
+    rest_url: str = "http://rest:3000"
+    sinh_duyet_interval_s: float = 3.0
     # Kênh SMS, Zalo (#365): chỉ gửi tới người đã tự bật kênh (Action setMyChannel). Trống URL cổng SMS và token bot
     # Zalo thì tắt, như trước. Cổng SMS: ứng dụng SMS Gateway for Android, chế độ Local Server, trên một điện thoại có
     # SIM cùng mạng LAN (POST <url>/message, Basic Auth). Mật khẩu cổng SMS và token bot (nằm trong đường dẫn API của
@@ -217,6 +221,8 @@ class Settings:
                 notify_webhook_kinds=_kinds(env.get("MOC_NOTIFY_WEBHOOK_KINDS", "")),
                 notify_interval_s=float(env.get("MOC_NOTIFY_INTERVAL_S", "5")),
                 public_url=env.get("MOC_PUBLIC_URL", "").strip().rstrip("/"),
+                rest_url=env.get("MOC_REST_URL", "http://rest:3000").rstrip("/"),
+                sinh_duyet_interval_s=float(env.get("MOC_SINH_DUYET_INTERVAL_S", "3")),
                 sms_gateway_url=env.get("MOC_SMS_GATEWAY_URL", "").strip().rstrip("/"),
                 sms_gateway_user=env.get("MOC_SMS_GATEWAY_USER", "").strip(),
                 sms_gateway_password=env.get("MOC_SMS_GATEWAY_PASSWORD", ""),

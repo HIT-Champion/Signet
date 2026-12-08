@@ -68,6 +68,7 @@ from .office.queries import (
     VISIBLE,
 )
 from .schemas import FormSchema
+from .sinh_duyet import inbox_entry
 from .so_do import layout, with_states
 
 if TYPE_CHECKING:
@@ -658,10 +659,11 @@ class Workflow:
                 "created_at": t.created_at,
                 "due_on": t.variables.get("dueOn") or None,
                 "urgency": t.variables.get("urgency") or "normal",
+                "link": None,
             }
             for t in mine
             if t.variables.get("documentId")
-        ]
+        ] + [entry for t in tasks if (entry := inbox_entry(t, actor))]   # duyệt dòng sinh (#664), mở ở /sinh
 
     # --- sơ đồ quy trình (#603) -------------------------------------------------------------------------
 

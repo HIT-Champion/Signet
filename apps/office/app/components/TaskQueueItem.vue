@@ -20,23 +20,62 @@
 import { useI18n } from 'vue-i18n'
 
 // Một việc trong lịch hạn của hộp việc: cả dòng là một liên kết tới văn bản. Hạn nằm ở đầu nhóm nên dòng không nhắc
-// lại; dòng chỉ có dấu độ khẩn, trích yếu, số ký hiệu, nơi gửi, ngày nhận việc và bước phải làm.
+// lại; dòng chỉ có dấu độ khẩn, trích yếu, số ký hiệu, nơi gửi, ngày nhận việc và bước phải làm. Việc duyệt dòng của
+// ứng dụng tạo từ mô tả (#664, sinhTask): liên kết mở dòng ở /sinh, hai nút Duyệt, Từ chối gửi completeTask.
 interface QueueTask {
+  id: string
   name: string
   form_key: string
   created_at: string
   due_on: string | null
   urgency: string
-  document_id: string
+  document_id: string | null
+  link?: string | null
   document: { symbol: string | null; summary: string; issuer_name: string | null } | null
 }
 
-defineProps<{ task: QueueTask }>()
+const props = defineProps<{ task: QueueTask }>()
+const emit = defineEmits<{ done: [] }>()
 const { t } = useI18n()
+const { gql } = useApi()
+const notice = useNotice()
+const sinh = computed(() => sinhTask(props.task.link))
+const busy = ref(false)
+
+async function decide(outcome: (typeof SINH_OUTCOMES)[number]) {
+  if (busy.value) return
+  busy.value = true
+  try {
+    await gql('mutation ($t: String!, $o: String!) { completeTask(taskId: $t, outcome: $o) { task_id } }',
+      { t: props.task.id, o: outcome })
+    notice.ok(t('form.done'))
+    emit('done')
+  } catch (e) {
+    notice.error(errorText(t, e))
+  } finally {
+    busy.value = false
+  }
+}
 </script>
 
 <template>
-  <li class="sg-task-item">
+  <li v-if="sinh" class="sg-task-item">
+    <div class="sg-task-link">
+      <span class="sg-task-identity">
+        <span class="sg-task-title">{{ t('inbox.sinhRow', { row: sinh.row, table: sinh.table }) }}</span>
+        <span class="sg-task-meta">
+          <a :href="task.link ?? undefined">{{ t('inbox.sinhOpen') }}</a>
+          <span>{{ t('desk.received', { date: fmtDate(task.created_at).slice(0, 5) }) }}</span>
+        </span>
+      </span>
+      <span class="sg-task-step">{{ t(`task.${task.form_key}`) }}</span>
+      <span class="flex gap-2">
+        <button type="button" class="btn-primary" :disabled="busy" @click="decide('duyet')">{{ t('inbox.sinhApprove') }}</button>
+        <button type="button" class="btn-secondary" :disabled="busy" @click="decide('tu_choi')">{{ t('inbox.sinhReject') }}</button>
+      </span>
+    </div>
+  </li>
+  <li v-else class="sg-task-item">
     <NuxtLink :to="{ path: `/van-ban/${task.document_id}`, query: { from: 'inbox' } }" class="sg-task-link">
       <span class="sg-task-identity">
         <span class="sg-task-title">{{ task.document?.summary || task.name }}</span>

@@ -69,8 +69,9 @@ class Actor:
         t = self.tenant_id
         if self.role == "director":
             return [f"t:{t}:director"]
-        if self.role == "manager" and self.department_id:
-            return [f"t:{t}:d:{self.department_id}:manager"]
+        if self.role == "manager":            # t:<đơn vị>:manager: việc duyệt dòng sinh (#664) của mọi trưởng phòng
+            return [f"t:{t}:d:{self.department_id}:manager", f"t:{t}:manager"] if self.department_id \
+                else [f"t:{t}:manager"]
         if self.role == "clerk":
             return [f"t:{t}:clerk"]
         return []
@@ -142,6 +143,18 @@ class HasuraClient:
         if actor.department_id:
             headers["X-Hasura-Department-Id"] = str(actor.department_id)
         return await self._call(query, variables or {}, _traced(headers, actor.request_id))
+
+    async def read_sql(self, sql: str) -> list[list[str]]:
+        """Một câu SELECT dựng sẵn qua run_sql chỉ đọc (khóa quản trị, giao dịch read only) → các hàng, bỏ hàng tên cột.
+        Cho thứ GraphQL không có, như chú thích bảng; người gọi tự kiểm định danh, không ghép chữ người dùng vào câu."""
+        try:
+            r = await self._http.post("/v2/query", headers={"X-Hasura-Admin-Secret": self._secret}, json={
+                "type": "run_sql", "args": {"source": "default", "sql": sql, "read_only": True}})
+        except httpx2.HTTPError as exc:
+            raise HasuraError(f"Không gọi được Hasura: {exc}") from exc
+        if r.status_code != 200:
+            raise HasuraError(f"Hasura trả HTTP {r.status_code}")
+        return list((r.json().get("result") or [])[1:])
 
     async def as_system(self, query: str, variables: dict[str, Any] | None = None) -> dict[str, Any]:
         """Việc nội bộ chỉ đọc, xuyên thuê ước (đối soát): khóa quản trị, không kèm vai trò."""

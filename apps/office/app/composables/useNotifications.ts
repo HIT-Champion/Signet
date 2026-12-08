@@ -67,6 +67,9 @@ export function describeNotification(t: Translate, n: Pick<RealtimeMessage, 'kin
     case 'flow.message':
       return { title: t('notify.flowMessage', { title: d.title ?? '' }), detail: d.text || doc, note: '' }
     // mô hình AI riêng của đơn vị (#658): quản trị đơn vị đặt, đổi hay bỏ — gửi lãnh đạo đơn vị
+    // duyệt dòng của ứng dụng tạo từ mô tả (#664): việc chờ trong hộp việc; chi tiết là tên bảng
+    case 'sinh.duyet':
+      return { title: t('notify.sinhApproval', { step: d.buoc ?? '', total: d.so_buoc ?? '' }), detail: d.bang ?? '', note: '' }
     case 'ai.unit_changed': {
       const target = [d.host || t('notify.aiDefault'), d.model].filter(Boolean).join(' · ')
       return { title: t('notify.aiUnitChanged', { target }), detail: '', note: '' }
@@ -77,10 +80,11 @@ export function describeNotification(t: Translate, n: Pick<RealtimeMessage, 'kin
 }
 
 // Bấm vào thông báo (chuông, toast): văn bản gắn kèm; cảnh báo vận hành mở trang trạng thái hệ thống, đổi mô hình
-// AI của đơn vị mở trang Mô hình AI
+// AI của đơn vị mở trang Mô hình AI, dòng chờ duyệt của ứng dụng tạo từ mô tả mở hộp việc
 export function notificationLink(n: Pick<RealtimeMessage, 'kind' | 'document_id'>): string | undefined {
   if (n.document_id) return `/van-ban/${n.document_id}`
   if (n.kind === 'ai.unit_changed') return '/ung-dung/mo-hinh-ai'
+  if (n.kind === 'sinh.duyet') return '/'
   return n.kind === 'ops.alert' ? '/trang-thai' : undefined
 }
 

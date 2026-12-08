@@ -26,6 +26,7 @@ from __future__ import annotations
 import functools
 import pathlib
 from typing import Any
+from urllib.parse import unquote
 from xml.etree import ElementTree
 
 from .apps.bpmn import BpmnError, parse
@@ -58,6 +59,14 @@ def layout_xml(raw: bytes) -> dict[str, Any] | None:
         return None
     result = _layout(root)
     return result if result["nodes"] else None
+
+
+async def deployed_layout(flowable: Any, definition_id: str) -> dict[str, Any] | None:
+    """Bố cục từ BPMN của đúng bản đã deploy (id định nghĩa của phiên); None khi không có hay không đọc được."""
+    definition = await flowable.definition(definition_id) if definition_id else None
+    resource = unquote(str((definition or {}).get("resource") or "").rpartition("/resources/")[2])
+    raw = await flowable.resource(definition["deploymentId"], resource) if definition and resource else None
+    return layout_xml(raw) if raw else None
 
 
 def _layout(root: ElementTree.Element) -> dict[str, Any]:

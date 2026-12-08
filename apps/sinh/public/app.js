@@ -28,11 +28,13 @@
 import { signIn, signOut } from './auth.js'
 import { BAO_CAO, banhTron, duongBaoCao, ketQua, kiemKhaiBao, loiBaoCao, so, thanh } from './bao-cao.js'
 import { locale, localize, saveLocale, savedLocale, setLocale, t } from './i18n.js'
-import { buocCuaToi, coTheDuyet, suaDuoc, thanDuyet, trangThai } from './duyet.js'
+import { buocCuaToi, coTheDuyet, dongLichSu, suaDuoc, thanDuyet, trangThai } from './duyet.js'
 import { apps, cotNhan, filterColumns, formSchema, ganLienKet, loiSau, textColumns } from './openapi.js'
 import {
   LOI, PAGE, daSua, docThan, docTraLoi, duong, duongIn, loiIn, ngayGio, tenNguoi, toi, tongSo, trang, yeuCau,
+  yeuCauDuyet, yeuCauSoDo,
 } from './rest.js'
+import { veSoDo } from './so-do.js'
 import { fields, mountForm, summary } from './schema-form.js'
 
 const el = (id) => document.getElementById(id)
@@ -63,9 +65,14 @@ const view = {
 
 /** Gọi /rest/v1 bằng token hiện tại → kết quả của docTraLoi, kèm tổng số dòng nếu có. */
 async function goi(method, path, data) {
+  return gui((token) => yeuCau(token, method, path, data))
+}
+
+/** Gửi một yêu cầu dựng từ token (dung: token → [địa chỉ, tham số của fetch]) → kết quả như docTraLoi. */
+async function gui(dung) {
   const user = await signIn()
   if (!user) return { ok: false, message: t('status.redirecting') }
-  const [url, init] = yeuCau(user.access_token, method, path, data)
+  const [url, init] = dung(user.access_token)
   try {
     const res = await fetch(url, init)
     return { ...docTraLoi(res.status, docThan(await res.text())), total: tongSo(res.headers.get('Content-Range')) }
@@ -270,6 +277,7 @@ function veDuyet(row) {
     box.append(make('p', { className: 'gio', textContent: t('approval.at', { time: ngayGio(row.luc_duyet) }) }))
   }
   if (row.y_kien_duyet) box.append(make('p', { textContent: t('approval.note', { text: row.y_kien_duyet }) }))
+  if (key !== null) box.append(veLichSu(row[key]))
   if (key === null || !coTheDuyet(duyet, row, view.toi)) return box
   const id = row[key]
   const o = make('div', { className: 'o-duyet' })
@@ -287,14 +295,37 @@ function veDuyet(row) {
   return box
 }
 
-/** Duyệt hay từ chối: PATCH ?id=eq.<id> chỉ đổi trang_thai, kèm y_kien_duyet (thanDuyet). Trigger từ chối (sai vai,
- *  người tạo dòng, dòng đã có kết quả) thì báo nguyên câu của nó (docTraLoi). Xong thì tiêu điểm về tiêu đề danh
- *  sách vì hai nút không còn. */
+/** Lịch sử duyệt của một dòng, tải khi mở (GET của svc-workflow, từ lịch sử Flowable): sơ đồ quy trình của dòng
+ *  (bước đã qua, nhánh đã đi, bước đang chờ) rồi mỗi bước một dòng. */
+function veLichSu(id) {
+  const box = make('details', { className: 'lich-su' })
+  const soDo = make('div')
+  const list = make('ul')
+  box.append(make('summary', { textContent: t('approval.history') }), soDo, list)
+  box.addEventListener('toggle', async () => {
+    if (!box.open) return
+    const [hinh, kq] = await Promise.all([gui((token) => yeuCauSoDo(token, view.bang, id)),
+      gui((token) => yeuCauDuyet(token, view.bang, id))])
+    soDo.replaceChildren(hinh.ok && hinh.data?.diagram ? veSoDo(hinh.data.diagram, t)
+      : make('p', { className: 'ghi-chu', textContent: hinh.ok ? t('diagram.none')
+        : t('diagram.failed', { error: hinh.message }) }))
+    const buoc = kq.ok && Array.isArray(kq.data) ? kq.data : []
+    const chu = !kq.ok ? [t('approval.historyFailed', { error: kq.message })]
+      : buoc.length ? buoc.map((b) => dongLichSu(view.form.duyet, b, ngayGio, locale()))
+        : [t('approval.historyEmpty')]
+    list.replaceChildren(...chu.map((textContent) => make('li', { textContent })))
+  })
+  return box
+}
+
+/** Duyệt hay từ chối qua động cơ quy trình: POST /api/workflow/sinh/duyet/<bảng>/<id> (thanDuyet); svc-workflow ghi
+ *  bằng token này qua PostgREST rồi hoàn thành việc trong Flowable. Trigger từ chối (sai vai, người tạo dòng, dòng đã
+ *  có kết quả) thì báo nguyên câu của nó (docTraLoi). Xong thì tiêu điểm về tiêu đề danh sách vì hai nút không còn. */
 async function duyetDong(row, dongY, yKien, nut) {
   if (nut.getAttribute('aria-disabled') === 'true') return
   const { key } = view.form
   nut.setAttribute('aria-disabled', 'true')
-  const kq = daSua(await goi('PATCH', duong.row(view.bang, key, row[key]), thanDuyet(dongY, yKien)))
+  const kq = await gui((token) => yeuCauDuyet(token, view.bang, row[key], thanDuyet(dongY, yKien)))
   nut.removeAttribute('aria-disabled')
   if (!kq.ok) {
     baoLoi(() => t('approval.failed', { error: kq.message }))

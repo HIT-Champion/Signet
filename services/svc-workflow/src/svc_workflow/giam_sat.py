@@ -29,12 +29,11 @@ import logging
 import re
 from pathlib import Path
 from typing import Any
-from urllib.parse import unquote
 
 from .flowable import FLOWABLE_ID, FlowableClient, FlowableError, Task
 from .hasura import Actor, HasuraClient, HasuraError
 from .notify import load_people
-from .so_do import layout, layout_xml, with_states
+from .so_do import deployed_layout, layout, with_states
 
 log = logging.getLogger("svc_workflow.giam_sat")
 
@@ -117,10 +116,7 @@ class Monitor:
         return self._layouts[definition_id]
 
     async def _read_layout(self, definition_id: str, key: str) -> dict[str, Any] | None:
-        definition = await self.flowable.definition(definition_id) if definition_id else None
-        resource = unquote(str((definition or {}).get("resource") or "").rpartition("/resources/")[2])
-        raw = await self.flowable.resource(definition["deploymentId"], resource) if definition and resource else None
-        found = layout_xml(raw) if raw else None
+        found = await deployed_layout(self.flowable, definition_id)
         # phiên Văn phòng chạy trên bản deploy trước khi có DI: vẽ theo tệp cùng khóa trong image, như documentProcess
         path = Path(self.processes_dir) / f"{key}.bpmn20.xml"
         if found is None and self.processes_dir and SAFE_KEY.fullmatch(key) and path.is_file():
