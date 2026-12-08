@@ -879,7 +879,7 @@ Trợ lý hỏi từng bước như người tư vấn (#661): mỗi lượt tr�
 `loi_nhan` (cũng là `giai_thich`). Lời dặn mô hình (`TRO_LY` trong `sinh_tu_van.py`):
 nói bằng lời thường, không thuật ngữ CSDL; hỏi tối đa 5 câu trước đề xuất đầu tiên, người dùng bảo cứ làm thì đề xuất
 luôn và nói rõ điều đã giả định; chỉ đưa cách làm tạm vào đặc tả khi người dùng đồng ý; không hỏi thông tin cá nhân.
-Trong một lượt, mô hình được gọi tối đa 4 lần ba công cụ chỉ đọc:
+Trong một lượt, mô hình được gọi tối đa 4 lần bốn công cụ chỉ đọc:
 
 - `ung_dung_da_co`: ứng dụng trong Danh mục (đọc bằng token người gọi) và bảng `sinh` đơn vị đã tạo còn tồn tại
   (`sinh_tao.da_tao`), lọc theo từ khóa; lượt đầu máy chủ tự chạy cùng `tim_mau` để trợ lý biết trước.
@@ -887,7 +887,15 @@ Trong một lượt, mô hình được gọi tối đa 4 lần ba công cụ ch
   tài NCKH, thiết bị, minh chứng kiểm định, coi thi, góp ý, báo hỏng, đăng ký xe, khen thưởng), so từ khóa bỏ dấu.
   Mượn phòng (một bước), công tác, đề tài NCKH (hai bước) có duyệt; vài mẫu có luật cột (mặc định hôm nay, giới hạn
   số, ngày về sau ngày đi, chọn nhiều thiết bị).
-- `kiem_thu`: xem trước một đặc tả qua `sinh_tao.tao` với `thu: true` bằng token người gọi.
+- `kiem_thu`: xem trước một đặc tả qua `sinh_tao.tao` với `thu: true` bằng token người gọi (chế độ sửa: `sinh_tao.sua`).
+- `doc_ung_dung`: đọc đặc tả đang chạy của một bảng đơn vị đã tạo (`sinh_tao.dac_ta`, token người gọi).
+
+Chế độ sửa (#662): gửi thêm `"bang": "<tên bảng>"` (luật tên bảng dưới đây, sai thì 422). Máy chủ đọc đặc tả đang
+chạy trước khi gọi mô hình; bảng không có hay của đơn vị khác thì trả ngay `ok: false`, `dang` = `hoi` với lỗi của hàm,
+không gọi mô hình. Đọc được thì mô hình nhận thêm lời dặn những gì `sinh_tao.sua` đổi được, không đổi được (mục 8.10);
+`dac_ta` không gửi thì lấy bản đang chạy; xem trước, `kiem_thu` dùng `sinh_tao.sua` với `thu: true`; `thay_doi` so
+với bản đang chạy chứ không với `dac_ta` gửi lên; lượt đầu không tự tìm ứng dụng, mẫu. Lưu bản sửa là
+`POST /rest/v1/rpc/sua` với `thu: false` do người dùng gọi.
 
 Cả lượt gói trong 85 giây; hết số lần hay sắp hết giờ thì mô hình phải trả lời ngay. Mô hình trả sai định dạng hai lần
 liền thì trợ lý quay về cách cũ (một lần gọi ra thẳng đặc tả, `dang` = `de_xuat`). Đặc tả đề xuất luôn được xem trước
@@ -922,8 +930,8 @@ chọn); `bat_buoc`, `khong_trung`; tối đa 5 báo cáo (mục 8.6) và 3 mẫ
 
 Giới hạn:
 
-- Chỉ thêm: không sửa, không xóa bảng đã tạo; việc đó vẫn qua Studio (mục 8.1).
-- Trợ lý chỉ đọc và xem trước, không tự tạo bảng: tạo vẫn là bước 4 do người dùng gọi.
+- Sửa, gỡ bảng đã tạo chỉ trong giới hạn của mục 8.10; việc khác vẫn qua Studio (mục 8.1).
+- Trợ lý chỉ đọc và xem trước, không tự tạo, sửa hay gỡ bảng: các việc đó do người dùng gọi.
 - Mỗi đơn vị tối đa 3 bảng trong 24 giờ (`toi_da_moi_ngay`); mỗi lần tạo ghi vào `sinh_khung.tao_lan`.
 - Lời mô tả qua cùng máy khách với Hỏi đáp: che số giấy tờ, điện thoại, email, số tài khoản, **không che tên người và
   địa chỉ**. Không nhập thông tin cá nhân vào lời mô tả.
@@ -933,10 +941,12 @@ Giới hạn:
 Kiểm: `db/tests/test_sinh_tao.py` (quyền, công tắc, hạn mức, tên cấm, xem trước không để lại gì, mọi mẫu của thư
 viện qua được hàm); `db/tests/test_sinh_tro_ly.py` (nháp chỉ của đúng người, đúng đơn vị; hạn mức; `da_tao`);
 `services/svc-files/tests/test_sinh_tu_van.py` (vòng công cụ với mô hình giả theo kịch bản, giới hạn bước, quay về
-cách cũ); `services/svc-files/tests/test_sinh_tro_ly.py` (thư viện mẫu, tóm tắt, thay đổi, dữ liệu mẫu);
+cách cũ, chế độ sửa với `rpc/sua` giả); `services/svc-files/tests/test_sinh_tro_ly.py` (thư viện mẫu, tóm tắt,
+thay đổi, dữ liệu mẫu);
 `scripts/kiem_sinh.py` qua WAF với token thật (văn thư bị từ chối,
 công tắc không lộ qua `/rest/v1`, mẫu in 13 650 ký tự lọt CRS, form xem trước trùng mô tả PostgREST sau khi tạo);
-trang: `apps/office/tests/sinhBuilder.test.ts`, `tests/e2e/sinh-builder.spec.ts` (giả hai API, không tạo bảng).
+trang: `apps/office/tests/sinhBuilder.test.ts`, `tests/e2e/sinh-builder.spec.ts` (giả các API, không tạo,
+sửa, gỡ bảng thật).
 
 ### 8.9. Luật cột và liên kết
 
@@ -1033,7 +1043,11 @@ sửa mỗi đơn vị trong 24 giờ (`qua_han_muc`).
 (`khong_xoa_duoc`) khi đơn vị khác đã có dòng trong bảng, hay một bảng khác đang liên kết tới (mục 8.9). Gỡ xong thì
 tên bảng trống lại: đơn vị nào tạo lại thì là chủ mới.
 
-Trang Tạo ứng dụng và trợ lý chưa có chế độ sửa, gỡ: hiện chỉ gọi được thẳng API.
+Trang Tạo ứng dụng (#662) liệt kê ứng dụng đơn vị đã tạo (`da_tao`) và nháp có `bang`, mỗi mục có nút **Sửa ứng
+dụng này**: trang đọc `dac_ta`, xem trước bằng `sua` với `thu: true`, gửi `bang` cho trợ lý; nút tạo thành **Lưu thay
+đổi** (`thu: false`). Trao đổi khi sửa không lưu thành nháp. **Gỡ ứng dụng** gọi `xoa` sau khi người dùng gõ đúng tên
+ứng dụng; gỡ xóa luôn dữ liệu của đơn vị trong bảng, không có bước xem trước. WAF loại trừ 10037 cho `rpc/sua`
+([`platform/apisix/README.md`](../platform/apisix/README.md)); `xoa`, `dac_ta` không có chữ tự do nên không cần.
 
 Kiểm: `db/tests/test_sinh_sua.py` (từng thay đổi được và bị từ chối, xem trước không để lại gì kể cả lựa chọn mới,
 đơn vị khác không đọc, sửa, gỡ được, hạn mức, sổ kiểm toán có lệnh DDL).
