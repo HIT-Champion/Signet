@@ -114,7 +114,7 @@ CORE_SCHEMAS = ("core", "office")             # quan hệ từ bảng ứng dụ
 # (trường `visible` = office.document_visible, chạy theo phiên người gọi)
 CORE_READ_RULE = {"visible": {"_eq": True}}
 RESERVED_SCHEMAS = {"core", "office", "personal", "public", "hdb_catalog", "information_schema", "flowable",
-                    "keycloak", "topology", "cron", "graphql", "moc_app", "sinh", "sinh_khung"}
+                    "keycloak", "topology", "cron", "graphql", "moc_app", "sinh", "sinh_khung", "sinh_tao"}
 RESERVED_NAMES = {"office", "ca-nhan", "core", "moc", "admin", "api", "svc"}
 # Đường của lõi (platform/apisix/apisix.yaml), của ứng dụng có sẵn và trang của apps/office (test so với
 # apps/office/app/pages): ứng dụng mới không được che

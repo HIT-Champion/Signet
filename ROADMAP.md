@@ -35,7 +35,7 @@ Mục tiêu: kho mã nguồn đạt chuẩn dự án nguồn mở bền vững t
 - [x] CI ngắn lại: job chạy thử toàn hệ thống chia sáu phần chạy song song, mỗi phần tự dựng và nạp mẫu, vẫn đủ mọi
       bước (#111)
 - [x] Phát hành gói `.tar.gz` kèm `.sha256` theo thẻ phiên bản (`.github/workflows/release.yml`, `make release`): đã
-      phát hành 7 bản, từ `v0.1.0` (18/10), `v1.0.0` (23/10) tới `v1.4.0` (31/10). Bản sau `v1.0.0` đính kèm thêm
+      phát hành 9 bản, từ `v0.1.0` (18/10), `v1.0.0` (23/10) tới `v1.6.0` (07/12). Bản sau `v1.0.0` đính kèm thêm
       SBOM CycloneDX (`make sbom`)
 - [x] Tài liệu nền: README (cả bản tiếng Anh), CONTRIBUTING, CODE_OF_CONDUCT, CHANGELOG, DEPENDENCIES, SECURITY
 

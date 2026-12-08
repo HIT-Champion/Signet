@@ -32,10 +32,20 @@ BẢN, không sao chép và không chỉnh sửa mã nguồn của chúng vào k
 đầy đủ kèm phiên bản, giấy phép và trang chủ: xem COPYRIGHT.txt; lý do chọn từng
 thành phần và chính sách giấy phép: xem DEPENDENCIES.md.
 
+Ngoại lệ duy nhất về mã: phần kiểm chữ ký Ed25519 trong scripts/anchor_sig.py viết lại
+từ mã minh họa Python ở RFC 8032 §6, Copyright (c) 2017 IETF Trust and the persons
+identified as the document authors, theo Simplified BSD License (BSD-2-Clause, toàn văn
+ở LICENSES/BSD-2-Clause.txt); tệp đó ghi cả hai giấy phép ở phần đầu.
+
+Tệp không theo Apache-2.0, khai trong REUSE.toml: CODE_OF_CONDUCT.md (CC-BY-4.0, theo
+Contributor Covenant), logo của các dự án thượng nguồn trong docs/anh/logo/ và sơ đồ
+kiến trúc (nhãn hiệu của chủ sở hữu, LICENSES/LicenseRef-Logos.txt), văn bản pháp quy
+trong seed/du-lieu-mo/ (không thuộc đối tượng bảo hộ, LICENSES/LicenseRef-VN-SHTT-Dieu-15.txt).
+
 Phông chữ giao diện cũng vậy: kho này không chứa tệp phông nào. Be Vietnam Pro,
 Copyright 2021 The Be Vietnam Pro Project Authors
 (https://github.com/bettergui/BeVietnamPro), phát hành theo SIL Open Font License
 1.1, được lấy đúng như gói npm @fontsource/be-vietnam-pro phát hành (đội không sửa;
 phiên bản ghim trong package-lock.json) lúc dựng image: Văn phòng điện tử, Không
-gian cá nhân và dịch vụ keycloak-fonts (theme đăng nhập) tự phục vụ phông để không
+gian cá nhân, ứng dụng Đổi, bù lịch giảng và dịch vụ keycloak-fonts (theme đăng nhập) tự phục vụ phông để không
 tải gì từ bên ngoài, mỗi nơi kèm toàn văn giấy phép của gói (OFL.txt).

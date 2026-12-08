@@ -589,8 +589,10 @@ thống.
   thì không cần lưu lượng: Prometheus thu bảng trạng thái 15 giây một lần.
 - Trợ lý AI không có cảnh báo: Ollama không trả lời thì bảng trạng thái báo `off` như khi chưa bật (không phân biệt
   được), và thành phần `off` không có dòng `moc_component_up`.
-- Đổi ngưỡng: sửa `canh-bao.yml` cùng ca tương ứng trong `platform/monitoring/kiem-tra/canh-bao.test.yml`, chạy
-  `promtool test rules` như bước "Giám sát" của job build trong `.github/workflows/ci.yml`, rồi cài lại.
+- Ngưỡng cảnh báo là luật giám sát của sản phẩm, có test, không phải tham số triển khai (tham số triển khai của cảnh
+  báo nằm trong `.env`, biến `MOC_ALERT_TOKEN`). Đổi ngưỡng là một thay đổi mã qua PR: sửa `canh-bao.yml` cùng ca
+  tương ứng trong `platform/monitoring/kiem-tra/canh-bao.test.yml`, chạy `promtool test rules` như bước "Giám sát"
+  của job build trong `.github/workflows/ci.yml`, rồi phát hành và cài lại.
 
 ## Dữ liệu công khai
 
@@ -1156,6 +1158,21 @@ ssh -L 3400:127.0.0.1:3400 máy-chủ    # rồi mở http://localhost:3400
 - **In phiếu** từ mẫu chạy trong `svc-files` (`/api/sinh/…`), không thêm dịch vụ: `svc-files` gọi PostgREST trong mạng
   nội bộ (`MOC_REST_URL`, mặc định `http://rest:3000`) bằng token người dùng. Tối đa 2 bản PDF dựng cùng lúc; chờ hay
   dựng quá 20 giây thì `503`.
+- **Tạo từ lời mô tả** (#637, QĐ-015): quản trị đơn vị tạo bảng mới ở trang **Tạo ứng dụng** của Văn phòng điện tử
+  (`/ung-dung/tao-tu-mo-ta`, [`tao-ung-dung-tu-mo-ta.md`](tao-ung-dung-tu-mo-ta.md)); trang gọi `POST /api/sinh/tu-van`
+  và `POST /rest/v1/rpc/tao` ([`them-ung-dung.md`](them-ung-dung.md) mục 8.8). Công tắc **mặc định tắt**; trên bản
+  online, hỏi người vận hành trước khi bật. Bật, tắt, đổi hạn mức (mặc định 3 bảng mỗi đơn vị trong 24 giờ) và xem sổ
+  bằng chủ CSDL:
+
+  ```bash
+  docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "$1"' _ \
+    "update sinh_khung.tao_cai_dat set bat = true, toi_da_moi_ngay = 3"
+  docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "$1"' _ \
+    "select luc, tenant_id, nguoi, bang from sinh_khung.tao_lan order by luc desc limit 20"
+  ```
+
+  Trợ lý dùng cùng mô hình với Hỏi đáp (`MOC_ASK_*`); chưa có mô hình thì `/api/sinh/tu-van` trả `503`
+  `ai_unavailable`, còn `rpc/tao` vẫn dùng được với đặc tả viết tay.
 - **Sao lưu.** Bảng trong `sinh` nằm trong CSDL nghiệp vụ, vào `moc backup` như mọi bảng. Vai trò mới (`authenticator`,
   `moc_studio`, `moc_harness`, năm vai trò người dùng) không nằm trong pg_dump: `moc backup restore` tạo lại chúng
   (danh sách cố định, chạy lại được) trước khi khôi phục; mật khẩu và quyền đăng nhập do `rest-init` đặt lại khi khởi

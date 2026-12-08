@@ -236,25 +236,27 @@ class RulesTest(unittest.TestCase):
         # thiết lập trước bộ luật, loại trừ toàn cục sau (SecRuleRemoveById chỉ gỡ luật đã nạp)
         order = [self.directives.index(d) for d in ("Include @recommended-conf", "SecRuleEngine",
                                                      "Include @crs-setup-conf", "id:900000", "id:10010",
-                                                     "Include @owasp_crs/*.conf", "SecRuleRemoveById")]
+                                                     "Include @owasp_crs/*.conf", "SecRuleRemoveById",
+                                                     "SecRuleUpdateTargetById")]
         self.assertEqual(order, sorted(order))
         self.assertIn("- SecResponseBodyAccess Off\n", self.directives)
 
     def test_every_exclusion_has_reason_and_is_documented(self) -> None:
         readme = read(APISIX / "README.md")
         ids = re.findall(r'"id:(10\d\d\d),', self.directives)
-        self.assertEqual(ids, ["10010", "10011", "10020", "10030", "10031", "10032", "10033", "10040", "10050",
-                               "10060", "10061", "10070", "10080", "10081", "10090", "10091",
+        self.assertEqual(ids, ["10010", "10011", "10020", "10030", "10031", "10032", "10033", "10034", "10035",
+                               "10040", "10050", "10060", "10061", "10070", "10080", "10081", "10090", "10091",
                                "10092", "10093", "10094", "10095", "10099"])
-        removed = re.findall(r"SecRuleRemoveById (\d+)", self.directives)
-        self.assertEqual(removed, ["920350"])
+        removed = re.findall(r"SecRuleRemoveById (\d+)|SecRuleUpdateTargetById (\d+)", self.directives)
+        removed = [a or b for a, b in removed]
+        self.assertEqual(removed, ["920350", "942190"])
         for rule_id in ids + removed:
             self.assertTrue(f"\n| {rule_id} |" in readme, f"platform/apisix/README.md thiếu dòng của luật {rule_id}")
         # chỉ thị loại trừ (dòng `- >-` của 10010–10050, 10070–10090, SecRuleRemoveById) có chú thích lý do ngay trên
         lines = self.directives.splitlines()
         for i, line in enumerate(lines):
             starts = line.strip() == "- >-" and re.search(r'"id:100(?:[1-5]\d|[789]\d),', " ".join(lines[i + 1:i + 3]))
-            if starts or "SecRuleRemoveById" in line:
+            if starts or "SecRuleRemoveById" in line or "SecRuleUpdateTargetById" in line:
                 self.assertTrue(lines[i - 1].strip().startswith("#"), f"loại trừ không có chú thích lý do: {line}")
 
     def test_exclusions_scoped_to_path_and_target(self) -> None:
@@ -262,8 +264,9 @@ class RulesTest(unittest.TestCase):
         # luật dài xuống dòng trước, sau id (YAML gấp dòng thành dấu cách, Coraza bỏ qua dấu cách giữa các hành động)
         pattern = r'SecRule REQUEST_FILENAME "@(?:beginsWith|rx|streq) [^"]+"\s+"id:(\d+),\s*phase:1,pass,nolog,'
         scoped = re.findall(pattern, self.directives)
-        self.assertEqual(scoped, ["10010", "10011", "10020", "10030", "10031", "10032", "10033", "10040", "10050",
-                                  "10070", "10080", "10081", "10090", "10093", "10094", "10095", "10099"])
+        self.assertEqual(scoped, ["10010", "10011", "10020", "10030", "10031", "10032", "10033", "10034", "10035",
+                                  "10040", "10050", "10070", "10080", "10081", "10090", "10093", "10094", "10095",
+                                  "10099"])
         self.assertNotIn("ctl:ruleEngine=Off", self.directives)
         # tắt soi thân chỉ ở API lưu flow, thư viện của Node-RED (#366), đường neo hai đầu
         # đường có ".." không được gỡ: WAF so đường thô, APISIX chuyển đường đã chuẩn hóa (/tu-dong/library/../x)
@@ -277,6 +280,15 @@ class RulesTest(unittest.TestCase):
             self.assertRegex(target,
                              r"^(?:ARGS:[a-z0-9_.-]+|FILES|MULTIPART_PART_HEADERS:[a-z]+"
                              r"|REQUEST_COOKIES:(?:[A-Z_]+|connect\.sid)|REQUEST_BASENAME)$")
+
+    def test_posthog_cookie_only_loses_the_mssql_rule(self) -> None:
+        # Loại trừ 18 (#655): cookie PostHog của trang khác cùng tên miền cha; chỉ 942190, chỉ tên ph_<khóa>_posthog
+        updates = re.findall(r'SecRuleUpdateTargetById (\S+) "!REQUEST_COOKIES:/(.+)/"\n', self.directives)
+        self.assertEqual([rule for rule, _ in updates], ["942190"])
+        name = re.compile(updates[0][1])
+        self.assertTrue(name.search("ph_phc_E5n5uHnDo2eREJL_posthog"))
+        for other in ("KEYCLOAK_SESSION", "ph_x_posthog_extra", "xph_a_posthog", "ph__posthog", "phx_posthog"):
+            self.assertIsNone(name.search(other), other)
 
     def exclusion(self, rule_id: str) -> str:
         start = self.directives.index(f'"id:{rule_id},')
@@ -315,6 +327,35 @@ class RulesTest(unittest.TestCase):
                 self.assertIn(f"ctl:ruleRemoveTargetById={ids};ARGS:{key},", rule + ",")
         removed = set(re.findall(r"ruleRemoveTargetById=([\d-]+);", rule))
         self.assertEqual(removed, {"932000-932999", "933000-933999", "931100", "931120"})
+
+    def test_builder_free_text_exclusion_covers_every_turn_and_template(self) -> None:
+        # #649 (loại trừ 7a, 7b): Coraza đặt tên phần tử mảng JSON theo chỉ số (json.lich_su.0.noi_dung), nên mỗi
+        # lượt trò chuyện, mỗi gợi ý cột, mỗi mẫu in là một khóa; số khóa theo giới hạn của svc-files, sinh_tao.tao
+        svc = read(ROOT / "services" / "svc-files" / "src" / "svc_files" / "sinh_tu_van.py")
+        turns = re.search(r"lich_su: list\[Luot\] = Field\(min_length=1, max_length=(\d+)\)", svc)
+        self.assertIsNotNone(turns, "sinh_tu_van.py không còn giới hạn số lượt lich_su")
+        self.assertRegex(svc, r"\n    noi_dung: str = Field\(")
+        sql = read(next((ROOT / "db" / "migrations" / "default").glob("*_sinh_tao/up.sql")))
+        self.assertIn("create function sinh_tao.tao(dac_ta jsonb, mo_ta text", sql)
+        templates = re.search(r"jsonb_array_length\(r\) > (\d+) then\n\s+"
+                              r"loi := loi \|\| sinh_khung\.tao_loi\('mau_in'", sql)
+        self.assertIsNotNone(templates, "hàm sinh_tao.tao không còn giới hạn số mẫu in")
+        columns = re.search(r"jsonb_array_length\(cot\) not between 1 and (\d+) then", sql)
+        self.assertIsNotNone(columns, "hàm sinh_tao.tao không còn giới hạn số cột")
+        assert turns and templates and columns
+        spec = (["json.dac_ta.gioi_thieu"] + [f"json.dac_ta.cot.{i}.goi_y" for i in range(int(columns[1]))]
+                + [f"json.dac_ta.mau_in.{i}.noi_dung" for i in range(int(templates[1]))])
+        want = {"10034": ("/api/sinh/tu-van", [f"json.lich_su.{i}.noi_dung" for i in range(int(turns[1]))] + spec),
+                "10035": ("/rest/v1/rpc/tao", ["json.mo_ta"] + spec)}
+        for rule_id, (path, keys) in want.items():
+            self.assertIn(f'SecRule REQUEST_FILENAME "@streq {path}" "id:{rule_id},', self.directives)
+            rule = self.exclusion(rule_id) + ","
+            self.assertEqual(re.findall(r";ARGS:([a-z0-9_.]+),", rule)[::4], keys)
+            for key in keys:
+                for ids in ("932000-932999", "933000-933999", "931100", "931120"):
+                    self.assertIn(f"ctl:ruleRemoveTargetById={ids};ARGS:{key},", rule)
+            removed = set(re.findall(r"ruleRemoveTargetById=([\d-]+);", rule))
+            self.assertEqual(removed, {"932000-932999", "933000-933999", "931100", "931120"})
 
     def test_keycloak_tokens_only_lose_rules_that_misfire_on_random_strings(self) -> None:
         # #140: token ngẫu nhiên của Keycloak, oidc-client-ts trùng mẫu libinjection (942100), tên hàm PHP (933…),

@@ -21,8 +21,8 @@ dưới đây bằng `make copyright`; `scripts/tests/test_copyright_txt.py` bá
    tương thích với Apache-2.0 của Signet. Ngoại lệ chỉ khi ghi ở mục Kiểm tra tương thích giấy phép, kèm lý do và
    phạm vi: giấy phép dễ dãi tương đương một giấy phép OSI (PSF-2.0 là phần đầu của Python-2.0; MIT-CMU là một dạng
    HPND), hoặc dữ liệu, công cụ chỉ chạy lúc dựng (CC-BY-4.0, CC0-1.0). Không thành phần nào, kể cả tùy chọn, được đòi
-   phần mềm nguồn đóng (#452). Ngoại lệ có ghi là bản online của đội: bước viết câu trả lời gọi một mô hình đóng qua
-   API mở chuẩn OpenAI (#430, mục Dịch vụ quanh dự án bên dưới); gói phát hành và bản tự cài không cần mô hình đó.
+   phần mềm nguồn đóng (#452). Bước viết câu trả lời gọi được một mô hình đóng qua API mở chuẩn OpenAI khi đơn vị bật
+   (#430, mục Dịch vụ quanh dự án bên dưới); gói phát hành, bản tự cài và bản online của đội không cần mô hình đó.
 
 ## Cách đọc
 
@@ -58,6 +58,19 @@ dưới đây bằng `make copyright`; `scripts/tests/test_copyright_txt.py` bá
   cross-spawn 7.1.0 (28/11, GHSA-ghv9-86vm-4v8m, chỉ hại trên Windows) cho `apps/office` và `website/`, đúng bản vá chứ
   không lấy 7.1.1, 7.1.2. glob 13.0.6 của `@vercel/nft` (GHSA-qxr8-q827-836c) chỉ có bản vá ở glob 14: ghi vào
   `apps/office/osv-scanner.toml` như GHSA-3g3m-2fjr-6pw4.
+  02/12/2026 (#639): `@vercel/nft` 1.11.18 (30/11) dùng glob 14, nên `apps/office` lên glob 14.0.7, minimatch 11.0.9
+  và gỡ ba mục glob, minimatch khỏi `osv-scanner.toml`. `overrides` trong `package.json` ép tar 8.0.3 cho
+  `@mapbox/node-pre-gyp` (gói này còn cần `^7.4.0`, chỉ nạp tar ở lệnh cài, đóng gói; nft chỉ gọi `find`) và
+  readdir-glob 4.0.0 cho archiver (cùng hàm xuất, dùng minimatch 11). Kèm ws 8.23.1, terser 5.51.4, node-forge 1.4.4.
+  Khóa sinh lại với `--before=2026-11-30T14:38:00Z`, giờ ra nft 1.11.18. Mục deepmerge (GHSA-gcqx-w48m-w2h4) cũng gỡ:
+  OSV đã rút cảnh báo này ngày 16/11.
+  Cùng #640: `website/` vá websocket-driver 0.8.3, faye-websocket 0.12.0 (ép dưới sockjs, gói này còn ghim `^0.7.4`),
+  ws, http-proxy-middleware, terser; gỡ hai mục miễn quét không còn khớp (deepmerge, minimatch 3.1.5).
+  06/12/2026 (#643): vue-i18n 11.4.22 (17/11, ba GHSA) và minimatch 11.0.10 (30/11,
+  GHSA-3924-r96c-gp9w) cho `apps/office`; cross-spawn 7.1.1 (28/11, GHSA-w3gc-668g-rf8f) cho `apps/office` và
+  `website/`; dompurify 3.5.0 (22/11, hai GHSA; gói kéo theo của mermaid) cho `website/`. Đúng bản vá, mỗi gói sinh
+  lại với `--before` là giờ ra bản vá đó. GHSA-mp7h-j8pr-w35w (04/12) đã vá ở vue-i18n 11.4.14 nhưng bản ghi OSV còn
+  khoảng "từ 7.0.0" không có bản vá: ghi vào `apps/office/osv-scanner.toml` như các mục nuxt.
 - **Digest**: image bên thứ ba trong `docker-compose.yml`, các `Dockerfile` và image Playwright của `make e2e`
   ghi dạng `thẻ@sha256:…`. Docker kéo theo digest (bản đã chạy CI), thẻ chỉ để người đọc: thẻ bị đẩy lại
   (`postgres:16-alpine`, `python:3.13.16-slim`, `clamav/clamav:1.5.4` đã bị đẩy lại sau khi đội kéo) thì
@@ -176,7 +189,7 @@ Thư viện được cài qua `npm` với `package-lock.json`; phiên bản dư�
 | [Vue](https://vuejs.org) | 3.5 | MIT | Thư viện giao diện (qua Nuxt) | npm | 1 |
 | [oidc-client-ts](https://github.com/authts/oidc-client-ts) | 3.5.0 | Apache-2.0 | Đăng nhập OIDC (Authorization Code + PKCE) với Keycloak; `app-ca-nhan`, `app-bang-tin`, `app-nghi-phep`, `app-lich-giang`, `app-sinh`, `app-tai-lieu-api` dùng bản dựng sẵn cho trình duyệt của cùng gói (`dist/browser/oidc-client-ts.min.js`, đã gồm jwt-decode 4.0.0, MIT) — không thêm gói nào | npm | 1 |
 | [Swagger UI](https://github.com/swagger-api/swagger-ui) (`swagger-ui-dist`) | 5.33.2 | Apache-2.0 | Trang Tài liệu API `/tai-lieu-api/` (`app-tai-lieu-api`, #357): đọc và gọi thử API lõi, API Văn phòng điện tử từ OpenAPI. Dùng nguyên `swagger-ui-bundle.js`, `swagger-ui.css` của gói, kèm `LICENSE`, `NOTICE`; bản dựng sẵn đã gồm các thư viện swagger-ui dùng: React, Redux, Immutable và đa số còn lại MIT, swagger-client Apache-2.0, DOMPurify MPL-2.0 hoặc Apache-2.0, sha.js, ieee754 BSD-3-Clause, zenscroll Unlicense (đều được OSI phê duyệt). Gói kéo theo `@scarf/scarf` 1.4.0 (Apache-2.0), chỉ có bước postinstall gửi số liệu sử dụng: cài bằng `npm ci --ignore-scripts` nên không chạy, không vào image. Trang không gọi CDN | npm, ghim trong `package-lock.json` của `apps/tai-lieu-api` | 3 |
-| [vue-i18n](https://vue-i18n.intlify.dev) | 11.4.14 | MIT | Song ngữ Việt / Anh | npm | 1 |
+| [vue-i18n](https://vue-i18n.intlify.dev) | 11.4.22 | MIT | Song ngữ Việt / Anh | npm | 1 |
 | [Tailwind CSS](https://tailwindcss.com) (+ `@tailwindcss/vite`) | 4.3.3 | MIT | Định dạng giao diện | npm | 1 |
 | [Ajv](https://ajv.js.org) | 8.20.0 | MIT | Biên dịch JSON Schema dùng chung (`schemas/`) thành mã kiểm form lúc dựng; chỉ dùng lúc dựng, không vào bundle | npm | 2 |
 | [Apache ECharts](https://echarts.apache.org) | 6.1.0 | Apache-2.0 | Biểu đồ dashboard điều hành (F3.11), chỉ nạp biểu đồ cột, vẽ SVG. Kéo theo zrender 6.1.0 (BSD-3-Clause) và tslib 2.3.0 (0BSD), cùng nằm trong bundle | npm | 3 |
@@ -483,13 +496,13 @@ demo của đội, hoặc là lựa chọn của đơn vị cài đặt:
   rời máy, đã che số CCCD/CMND, số điện thoại, email, số tài khoản; họ tên và địa chỉ không được che
   ([`docs/van-hanh.md`](docs/van-hanh.md), mục Trợ lý hỏi đáp qua API ngoài).
   Khi bật, tên, phiên bản và giấy phép của mô hình phía đích do đơn vị chọn và tự chịu trách nhiệm. Gói phát hành và
-  bản tự cài giữ mặc định, dùng Ollama tại chỗ; bản online của đội bật API này (`MOC_ASK_API=openai`, mô hình
-  `gpt-6-luna-wd`, không phải mô hình nguồn mở), xem mục Chạy thử của [`README.md`](README.md).
+  bản tự cài giữ mặc định, dùng Ollama tại chỗ. Bản online của đội không bật API này và từ 05/12/2026 chạy không có
+  mô hình AI, xem mục Chạy thử của [`README.md`](README.md).
 - **API nhúng chuẩn OpenAI (#498):** tắt mặc định, độc lập với API viết câu trả lời. Cùng giao thức mở (`/embeddings`),
   đích có thể là vLLM, llama.cpp của đơn vị hay Azure AI Foundry, dịch vụ đám mây. Khi bật, mọi đoạn văn bản không hạn
   chế trong chỉ mục của trợ lý, câu hỏi và trích yếu văn bản đến, che như trên, rời máy
   ([`docs/van-hanh.md`](docs/van-hanh.md), mục Nhúng qua API ngoài); mô hình phía đích do đơn vị chọn và tự chịu trách
-  nhiệm. Gói phát hành và bản tự cài giữ mặc định, nhúng bằng Qwen3-Embedding trong Ollama tại chỗ; bản online (v1.4.0,
-  kiểm ngày 02/11/2026) cũng nhúng tại chỗ, chỉ bước viết câu trả lời đi API ngoài.
+  nhiệm. Gói phát hành và bản tự cài giữ mặc định, nhúng bằng Qwen3-Embedding trong Ollama tại chỗ; bản online
+  (v1.6.0, kiểm ngày 07/12/2026) không nhúng, trợ lý chỉ tìm theo từ khóa.
 - **Nơi tải về:** image từ Docker Hub, Quay.io; trọng số mô hình từ thư viện của Ollama, nguồn gốc là Hugging Face (mục
   Trí tuệ nhân tạo).

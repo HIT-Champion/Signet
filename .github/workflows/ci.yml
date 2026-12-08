@@ -599,10 +599,62 @@ jobs:
       # thẳng Meilisearch vào kho đã che; kho log không còn token, cookie, chuỗi truy vấn. Để cuối phần vì đổi driver
       # log
       - name: Log tập trung tra theo mã yêu cầu (make logs-up, make demo-log-tap-trung)
+        id: log-tap-trung
         if: matrix.phan == 'luong-chinh'
         run: |
+          set -o pipefail
           make logs-up
-          make demo-log-tap-trung
+          make demo-log-tap-trung 2>&1 | tee "$RUNNER_TEMP/demo-log.txt"
+
+      # Bước trên đỏ chập chờn đầu 11/2026 (6/136 lượt, mỗi lần một vài dịch vụ thiếu dòng sau 60 giây, Vector,
+      # Parseable không ghi lỗi); 64 vòng lặp riêng trên runner 12/2026 không đỏ lần nào nên chưa rõ gốc (gần #226).
+      # Đỏ thì chụp: dịch vụ đã ghi dòng mang mã chưa (docker logs), kho có bao nhiêu, dòng cuối của từng dịch vụ,
+      # kết nối driver fluentd ↔ Vector, lỗi fluent của dockerd; sau 2 phút tra lại để biết dòng tới trễ hay mất.
+      # Không nới thời gian chờ của màn
+      - name: Chẩn đoán log tập trung khi đỏ
+        if: failure() && steps.log-tap-trung.outcome == 'failure'
+        run: |
+          rid=$(grep -oE 'demo-log-[0-9a-f]{12}' "$RUNNER_TEMP/demo-log.txt" | head -n 1)
+          logged=$(sed -n 's/^LOGGED_SERVICES := //p' Makefile)
+          echo "Mã của màn: ${rid:-không thấy}"
+          kho() {  # số dòng mang mã trong kho theo dịch vụ, và dòng cuối của từng dịch vụ (luồng nào đã ngừng)
+            python3 - "$rid" <<'PY' || true
+          import sys
+          sys.path.insert(0, "scripts")
+          import log_tap_trung as lt
+          from moc_env import ENV
+          api, rid = lt.client(ENV), sys.argv[1]
+          for what, where in (("mang mã", f"where message like '%{rid}%'" if lt.valid_request_id(rid) else None),
+                              ("mọi dòng 30 phút qua", "")):
+              if where is None:
+                  continue
+              sql = f"select service, count(*) as n, max(p_timestamp) as cuoi from {lt.STREAM} {where} group by service"
+              try:
+                  rows = api.call("POST", "/api/v1/query", {"query": sql, **lt.window(30)}, what="chẩn đoán")
+              except (lt.ParseableError, OSError) as exc:
+                  rows = [exc]
+              print(f"Parseable, {what}:", *rows, sep="\n  ")
+          PY
+          }
+          if [ -n "$rid" ]; then
+            echo "--- dòng mang mã trong docker logs (dịch vụ đã ghi chưa)"
+            for s in $logged; do
+              c=$(docker ps -aq --filter "label=com.docker.compose.service=$s" | head -n 1)
+              printf '  %-12s %s\n' "$s" "$(docker logs "$c" 2>&1 | grep -cF "$rid")"
+            done
+          fi
+          kho
+          echo "--- kết nối tới cổng 24224 (driver fluentd ↔ Vector), phía máy và trong mạng của Vector"
+          sudo ss -tnpoie state all '( sport = :24224 or dport = :24224 )' | head -n 60 || true
+          sudo nsenter -t "$(docker inspect -f '{{.State.Pid}}' moc-vector-1)" -n ss -tnoie state all \
+            '( sport = :24224 )' | head -n 40 || true
+          echo "--- dockerd: dòng fluent 15 phút qua"
+          sudo journalctl -u docker --since "-15 min" --no-pager | grep -iE 'fluent' | tail -n 40 || true
+          echo "--- Vector"
+          docker logs --since 15m moc-vector-1 2>&1 | tail -n 40 || true
+          sleep 120
+          echo "--- sau 2 phút: dòng tới trễ hay mất"
+          kho
 
       # #302: tắt phần Văn phòng điện tử trong svc-files, svc-workflow thì lõi vẫn lên, phần lõi của smoke và
       # demo-ca-nhan vẫn đạt; xong bật lại. Đặt cuối phần luong-chinh vì màn này dựng lại hai dịch vụ

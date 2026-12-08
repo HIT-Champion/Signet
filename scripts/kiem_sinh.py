@@ -205,6 +205,7 @@ def run(out: pathlib.Path) -> None:
     filterless(ta)
     reports(ta, tb)
     print_templates(ta, tb)
+    from_spec(ta, tb, tq)
 
     print("\n8. Sổ kiểm toán vẫn khớp")
     verify = subprocess.run([sys.executable, str(ROOT / "scripts" / "moc.py"), "audit", "verify"], check=False)
@@ -317,6 +318,88 @@ def print_templates(ta: str, tb: str) -> None:
     ok(status == 400, f"mau không phải số: {status}")
     rest("DELETE", f"/yeu_cau?id=eq.{row}", ta)
     rest("DELETE", f"/mau_in?id=eq.{mau}", ta)
+
+
+def owner_sql(statement: str) -> str:
+    """Chạy SQL bằng chủ CSDL (công tắc trong sinh_khung chỉ người vận hành đổi được)."""
+    return compose("exec", "-T", "postgres", "psql", "-X", "-q", "-t", "-A", "-v", "ON_ERROR_STOP=1",
+                   "-U", ENV.get("POSTGRES_USER", "moc"), "-d", ENV.get("POSTGRES_DB", "moc"),
+                   "-c", statement).decode().strip()
+
+
+def rpc_tao(token: str, body: dict[str, Any]) -> tuple[int, Any]:
+    headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json", "Content-Profile": "sinh_tao"}
+    try:
+        status, _, raw = request("POST", f"{REST}/rpc/tao", data=json.dumps(body, ensure_ascii=False).encode(),
+                                 headers=headers)
+    except HTTPError as exc:
+        return exc.status, exc.body
+    return status, json.loads(raw) if raw else None
+
+
+def from_spec(ta: str, tb: str, tq: str) -> None:
+    """#637: quản trị đơn vị tạo ứng dụng từ đặc tả qua POST /rest/v1/rpc/tao (WAF bật): thân giống thật (lời mô tả có
+    nháy, "--", mẫu in dài có {{ }}); form xem trước trùng đúng mô tả PostgREST trả sau khi tạo."""
+    print("\nTạo ứng dụng từ đặc tả: /rest/v1/rpc/tao (#637)")
+    bang = f"kiem_tao_{uuid.uuid4().hex[:6]}"
+    mau = "# PHIẾU MƯỢN PHÒNG\n\nPhòng: {{phong}} -- ngày {{ngay_muon}}\nGhi chú: 'trong giờ hành chính'\n" * 150
+    spec = {
+        "phien_ban": 1, "bang": bang, "nhan": {"vi": "Mượn phòng (kiểm)", "en": "Room loans"},
+        "gioi_thieu": "Sinh viên đăng ký \"mượn phòng\"; văn phòng theo dõi",
+        "cot": [
+            {"ten": "phong", "nhan": {"vi": "Phòng", "en": "Room"}, "kieu": "mot_lua_chon",
+             "lua_chon": ["A1-305", "Hội trường"], "bat_buoc": True},
+            {"ten": "ma_phieu", "nhan": {"vi": "Mã phiếu"}, "kieu": "chu_ngan", "do_dai_toi_da": 20,
+             "khong_trung": True},
+            {"ten": "so_nguoi", "nhan": {"vi": "Số người"}, "kieu": "so_nguyen", "bat_buoc": True},
+            {"ten": "kinh_phi", "nhan": {"vi": "Kinh phí"}, "kieu": "so_thuc"},
+            {"ten": "ngay_muon", "nhan": {"vi": "Ngày mượn"}, "kieu": "ngay", "bat_buoc": True},
+            {"ten": "bat_dau", "nhan": {"vi": "Bắt đầu"}, "kieu": "ngay_gio"},
+            {"ten": "muc_dich", "nhan": {"vi": "Mục đích"}, "kieu": "chu_dai", "goi_y": "Ghi rõ tên sự kiện"},
+            {"ten": "da_duyet", "nhan": {"vi": "Đã duyệt"}, "kieu": "dung_sai"},
+        ],
+        "bao_cao": [{"ten": "Lượt mượn theo phòng", "nhom": "phong", "phep_tinh": "đếm", "kieu_hien": "cột"}],
+        "mau_in": [{"ten": "Phiếu mượn", "noi_dung": mau}],
+    }
+    mo_ta = "Phòng CTSV cần quản lý mượn phòng; sinh viên ghi \"mục đích\" -- ví dụ: 'họp lớp' hoặc <hội thảo>"
+    body = {"dac_ta": spec, "mo_ta": mo_ta, "thu": True}
+    owner_sql("update sinh_khung.tao_cai_dat set bat = false")
+    status, out = rpc_tao(tq, body)
+    ok(status == 200 and out["ok"] is False and out["loi"][0]["ma"] == "tat", f"công tắc tắt: {status} {out}")
+    owner_sql("update sinh_khung.tao_cai_dat set bat = true")
+    try:
+        status, out = rpc_tao(ta, body)
+        ok(status in (401, 403), f"văn thư gọi rpc/tao: {status}")
+        status, _ = rest("GET", "/tao_cai_dat", tq)
+        ok(status != 200, f"công tắc không lộ qua /rest/v1: {status}")
+        status, out = rpc_tao(tq, body)
+        ok(status == 200 and out["ok"] is True, f"xem trước qua WAF (mẫu in {len(mau)} ký tự): {status}")
+        ok(bang not in rest("GET", "/", tq)[1]["definitions"], "xem trước không tạo bảng")
+        preview = out["xem_truoc"]
+        status, out = rpc_tao(tq, {**body, "thu": False})
+        ok(status == 200 and out["ok"] is True, f"tạo {out.get('duong_dan')}: {status} {out.get('loi')}")
+        ok(until(lambda: bang in rest("GET", "/", ta)[1]["definitions"]), "PostgREST thấy bảng mới ngay")
+        real = rest("GET", "/", ta)[1]["definitions"][bang]
+        cols = [c for c in real["properties"] if c not in ("tenant_id", "created_by", "created_at")]
+        ok(cols == list(preview["properties"]), f"thứ tự cột xem trước = thật: {cols}")
+        # các khóa formSchema() của apps/sinh đọc; default chỉ cần có hay không (giá trị là chữ PostgREST tự ghi)
+        def shape(p: dict[str, Any]) -> dict[str, Any]:
+            return {**{k: p.get(k) for k in ("type", "format", "maxLength", "enum", "description")},
+                    "default": "default" in p}
+        wrong = [f"{name}: xem trước {shape(preview['properties'][name])} ≠ thật {shape(real['properties'][name])}"
+                 for name in cols if shape(preview["properties"][name]) != shape(real["properties"][name])]
+        ok(not wrong, "mọi cột xem trước khớp mô tả thật" + "".join(f"\n     {w}" for w in wrong))
+        ok([c for c in real.get("required", []) if c in cols] == preview["required"],
+           f"cột bắt buộc: {real.get('required')}")
+        status, rows = rest("POST", f"/{bang}", ta, {"phong": "Hội trường", "so_nguoi": 30, "ngay_muon": "2026-12-05"})
+        ok(status == 201 and rows[0]["da_duyet"] is False, f"CNTT ghi dòng vào ứng dụng mới: {status}")
+        ok(rest("GET", f"/{bang}?select=id", tb)[1] == [], "KT không thấy dòng của CNTT")
+    finally:
+        owner_sql("update sinh_khung.tao_cai_dat set bat = false")
+        rest("DELETE", f"/bao_cao?bang=eq.{bang}", ta)
+        rest("DELETE", f"/mau_in?bang=eq.{bang}", ta)
+        if not refused(f"select 1 from sinh.{bang} limit 0"):
+            studio(f"drop table sinh.{bang}; drop type sinh.{bang}_phong")
 
 
 def main() -> int:
