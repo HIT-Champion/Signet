@@ -609,8 +609,10 @@ Grafana shows the preloaded dashboard **Signet — cổng API** (API gateway): r
 
 ### Alerts
 
-Prometheus evaluates 8 rules in `platform/monitoring/canh-bao.yml` every 15 seconds: the `cong-api` group on the APISIX
-metrics (#255), the `thanh-phan` group on the svc-files status table (#274). The `route` label is the route id in
+Prometheus evaluates 10 rules in `platform/monitoring/canh-bao.yml` every 15 seconds: the `cong-api` group on the
+APISIX metrics (#255), the `thanh-phan` group on the svc-files status table (#274), the `prometheus` group on the alert
+path itself (#660). Prometheus also scrapes Alertmanager's `/metrics` on the `alerts` network (failed-send counts, no
+alert content). The `route` label is the route id in
 `platform/apisix/apisix.yaml`; the `component` label is the component code in `services/svc-files/README.md`, section
 Trạng thái hệ thống (system status).
 
@@ -624,6 +626,8 @@ Trạng thái hệ thống (system status).
 | `OptionalComponentDown` | warning | The key vault (`ket-khoa`) or search (`tim-kiem`) has been down for over 5 minutes |
 | `StatusMetricsDown` | critical | Prometheus has not been able to read svc-files' `/metrics` for over 2 minutes: svc-files may have stopped. The `moc_component_up` lines then disappear rather than drop to 0, so `ComponentDown` does not fire |
 | `AlertRulesFailing` | warning | Prometheus failed to evaluate rules in the last 10 minutes |
+| `AlertDeliveryFailing` | critical | Alertmanager failed to send an alert (`alertmanager_notifications_failed_total` went up) in the last 10 minutes: wrong token (401), `svc-workflow` returned 503 or could not be reached |
+| `AlertmanagerDown` | critical | Prometheus has not been able to scrape Alertmanager for over 2 minutes: Alertmanager may have stopped |
 
 - See the "Cảnh báo đang bật" (firing alerts) row at the bottom of the Grafana dashboard. `pending` means the condition
   is already true but has not yet lasted the rule's duration. On the server, in the install folder:
@@ -631,10 +635,33 @@ Trạng thái hệ thống (system status).
 - Firing alerts go on to Alertmanager (#284, `platform/monitoring/alertmanager.yml`): grouped by alert name, it waits
   30 seconds before the first send, sends the changes every minute, and repeats an alert still firing after 12 hours.
   Alertmanager calls `svc-workflow` (`POST /ops/alerts`, token `MOC_ALERT_TOKEN`): each firing and each resolution is a
-  notification in the bell of every unit administrator (role `tenant_admin`) of every unit, and clicking it opens the
-  `/trang-thai` page. If the installation has turned on email, webhook, SMS or Zalo (section Thông báo đa kênh,
-  multi-channel notifications), alerts go through that channel as well, unless `MOC_NOTIFY_*_KINDS` lists kinds
-  without `ops.alert`.
+  notification in the bell of the recipients of every unit, and clicking it opens the `/trang-thai` page. If the
+  installation has turned on email, webhook, SMS or Zalo (section Thông báo đa kênh, multi-channel notifications),
+  alerts go through that channel as well, unless `MOC_NOTIFY_*_KINDS` lists kinds without `ops.alert`.
+- Recipients (#660): a unit administrator picks them on the **Cảnh báo vận hành** (operational alerts) page
+  (`/canh-bao`, role `tenant_admin` only) among the users of their own unit (table `core.alert_recipients`, foreign key
+  including the unit; adding and removing are audited). A unit that has picked no one, or whose picked users are all
+  disabled, falls back to every unit administrator (role `tenant_admin`).
+- Per-unit mutes (#660): on `/canh-bao` a unit administrator picks an alert name (suggested from the alerts
+  Alertmanager holds), a duration of 1 hour to 7 days and a reason (required, at most 300 characters). The browser calls
+  the Hasura Actions `muteAlert`, `unmuteAlert`, `alertMutes`; `svc-workflow` validates the input and writes the
+  `core.alert_mutes` row and the audit row `alert.muted`, `alert.unmuted` (entity `core.alert_mutes`) in one
+  transaction. Until it ends, `svc-workflow` does not send that alert to the unit that muted it; other units, the server
+  operator and Alertmanager are not affected, and each unit sees and unmutes only its own mutes. `AlertDeliveryFailing`
+  and `AlertmanagerDown` cannot be muted (refused by svc-workflow and by a CHECK on the table).
+- Silencing an alert for the whole installation (every unit, bell and email) is the server operator's job, with
+  `amtool` in the container: `docker compose exec alertmanager amtool silence add alertname=<name> --duration=2h
+  --comment=<reason> --alertmanager.url=http://localhost:9093`; list with `amtool silence query`, remove with
+  `amtool silence expire <id>` (same `--alertmanager.url`). Such silences do not show on `/canh-bao`.
+- The earlier test build of #660 let unit administrators create Alertmanager silences (`createdBy` =
+  `signet:<unit>:<user>`), which applied to the whole installation. On an installation that ran it, list and expire the
+  ones left, before or after upgrading (`silence query` prints only active silences by default):
+
+  ```bash
+  docker compose exec alertmanager amtool silence query -o extended --alertmanager.url=http://localhost:9093 \
+    | grep 'signet:'
+  docker compose exec alertmanager amtool silence expire <id> [<id>…] --alertmanager.url=http://localhost:9093
+  ```
 - A notification carries only the rule's `summary` sentence, the severity, and the `component` and `route` labels.
   When Alertmanager sends again (the 12-hour reminder, or a restart that lost its send log), no row is added: the
   de-duplication key is the fingerprint, the firing time and the state.
@@ -644,13 +671,13 @@ Trạng thái hệ thống (system status).
   svc-workflow in the vault; to change it: edit `.env`, `docker compose up -d` (recreates `openbao`, `alertmanager`),
   then `docker compose restart svc-workflow`.
 - Alertmanager's API on 9093 has no sign-in (pushing alerts, creating silences): Alertmanager sits only on the `alerts`
-  network (`internal`) with Prometheus and `svc-workflow`; other services on the `moc` network cannot reach it.
+  network (`internal`) with Prometheus and `svc-workflow`; other services on the `moc` network cannot reach it. The
+  `/canh-bao` page goes through Hasura (`tenant_admin` only) and then `svc-workflow`, never straight to Alertmanager.
+- Failed sends (#660): `AlertDeliveryFailing` and `AlertmanagerDown` show in the "Cảnh báo đang bật" row in Grafana
+  and on Prometheus' `/alerts` page, which the operator can still see when the path to the bell is broken. Both rules
+  go through Alertmanager like any other, so they reach the bell once sending recovers.
 - Limitation: when PostgreSQL, Hasura or `svc-workflow` is down, the alert about that very outage cannot reach the bell
-  yet (`svc-workflow` returns 503, and Alertmanager sends again later); meanwhile only Grafana and Prometheus see it. A
-  failed send because of a wrong token (401) has no alert of its own: Prometheus does not scrape Alertmanager's metrics
-  yet. Silencing an alert for a while has to be done with `amtool` in the container:
-  `docker compose exec alertmanager amtool silence add alertname=<name> --comment=<reason>
-  --alertmanager.url=http://localhost:9093`.
+  yet (`svc-workflow` returns 503, and Alertmanager sends again later); meanwhile only Grafana and Prometheus see it.
 - Try the whole path: `make demo-canh-bao` (a fake alert, real services untouched). Alerts Alertmanager is holding:
   `docker compose exec -T alertmanager wget -q -O - http://localhost:9093/api/v2/alerts`. If sending fails, look at
   `docker compose logs alertmanager` and the `ops.alert.failed` line of svc-workflow.

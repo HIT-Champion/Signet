@@ -177,6 +177,12 @@ const nav = computed(() => {
   // Tự chẩn đoán H-P-D-I: lãnh đạo đơn vị trả lời, lưu, xem bằng chứng đo được; lãnh đạo phòng trả lời, không lưu
   if (role === 'director' || role === 'manager') items.push({ to: '/tu-chan-doan', label: t('nav.selfCheck'), icon: 'M12 3l8.5 6.2-3.2 10H6.7L3.5 9.2 12 3zm0 5l4 2.9-1.5 4.6h-5L8 10.9 12 8z' })
   if (role === 'director' || role === 'tenant_admin') items.push({ to: '/so-kiem-toan', label: t('nav.audit'), icon: 'M12 3l7 3v6c0 4.5-3 7.7-7 9-4-1.3-7-4.5-7-9V6l7-3zm-3 9l2 2 4-4' })
+  // Cảnh báo vận hành (F3.13, #660): chọn người nhận, tắt tạm cảnh báo — chỉ quản trị đơn vị (bảng, Action chỉ cấp
+  // cho vai trò này)
+  if (role === 'tenant_admin') {
+    items.push({ to: '/canh-bao', label: t('nav.alerts'),
+                 icon: 'M15 17h5l-1.4-1.4A2 2 0 0118 14.2V11a6 6 0 10-12 0v3.2a2 2 0 01-.6 1.4L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9' })
+  }
   // Danh mục ứng dụng trên lõi: mọi vai trò xem để mở; lãnh đạo, quản trị đơn vị thấy thêm băm manifest, ứng dụng đã gỡ
   if (role) {
     items.push({ to: '/ung-dung', label: t('apps.nav'),

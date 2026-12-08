@@ -11,6 +11,10 @@ Mỗi thay đổi một dòng, kèm số issue hoặc PR trên GitHub; chi tiế
 ### Đã thêm
 
 
+- Cảnh báo vận hành: quản trị đơn vị chọn người nhận, tắt tạm một cảnh báo cho riêng đơn vị mình rồi bật lại trên
+  trang Cảnh báo vận hành; Alertmanager gửi lỗi hay dừng thì có cảnh báo riêng, không tắt được (#660).
+- Bản cài đã chạy bản thử trước của #660 (tắt bằng lệnh tắt của Alertmanager): sau khi nâng cấp, người vận hành
+  hết hạn các lệnh tắt có `createdBy` bắt đầu bằng `signet:` (`docs/van-hanh.md`, mục Cảnh báo) (#660).
 - Quản trị đơn vị tự đặt mô hình AI cho đơn vị mình (endpoint chuẩn OpenAI, khóa, mô hình chọn từ danh sách); công tắc
   `MOC_ASK_UNIT_API` mặc định tắt (#658).
 - Trang `/sinh`: xóa từng dòng (hỏi lại, luôn theo `id`), phân trang, lọc một cột theo giá trị, tìm trong các

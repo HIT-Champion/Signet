@@ -1282,7 +1282,7 @@
     "/ops/alerts": {
       "post": {
         "summary": "Nhận cảnh báo của Alertmanager → thông báo ops.alert cho quản trị đơn vị (F3.13)",
-        "description": "Chỉ Alertmanager gọi (receiver webhook trong platform/monitoring/alertmanager.yml), kèm Authorization: Bearer MOC_ALERT_TOKEN. Thân là webhook phiên bản 4 của Alertmanager; mỗi cảnh báo firing/resolved thành một thông báo cho mọi người dùng vai trò tenant_admin, gửi lại không sinh thông báo thứ hai.",
+        "description": "Chỉ Alertmanager gọi (receiver webhook trong platform/monitoring/alertmanager.yml), kèm Authorization: Bearer MOC_ALERT_TOKEN. Thân là webhook phiên bản 4 của Alertmanager; mỗi cảnh báo firing/resolved thành một thông báo cho người nhận của mọi đơn vị (mặc định quản trị đơn vị), trừ đơn vị đang tắt cảnh báo đó; gửi lại không sinh thông báo thứ hai.",
         "operationId": "ops_alerts_ops_alerts_post",
         "responses": {
           "204": {
@@ -1299,6 +1299,320 @@
           },
           "503": {
             "description": "Chưa ghi được CSDL, Alertmanager sẽ gửi lại"
+          }
+        }
+      }
+    },
+    "/actions/alerts/{name}": {
+      "post": {
+        "summary": "Tắt tạm cảnh báo vận hành cho riêng đơn vị (quản trị đơn vị, #660): alertMutes, muteAlert, unmuteAlert",
+        "operationId": "mutes_action_actions_alerts__name__post",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          },
+          {
+            "name": "X-Moc-Action-Secret",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Bí mật chung giữa Hasura và svc-workflow (MOC_ACTION_SECRET)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "AlertMutes: cảnh báo đơn vị đang tắt, cảnh báo Alertmanager đang giữ tắt được (db/metadata/actions.graphql)",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Sai định dạng Action, tên cảnh báo, số giờ (1–168) hay lý do (1–300 ký tự); not_mutable: cảnh báo về đường gửi",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "message",
+                    "extensions"
+                  ],
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "description": "Câu tiếng Việt, Hasura chuyển nguyên cho người dùng"
+                    },
+                    "extensions": {
+                      "type": "object",
+                      "required": [
+                        "code"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "string"
+                          },
+                          "description": "Trường sai → mã lỗi, cùng mã với form (schemas/README.md)"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Thiếu hoặc sai X-Moc-Action-Secret: không phải Hasura gọi",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "message",
+                    "extensions"
+                  ],
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "description": "Câu tiếng Việt, Hasura chuyển nguyên cho người dùng"
+                    },
+                    "extensions": {
+                      "type": "object",
+                      "required": [
+                        "code"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "string"
+                          },
+                          "description": "Trường sai → mã lỗi, cùng mã với form (schemas/README.md)"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Không phải quản trị đơn vị",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "message",
+                    "extensions"
+                  ],
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "description": "Câu tiếng Việt, Hasura chuyển nguyên cho người dùng"
+                    },
+                    "extensions": {
+                      "type": "object",
+                      "required": [
+                        "code"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "string"
+                          },
+                          "description": "Trường sai → mã lỗi, cùng mã với form (schemas/README.md)"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Đơn vị không tắt cảnh báo này, hoặc đã hết hạn",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "message",
+                    "extensions"
+                  ],
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "description": "Câu tiếng Việt, Hasura chuyển nguyên cho người dùng"
+                    },
+                    "extensions": {
+                      "type": "object",
+                      "required": [
+                        "code"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "string"
+                          },
+                          "description": "Trường sai → mã lỗi, cùng mã với form (schemas/README.md)"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Lỗi không mong đợi; câu trả về có mã yêu cầu để tra nhật ký",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "message",
+                    "extensions"
+                  ],
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "description": "Câu tiếng Việt, Hasura chuyển nguyên cho người dùng"
+                    },
+                    "extensions": {
+                      "type": "object",
+                      "required": [
+                        "code"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "string"
+                          },
+                          "description": "Trường sai → mã lỗi, cùng mã với form (schemas/README.md)"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Chưa ghi được CSDL (dòng tắt cùng sổ kiểm toán), thử lại sau",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "message",
+                    "extensions"
+                  ],
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "description": "Câu tiếng Việt, Hasura chuyển nguyên cho người dùng"
+                    },
+                    "extensions": {
+                      "type": "object",
+                      "required": [
+                        "code"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "string"
+                          },
+                          "description": "Trường sai → mã lỗi, cùng mã với form (schemas/README.md)"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "action",
+                  "input",
+                  "session_variables"
+                ],
+                "properties": {
+                  "action": {
+                    "type": "object",
+                    "required": [
+                      "name"
+                    ],
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "description": "Trùng {name} trên đường dẫn"
+                      }
+                    }
+                  },
+                  "input": {
+                    "type": "object",
+                    "description": "Đối số của Action, khai trong db/metadata/actions.graphql"
+                  },
+                  "session_variables": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "description": "Biến phiên Hasura lấy từ JWT đã kiểm: x-hasura-role, x-hasura-user-id, x-hasura-tenant-id, x-hasura-department-id"
+                  }
+                }
+              }
+            }
           }
         }
       }

@@ -184,6 +184,43 @@ actions:
       type: mutation
     permissions:
       - role: tu_dong
+  # Tắt tạm cảnh báo vận hành cho riêng đơn vị (F3.13, #660): phần chung của svc-workflow như kênh thông báo, route
+  # /actions/alerts/…; svc-workflow ghi bảng core.alert_mutes và sổ kiểm toán, đọc cảnh báo đang bật từ Alertmanager
+  # (mạng alerts). Không đụng lệnh tắt của Alertmanager. Chỉ quản trị đơn vị
+  - name: alertMutes
+    definition:
+      kind: ""
+      handler: '{{MOC_WORKFLOW_URL}}/actions/alerts/alertMutes'
+      forward_client_headers: true
+      headers:
+        - name: X-Moc-Action-Secret
+          value_from_env: MOC_ACTION_SECRET
+      timeout: 15
+      type: query
+    permissions: &alert_admin
+      - role: tenant_admin
+  - name: muteAlert
+    definition:
+      kind: synchronous
+      handler: '{{MOC_WORKFLOW_URL}}/actions/alerts/muteAlert'
+      forward_client_headers: true
+      headers:
+        - name: X-Moc-Action-Secret
+          value_from_env: MOC_ACTION_SECRET
+      timeout: 15
+      type: mutation
+    permissions: *alert_admin
+  - name: unmuteAlert
+    definition:
+      kind: synchronous
+      handler: '{{MOC_WORKFLOW_URL}}/actions/alerts/unmuteAlert'
+      forward_client_headers: true
+      headers:
+        - name: X-Moc-Action-Secret
+          value_from_env: MOC_ACTION_SECRET
+      timeout: 15
+      type: mutation
+    permissions: *alert_admin
 custom_types:
   enums: []
   input_objects: []
@@ -235,4 +272,7 @@ custom_types:
     - name: CurrentStep
     - name: ProcessInstanceDetail
     - name: ProcessStep
+    - name: AlertMutes
+    - name: AlertMute
+    - name: HeldAlert
   scalars: []

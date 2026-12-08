@@ -7,7 +7,7 @@ Hasura Actions của Văn phòng điện tử: API nội bộ, chỉ Hasura gọ
 bằng GraphQL. Riêng /api/workflow/{app}/… (quy trình của ứng dụng cắm bằng manifest) đi qua cổng, cần token của client
 app-<tên> (docs/api/README.md).
 
-OpenAPI 3.1.0, 12 thao tác:
+OpenAPI 3.1.0, 13 thao tác:
 
 | Thao tác | Tóm tắt |
 |---|---|
@@ -22,6 +22,7 @@ OpenAPI 3.1.0, 12 thao tác:
 | `POST /api/workflow/{app}/tasks/{task_id}` | Hoàn thành một việc với dữ liệu form của việc |
 | `POST /actions/channels/{name}` | Kênh thông báo của chính người gọi (SMS, Zalo): myChannels, setMyChannel |
 | `POST /ops/alerts` | Nhận cảnh báo của Alertmanager → thông báo ops.alert cho quản trị đơn vị (F3.13) |
+| `POST /actions/alerts/{name}` | Tắt tạm cảnh báo vận hành cho riêng đơn vị (quản trị đơn vị, #660): alertMutes, muteAlert, unmuteAlert |
 | `POST /actions/tu-dong/{name}` | Robot của flow tự động hóa báo người trong đơn vị theo vai trò: notifyFromFlow (#366) |
 
 ## `POST /ot/notify/{tenant}`
@@ -289,8 +290,9 @@ Trả về:
 Nhận cảnh báo của Alertmanager → thông báo ops.alert cho quản trị đơn vị (F3.13)
 
 Chỉ Alertmanager gọi (receiver webhook trong platform/monitoring/alertmanager.yml), kèm Authorization: Bearer
-MOC_ALERT_TOKEN. Thân là webhook phiên bản 4 của Alertmanager; mỗi cảnh báo firing/resolved thành một thông báo cho mọi
-người dùng vai trò tenant_admin, gửi lại không sinh thông báo thứ hai.
+MOC_ALERT_TOKEN. Thân là webhook phiên bản 4 của Alertmanager; mỗi cảnh báo firing/resolved thành một thông báo cho
+người nhận của mọi đơn vị (mặc định quản trị đơn vị), trừ đơn vị đang tắt cảnh báo đó; gửi lại không sinh thông báo thứ
+hai.
 
 Trả về:
 
@@ -301,6 +303,38 @@ Trả về:
 | 401 | Thiếu hoặc sai token |  |
 | 404 | Chưa đặt MOC_ALERT_TOKEN |  |
 | 503 | Chưa ghi được CSDL, Alertmanager sẽ gửi lại |  |
+
+## `POST /actions/alerts/{name}`
+
+Tắt tạm cảnh báo vận hành cho riêng đơn vị (quản trị đơn vị, #660): alertMutes, muteAlert, unmuteAlert
+
+Tham số:
+
+| Tên | Ở | Bắt buộc | Kiểu | Mô tả |
+|---|---|:-:|---|---|
+| `name` | đường dẫn | ✓ | `string` |  |
+| `X-Moc-Action-Secret` | header | ✓ | `string` | Bí mật chung giữa Hasura và svc-workflow (MOC_ACTION_SECRET) |
+
+Thân yêu cầu `application/json`:
+
+| Trường | Kiểu | Bắt buộc | Mô tả |
+|---|---|:-:|---|
+| `action` | `object` | ✓ |  |
+| `input` | `object` | ✓ | Đối số của Action, khai trong db/metadata/actions.graphql |
+| `session_variables` | `object (giá trị string)` | ✓ | Biến phiên Hasura lấy từ JWT đã kiểm: x-hasura-role, x-hasura-user-id, x-hasura-tenant-id, x-hasura-department-id |
+
+Trả về:
+
+| Mã | Nghĩa | Nội dung |
+|---|---|---|
+| 200 | AlertMutes: cảnh báo đơn vị đang tắt, cảnh báo Alertmanager đang giữ tắt được (db/metadata/actions.graphql) | `application/json` |
+| 422 | Dữ liệu gửi lên sai kiểu, thiếu trường | `application/json` `HTTPValidationError` |
+| 400 | Sai định dạng Action, tên cảnh báo, số giờ (1–168) hay lý do (1–300 ký tự); not_mutable: cảnh báo về đường gửi | `application/json` `object` |
+| 401 | Thiếu hoặc sai X-Moc-Action-Secret: không phải Hasura gọi | `application/json` `object` |
+| 403 | Không phải quản trị đơn vị | `application/json` `object` |
+| 404 | Đơn vị không tắt cảnh báo này, hoặc đã hết hạn | `application/json` `object` |
+| 500 | Lỗi không mong đợi; câu trả về có mã yêu cầu để tra nhật ký | `application/json` `object` |
+| 503 | Chưa ghi được CSDL (dòng tắt cùng sổ kiểm toán), thử lại sau | `application/json` `object` |
 
 ## `POST /actions/tu-dong/{name}`
 

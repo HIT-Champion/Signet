@@ -147,6 +147,8 @@ class Settings:
     # cảnh báo vận hành (#284, alerts.py): Alertmanager gọi POST /ops/alerts kèm "Authorization: Bearer <token>". Bí
     # mật lấy từ két; để trống (bản cài cũ chưa có biến) thì route trả 404 và Alertmanager không gửi
     alert_token: str = field(default="", repr=False)
+    # API của Alertmanager (mạng alerts, #660): chỉ đọc cảnh báo đang giữ cho trang tắt tạm theo đơn vị (alerts.py)
+    alertmanager_url: str = "http://alertmanager:9093"
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] = os.environ) -> Settings:
@@ -224,6 +226,7 @@ class Settings:
                 notify_zalo_kinds=_kinds(env.get("MOC_NOTIFY_ZALO_KINDS", "")),
                 trace_ratio=float(env.get("MOC_TRACE_RATIO", "").strip() or 0),
                 alert_token=env.get("MOC_ALERT_TOKEN", "").strip(),
+                alertmanager_url=env.get("MOC_ALERTMANAGER_URL", "http://alertmanager:9093").rstrip("/"),
             )
         except ValueError as exc:
             raise ConfigError(f"Giá trị số không hợp lệ: {exc}") from exc

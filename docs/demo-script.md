@@ -908,37 +908,57 @@ câu trích tự mở.
 **Điều muốn chứng minh:**
 
 - Sự cố không chỉ hiện trong Grafana: luật cảnh báo của Prometheus đi qua Alertmanager tới `svc-workflow`, thành thông
-  báo ở chuông của quản trị đơn vị — mọi đơn vị, vì thành phần dùng chung gián đoạn thì đơn vị nào cũng chịu — kèm
-  email, webhook, SMS, Zalo nếu bản cài đã bật kênh đó (#284).
+  báo ở chuông của người quản trị đơn vị chọn — mặc định mọi quản trị đơn vị, vì thành phần dùng chung gián đoạn thì
+  đơn vị nào cũng chịu — kèm email, webhook, SMS, Zalo nếu bản cài đã bật kênh đó (#284, #660).
 - Hết sự cố có thông báo "Hết cảnh báo"; Alertmanager gửi lại không làm chuông đổ thêm.
+- Quản trị đơn vị tắt tạm một cảnh báo cho riêng đơn vị mình trên giao diện (trang Cảnh báo vận hành), có hạn, có lý
+  do, ghi sổ kiểm toán; đơn vị khác vẫn nhận; bật lại thì cảnh báo lại tới (#660).
 - Gọi thẳng `svc-workflow` không có token thì không ghi được thông báo; API của Alertmanager (không đăng nhập) chỉ
   Prometheus, `svc-workflow` tới được (mạng `alerts` riêng).
 
-**Lệnh in ra 5 bước:**
+**Lệnh in ra 7 bước:**
 
-1. Prometheus đang nối Alertmanager (`/api/v1/alertmanagers`); Alertmanager có token gọi `svc-workflow` (tệp trên
-   tmpfs, không in ra).
-2. Đẩy một cảnh báo giả (`DemoCanhBao`, thành phần `demo-<mã>`, không đụng dịch vụ thật) vào API của Alertmanager.
-   Sau khoảng 30 giây (Alertmanager gom cảnh báo bật cùng lúc) chuông của `quantri` có "Cảnh báo vận hành: Thành phần
-   demo-… gián đoạn"; trong CSDL đúng mỗi quản trị đơn vị một thông báo, văn thư, lãnh đạo, chuyên viên không nhận.
-3. Đặt `endsAt` cho cảnh báo: trong vòng một phút mỗi quản trị thêm đúng một thông báo "Hết cảnh báo: …", thông báo
+1. Prometheus đang nối Alertmanager (`/api/v1/alertmanagers`) và thu được chỉ số của nó (`up{job="alertmanager"}` =
+   1, nguồn của luật `AlertDeliveryFailing`); Alertmanager có token gọi `svc-workflow` (tệp trên tmpfs, không in ra).
+2. `quantri` (quản trị đơn vị CNTT) chọn văn thư `vanthu` nhận cảnh báo của đơn vị qua GraphQL, như trang
+   `/canh-bao`. Chọn người của đơn vị khác bị từ chối (khóa ngoại kèm đơn vị); `vanthu` không đọc được danh sách.
+3. Đẩy một cảnh báo giả (`DemoCanhBao`, thành phần `demo-<mã>`, không đụng dịch vụ thật) vào API của Alertmanager.
+   Sau khoảng 30 giây (Alertmanager gom cảnh báo bật cùng lúc) chuông của `vanthu` có "Cảnh báo vận hành: Thành phần
+   demo-… gián đoạn"; trong CSDL CNTT chỉ `vanthu` nhận (`quantri` không), hai đơn vị còn lại chưa chọn ai thì mọi
+   quản trị đơn vị nhận, không ai khác.
+4. Đặt `endsAt` cho cảnh báo: trong vòng một phút mỗi người nhận thêm đúng một thông báo "Hết cảnh báo: …", thông báo
    bật không bị ghi thêm.
-4. Gọi thẳng `POST /ops/alerts` của `svc-workflow` từ trong mạng nội bộ bằng token sai → `401`.
-5. Từ `svc-files` (mạng `moc`) gọi `alertmanager:9093` không tới: không đẩy được cảnh báo giả, không tắt được cảnh báo
-   thật. Cuối màn, thông báo giả được đánh dấu đã đọc; bản cài đã bật email, SMS, Zalo thì các kênh đó đã gửi thật.
+5. `quantri` tắt tạm cảnh báo `DemoTatTam<mã>` 1 giờ cho riêng CNTT kèm lý do (Action `muteAlert` → `svc-workflow`
+   → bảng `core.alert_mutes`); `vanthu` gọi thì bị từ chối, tắt `AlertDeliveryFailing` bị từ chối, Alertmanager không
+   có lệnh tắt nào cho tên đó. Đẩy cảnh báo cùng tên: các đơn vị khác nhận, CNTT không. Bật lại (`unmuteAlert`) rồi
+   đặt `endsAt`: trong vòng hai phút "Hết cảnh báo" tới chuông CNTT; sổ kiểm toán của CNTT có `alert.muted`,
+   `alert.unmuted` do `quantri` làm.
+6. Gọi thẳng `POST /ops/alerts` của `svc-workflow` từ trong mạng nội bộ bằng token sai → `401`.
+7. Từ `svc-files` (mạng `moc`) gọi `alertmanager:9093` không tới: không đẩy được cảnh báo giả, không tắt được cảnh báo
+   thật. Cuối màn bỏ `vanthu` khỏi danh sách người nhận (nếu màn đã thêm), thông báo giả được đánh dấu đã đọc; bản
+   cài đã bật email, SMS, Zalo thì các kênh đó đã gửi thật.
 
-Trên giao diện: đăng nhập `quantri`, chuông có thông báo màu cam (xem trước bước 5 khi chưa đánh dấu đã đọc, hoặc
+Trên giao diện: đăng nhập `quantri`, mục **Cảnh báo vận hành** ở thanh bên: chọn người nhận, tắt tạm một cảnh báo
+cho đơn vị (tên gợi ý từ các cảnh báo Alertmanager đang giữ, 1 giờ tới 7 ngày, lý do bắt buộc), danh sách cảnh báo
+đơn vị đang tắt kèm nút bật lại. Chuông có thông báo màu cam (xem trước bước 7 khi chưa đánh dấu đã đọc, hoặc
 trong danh sách của chuông); bấm vào mở trang `/trang-thai`.
 
 **Nếu giám khảo hỏi:**
 
 - *"Cảnh báo thật trông thế nào?"* Như màn này, câu là `summary` của luật trong `platform/monitoring/canh-bao.yml`, vd
-  "Thành phần tim-kiem gián đoạn — Signet vẫn chạy nhưng thiếu phần việc này". Tám luật và ngưỡng: `docs/van-hanh.md`
+  "Thành phần tim-kiem gián đoạn — Signet vẫn chạy nhưng thiếu phần việc này". Mười luật và ngưỡng: `docs/van-hanh.md`
   mục Cảnh báo; mỗi luật có ca bật, ca không bật trong `promtool test rules` (bước CI "Giám sát").
 - *"Sao không cho Alertmanager gửi email thẳng?"* Gửi qua `svc-workflow` thì dùng lại kênh, người nhận, chống trùng,
   hộp thư đi có thử lại của thông báo nghiệp vụ, không khai mật khẩu SMTP lần thứ hai trong cấu hình Alertmanager.
-- *"Chọn người nhận được không?"* Chưa: mọi quản trị đơn vị đều nhận. Tắt tạm một cảnh báo (silence) phải gọi API của
-  Alertmanager (`amtool` trong container), chưa có trên giao diện.
+- *"Chọn người nhận được không?"* Được: quản trị đơn vị chọn trong đơn vị mình; chưa chọn ai, hoặc mọi người đã chọn
+  bị khóa tài khoản, thì mọi quản trị đơn vị nhận để cảnh báo không rơi mất.
+- *"Tắt tạm của đơn vị này có tắt luôn ở đơn vị khác?"* Không: tắt trên giao diện chỉ làm `svc-workflow` không gửi
+  cảnh báo đó tới đơn vị đã tắt; đơn vị khác, người vận hành máy chủ và Alertmanager vẫn như cũ. Tối đa 7 ngày, bắt
+  buộc lý do, ghi sổ kiểm toán; hai cảnh báo về đường gửi không tắt được. Tắt cho cả bản cài là việc của người vận
+  hành bằng `amtool`.
+- *"Alertmanager gửi không được thì ai biết?"* Luật `AlertDeliveryFailing` (số lần gửi lỗi tăng) và
+  `AlertmanagerDown` (Prometheus không thu được chỉ số của Alertmanager) bật trong Grafana (ô "Cảnh báo đang bật") và
+  trang `/alerts` của Prometheus; khi đường gửi hồi lại thì cảnh báo đó cũng tới chuông.
 - *"CSDL sập thì sao?"* Cảnh báo về chính sự cố đó không ghi được vào chuông cho tới khi PostgreSQL, Hasura,
   `svc-workflow` chạy lại (`svc-workflow` trả 503, Alertmanager gửi lại); trong lúc đó chỉ Grafana, Prometheus thấy.
 

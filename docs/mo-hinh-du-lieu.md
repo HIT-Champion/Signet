@@ -380,6 +380,16 @@ SMS — `core.users.phone` có số. Bảng gắn sổ kiểm toán; chỉ `serv
 thêm, nên `diff` giữ mãi số điện thoại, chat_id và mã liên kết cũ. Không vai trò người dùng nào đọc `diff` thô:
 `overview` của lãnh đạo, quản trị đơn vị lấy theo danh sách cho phép (`core.audit_overview`), không có ba trường này.
 Centrifugo chỉ đẩy bản sao tới trình duyệt đang mở (§5), nên mất kết nối không mất thông báo.
+Người nhận cảnh báo vận hành (#660, migration 1792281605000): `core.alert_recipients` một dòng mỗi (đơn vị, người)
+— khóa ngoại `(tenant_id, user_id)` sang `core.users`, nên chỉ chọn được người của chính đơn vị, xóa người thì xóa
+theo. `tenant_admin` đọc, thêm, xóa dòng của đơn vị mình (trang `/canh-bao`), `service` đọc; gắn sổ kiểm toán.
+Tắt tạm cảnh báo theo đơn vị (#660, migration 1792281605500): `core.alert_mutes` một dòng mỗi (đơn vị, tên cảnh
+báo) — `ends_at`, `reason` (1–300 ký tự), `created_by`, `created_at`; tắt lại thì ghi đè. CHECK: tên đúng dạng tên luật,
+không phải `AlertDeliveryFailing`, `AlertmanagerDown`, tối đa 168 giờ. Chỉ `service` (svc-workflow) đọc, ghi dòng của
+đơn vị trong phiên; `tenant_admin` đi qua Action `alertMutes`, `muteAlert`, `unmuteAlert`. Dòng còn hạn thì svc-workflow
+không gửi `ops.alert` của cảnh báo đó tới đơn vị; Alertmanager không bị đụng. Sổ kiểm toán ghi cùng giao dịch
+(`alert.muted`, `alert.unmuted`, thực thể `core.alert_mutes`, `overview` có tên cảnh báo, số giờ, giờ hết hạn, không có
+lý do); dòng `alert.silenced`, `alert.unsilenced` (thực thể `ops.silence`) của bản thử trước vẫn hiện như vậy.
 
 **Lô nạp khối lớn** (cụm ⑤, migration 1792281602800; mô tả: `services/svc-files/README.md`, mục Nạp lô văn bản
 đến). Hàng đợi bền trong CSDL như hộp thư đi. `core.import_jobs` một dòng mỗi lô: `kind` (hiện chỉ `incoming` — văn
@@ -1183,6 +1193,9 @@ Cách gọi, schema GraphQL theo vai trò và OpenAPI xuất từ hệ thống �
 | `myChannels` (query) | `clerk`, `staff`, `manager`, `director`, `tenant_admin` | Kênh SMS, Zalo bản cài đã cấu hình cho thông báo, kèm trạng thái của người gọi; rỗng khi chưa cấu hình kênh nào (#365) |
 | `setMyChannel(channel, enabled)` | `clerk`, `staff`, `manager`, `director`, `tenant_admin` | Người gọi bật, tắt kênh SMS hoặc Zalo cho thông báo của mình; bật Zalo khi chưa liên kết thì nhận mã để nhắn cho bot (#365) |
 | `notifyFromFlow(roles, title, text, document_id, key)` | `tu_dong` (robot của flow Node-RED) | Báo người trong đơn vị của robot theo vai trò, thông báo `flow.message`; cùng `key` thì không báo lại (#366) |
+| `alertMutes` (query) | `tenant_admin` | Cảnh báo đơn vị người gọi đang tắt (`core.alert_mutes` còn hạn) và tên các cảnh báo Alertmanager đang giữ mà đơn vị tắt được; Alertmanager không tới được thì danh sách sau rỗng (#660) |
+| `muteAlert(alertname, hours, reason)` | `tenant_admin` | Đơn vị người gọi tạm không nhận một cảnh báo theo tên, 1–168 giờ, lý do 1–300 ký tự; `AlertDeliveryFailing`, `AlertmanagerDown` → 400 `not_mutable`; ghi dòng tắt cùng sổ kiểm toán `alert.muted` trong một giao dịch (#660) |
+| `unmuteAlert(alertname)` | `tenant_admin` | Bật lại cảnh báo đơn vị người gọi đang tắt (không có → 404), ghi sổ kiểm toán `alert.unmuted` cùng giao dịch (#660) |
 
 Mọi Action **idempotent** theo `(documentId, trạng thái hiện tại)` hoặc `taskId`: gọi lại sau lỗi mạng không
 cấp số hai lần. `completeTask` chạy theo thứ tự: kiểm quyền và dữ liệu → nhận việc trong Flowable (người khác
@@ -1525,7 +1538,7 @@ qua HTTP API nội bộ của Centrifugo:
 | `document.overdue` | Người xử lý, người giao việc, lãnh đạo đơn vị | Văn bản đến qua hạn giải quyết |
 | `ot.alarm` | Chuyên viên phụ trách cảm biến | Cảm biến vượt ngưỡng, hệ thống vừa dựng dự thảo báo cáo sự cố (F3.10); `data`: tên phòng, nhiệt độ, ngưỡng, trích yếu |
 | `document.incoming` | Văn thư đơn vị nhận (không có văn thư thì lãnh đạo đơn vị) | Có văn bản đến liên thông mới (F3.12); `data`: tóm tắt văn bản đến như các thông báo khác, kèm `from_name`; khóa `doc:<văn bản đến>:document.incoming` |
-| `ops.alert` | Mọi quản trị đơn vị (`tenant_admin`) của mọi đơn vị | Alertmanager báo một cảnh báo `firing` hoặc `resolved` (F3.13, #284); không gắn văn bản; `data`: trạng thái, tên luật, mức, câu `summary`, nhãn `component`, `route`, giờ bắt đầu (và kết thúc); khóa `ops.alert:<fingerprint>:<startsAt>:<status>` |
+| `ops.alert` | Ở mỗi đơn vị: người quản trị đơn vị đã chọn (`core.alert_recipients`, #660) còn mở tài khoản; chưa chọn ai thì mọi quản trị đơn vị (`tenant_admin`); đơn vị đang tắt cảnh báo đó (`core.alert_mutes`) thì không ai | Alertmanager báo một cảnh báo `firing` hoặc `resolved` (F3.13, #284); không gắn văn bản; `data`: trạng thái, tên luật, mức, câu `summary`, nhãn `component`, `route`, giờ bắt đầu (và kết thúc); khóa `ops.alert:<fingerprint>:<startsAt>:<status>` |
 | `flow.message` | Người đang hoạt động có vai trò trong `roles` của đơn vị robot; kèm văn bản thì chỉ `director`, `clerk` | Flow Node-RED gọi Action `notifyFromFlow` (#366); `data`: `title`, `text`, `robot`, tóm tắt văn bản nếu có; khóa `flow:<robot>:<key>` |
 
 Dashboard điều hành (F3.11) không dùng kênh realtime: số liệu tính lúc mở trang, có nút làm mới (§2.5).

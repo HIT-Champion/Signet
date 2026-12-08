@@ -32,7 +32,8 @@
     "feedback": "Góp ý",
     "selfCheck": "Tự chẩn đoán",
     "sensors": "Sơ đồ cảm biến",
-    "monitor": "Giám sát quy trình"
+    "monitor": "Giám sát quy trình",
+    "alerts": "Cảnh báo vận hành"
   },
   "role": {
     "clerk": "Văn thư",
@@ -974,6 +975,12 @@
       "import": {
         "created": "Tạo lô nạp văn bản",
         "finished": "Xong lô nạp văn bản"
+      },
+      "alert": {
+        "silenced": "Tắt tạm cảnh báo vận hành",
+        "unsilenced": "Gỡ lệnh tắt tạm cảnh báo",
+        "muted": "Tắt tạm cảnh báo vận hành cho đơn vị",
+        "unmuted": "Bật lại cảnh báo vận hành cho đơn vị"
       }
     },
     "entity": {
@@ -996,10 +1003,15 @@
         "users": "Người dùng",
         "tenants": "Đơn vị",
         "notification_deliveries": "Gửi thông báo qua email, webhook",
-        "import_jobs": "Lô nạp văn bản"
+        "import_jobs": "Lô nạp văn bản",
+        "alert_recipients": "Người nhận cảnh báo vận hành",
+        "alert_mutes": "Cảnh báo vận hành đơn vị tắt tạm"
       },
       "ai": {
         "questions": "Câu hỏi cho trợ lý"
+      },
+      "ops": {
+        "silence": "Lệnh tắt tạm cảnh báo"
       }
     },
     "col": {
@@ -1103,7 +1115,11 @@
       "total": "Số dòng",
       "ok": "Dòng đạt",
       "duplicate": "Dòng trùng",
-      "failed": "Dòng lỗi"
+      "failed": "Dòng lỗi",
+      "alertname": "Cảnh báo",
+      "hours": "Số giờ",
+      "ends_at": "Hết lúc",
+      "comment": "Lý do"
     },
     "direction": {
       "in": "Đến",
@@ -2102,6 +2118,34 @@
       "ky_tu_la": "Nội dung chứa ký tự không được chấp nhận. Hãy bỏ ký tự điều khiển rồi kiểm tra lại."
     },
     "resultUnknown": "Chưa rõ kết quả tạo"
+  },
+  "opsAlerts": {
+    "title": "Cảnh báo vận hành",
+    "subtitle": "Ai trong đơn vị nhận cảnh báo của hệ thống, đơn vị tạm không nhận một cảnh báo khi đã biết sự cố",
+    "recipients": "Người nhận cảnh báo",
+    "recipientsDefault": "Chưa chọn ai: mọi quản trị đơn vị nhận cảnh báo ở chuông thông báo (và email, Zalo… nếu bản cài đã bật).",
+    "recipientsChosen": "Chỉ những người dưới đây nhận cảnh báo; bỏ hết thì mọi quản trị đơn vị nhận như mặc định.",
+    "person": "Người nhận",
+    "choosePerson": "Chọn người trong đơn vị…",
+    "add": "Thêm người nhận",
+    "remove": "Bỏ",
+    "removeLabel": "Bỏ {name} khỏi người nhận cảnh báo",
+    "mutes": "Tắt tạm cảnh báo",
+    "mutesHint": "Chỉ đơn vị mình không nhận thông báo của cảnh báo đó, tự hết khi tới giờ; đơn vị khác và người vận hành vẫn nhận. Hai cảnh báo về đường gửi cảnh báo (AlertDeliveryFailing, AlertmanagerDown) không tắt được.",
+    "alertname": "Cảnh báo (tên luật)",
+    "duration": "Tắt trong",
+    "hours": "{n} giờ",
+    "reason": "Lý do",
+    "mute": "Tắt tạm",
+    "muted": "Đã tắt tạm cảnh báo cho đơn vị",
+    "noMutes": "Đơn vị không tắt cảnh báo nào",
+    "until": "tới {at}",
+    "unmute": "Bật lại",
+    "unmuteLabel": "Bật lại cảnh báo {name} cho đơn vị",
+    "error": {
+      "not_found": "Cảnh báo này không còn bị tắt (đã hết hạn hoặc đã bật lại): làm mới trang",
+      "not_mutable": "Cảnh báo về đường gửi cảnh báo không tắt được"
+    }
   },
   "unitAi": {
     "title": "Mô hình AI của đơn vị",

@@ -30,10 +30,18 @@ kiểm BPMN theo danh sách trắng, form, rồi triển khai thành một deplo
 
 **Cảnh báo vận hành (#284, F3.13)**: `alerts.py` (luôn bật) mở `POST /ops/alerts` trong mạng nội bộ cho Alertmanager
 (`platform/monitoring/alertmanager.yml`), kèm `Authorization: Bearer <MOC_ALERT_TOKEN>`. Mỗi cảnh báo `firing` hay
-`resolved` của webhook thành một thông báo `ops.alert` cho mọi người dùng vai trò `tenant_admin` của mọi đơn vị, đi
+`resolved` của webhook thành một thông báo `ops.alert` cho người nhận của mọi đơn vị — người quản trị đơn vị đã chọn
+(`core.alert_recipients`, #660) còn mở tài khoản, chưa chọn ai thì mọi người dùng vai trò `tenant_admin` — đi
 chuông và kênh ngoài như thông báo khác; khóa chống trùng `ops.alert:<fingerprint>:<startsAt>:<status>` nên
 Alertmanager gửi lại không thêm dòng. Thông báo chỉ có câu `summary`, mức, nhãn `component`, `route` của luật. Thiếu
 token → 404, sai token → 401, thân sai dạng → 400, chưa ghi được CSDL → 503 (Alertmanager gửi lại).
+Tắt tạm theo đơn vị (#660): `POST /actions/alerts/{alertMutes|muteAlert|unmuteAlert}` (Hasura Action, chỉ
+`tenant_admin`): đơn vị tắt một `alertname` 1–168 giờ, lý do 1–300 ký tự (bảng `core.alert_mutes`, tắt lại thì ghi đè)
+thì `ops.alert` của cảnh báo đó không tới đơn vị ấy; đơn vị khác, người vận hành, Alertmanager không bị ảnh hưởng.
+`AlertDeliveryFailing`, `AlertmanagerDown` không tắt được (400 `not_mutable`). Dòng tắt và dòng sổ kiểm toán
+(`alert.muted`, `alert.unmuted`, thực thể `core.alert_mutes`) ghi chung một giao dịch; CSDL lỗi → 503. Danh sách cảnh
+báo đang bật để chọn đọc từ `GET /api/v2/alerts` của Alertmanager (`MOC_ALERTMANAGER_URL`, mạng `alerts`), không tới
+được thì rỗng. Tắt cho cả bản cài: người vận hành dùng `amtool` (docs/van-hanh.md).
 
 **Tự động hóa bằng Node-RED (#366)**: `tu_dong.py` (luôn bật) nhận Action `notifyFromFlow` ở
 `POST /actions/tu-dong/{name}`. Chỉ vai trò `tu_dong` gọi được: token client credentials của robot đơn vị, người làm
@@ -313,6 +321,7 @@ Két chưa sẵn sàng thì thử lại tới 60 giây; két từ chối (`400`/
 | `MOC_NOTIFY_SMS_KINDS`, `MOC_NOTIFY_ZALO_KINDS` | trống (mọi loại) | Như `MOC_NOTIFY_EMAIL_KINDS`; SMS tốn tiền, nên đặt vd `task.overdue,task.escalated` |
 | `MOC_NOTIFY_INTERVAL_S` | `5` | Chu kỳ vòng nền gửi thông báo ngoài; `0` tắt (dòng chờ nằm nguyên tới khi bật lại) |
 | `MOC_PUBLIC_URL` | trống | Địa chỉ trang web cho liên kết trong thư, tin webhook; trống thì không kèm liên kết |
+| `MOC_ALERTMANAGER_URL` | `http://alertmanager:9093` | API của Alertmanager cho Action tắt tạm cảnh báo (#660) |
 | `MOC_ALERT_TOKEN` | trống | Token của Alertmanager khi gọi `POST /ops/alerts` (16–200 ký tự chữ, số, `.` `_` `~` `+` `/` `-`; `make env` sinh), lấy từ két; trống thì route trả 404 |
 
 `MOC_SMTP_TLS=none` mà có `MOC_SMTP_USER`: svc-workflow không nối máy chủ thư để mật khẩu không đi qua kết nối rõ.
