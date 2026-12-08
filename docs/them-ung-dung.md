@@ -738,6 +738,8 @@ tắc (mục 8.8). Hàm không nhận SQL và chỉ thêm, không sửa, không 
 - Ô lọc so một cột với đúng một giá trị: chưa có khoảng (ngày, số), nhiều giá trị, cột ngày giờ, json, mảng. Cột có
   tên khác chữ thường không dấu, số, `_` không tìm, không lọc được. Tổng số dòng đếm chính xác mỗi lần tải trang, nên
   bảng rất lớn tải chậm hơn.
+- Luật cột (8.9): `/sinh` chưa vẽ ô theo luật, chỉ CSDL từ chối dữ liệu sai; cột chọn nhiều (`text[]`) hiện chỉ đọc,
+  cột liên kết là ô số `id`. Mẫu in in cột chọn nhiều nguyên dạng mảng, cột liên kết là số `id` của dòng được trỏ tới.
 - Cột mảng chỉ đọc, trừ mảng enum có cột thường cùng kiểu enum trong schema `sinh`; gợi ý dưới ô một thứ tiếng; ô
   chọn để trống thì không gửi, nên lúc sửa không xóa về trống được
   ([`apps/sinh/README.md`](../apps/sinh/README.md) mục "Chưa làm").
@@ -922,3 +924,43 @@ cách cũ); `services/svc-files/tests/test_sinh_tro_ly.py` (thư viện mẫu, t
 `scripts/kiem_sinh.py` qua WAF với token thật (văn thư bị từ chối,
 công tắc không lộ qua `/rest/v1`, mẫu in 13 650 ký tự lọt CRS, form xem trước trùng mô tả PostgREST sau khi tạo);
 trang: `apps/office/tests/sinhBuilder.test.ts`, `tests/e2e/sinh-builder.spec.ts` (giả hai API, không tạo bảng).
+
+### 8.9. Luật cột và liên kết
+
+`sinh_tao.tao` nhận thêm các khóa tùy chọn trong `cot[]`; đặc tả vẫn `phien_ban: 1` (#663, migration
+`1792281605200_sinh_luat_cot`). Mỗi luật thành ràng buộc của PostgreSQL, nên dữ liệu sai bị CSDL từ chối dù gửi qua
+`/sinh`, gọi thẳng `/rest/v1` hay sửa trong Studio.
+
+| Khóa | Áp cho | Trong CSDL |
+|---|---|---|
+| `mac_dinh` | Mọi kiểu trừ `nhieu_lua_chon`, `lien_ket`. `ngay`: `"YYYY-MM-DD"` hoặc `"hom_nay"` (ngày theo giờ Việt Nam); `ngay_gio`: `"bay_gio"`; `mot_lua_chon`: một giá trị trong `lua_chon`; số phải nằm trong `toi_thieu`, `toi_da` | `default` |
+| `toi_thieu`, `toi_da` | `so_nguyen` (số nguyên), `so_thuc`; `toi_thieu` ≤ `toi_da` | `check` tên `<cột>_gioi_han` |
+| `sau_cot` | `ngay`, `ngay_gio`: tên một cột ngày hay ngày giờ khác của bảng | `check (cột is null or sau_cot is null or cột >= sau_cot)`, tên `<cột>_sau_cot` |
+| Kiểu `nhieu_lua_chon` | `lua_chon` 2–30 như `mot_lua_chon` | `text[]`, `check` tên `<cột>_lua_chon`: mọi phần tử thuộc danh sách, không trùng, không rỗng; `bat_buoc` thì ít nhất một |
+| Kiểu `lien_ket` | `bang_lien_ket`: một bảng khác do chính đơn vị tạo bằng `tao` (theo `sinh_khung.tao_lan`), còn tồn tại | `bigint`, khóa ngoại `(tenant_id, cột) → (tenant_id, id)` tên `<cột>_lien_ket` |
+
+Bảng mới luôn có `unique (tenant_id, id)`. Bảng đích tạo trước migration này chưa có thì lần tạo bảng liên kết thêm
+vào và ghi trong `thao_tac`. PostgreSQL kiểm khóa ngoại bằng quyền chủ bảng, không qua RLS; nhưng `moc_cot_chuan` ép
+`tenant_id` theo token, nên một dòng chỉ trỏ được tới dòng cùng đơn vị: gửi `id` của đơn vị khác thì CSDL từ chối như
+`id` không có. Dòng đang được trỏ tới thì không xóa được.
+
+Mã lỗi mới của đặc tả: `khong_ap_dung` (khóa không dùng cho kiểu đó), `ngoai_khoang` (`toi_thieu` > `toi_da`, mặc định
+ngoài giới hạn), `bang_khong_co` (bảng liên kết không phải của đơn vị, hay là chính bảng đang tạo); sai kiểu, sai lựa
+chọn, cột không có vẫn là `kieu_sai`, `lua_chon_sai`, `cot_khong_co`. Báo cáo không nhóm theo cột chọn nhiều; cột chọn
+nhiều không đặt `khong_trung`.
+
+OpenAPI của PostgREST không có `CHECK`, nên chú thích của cột có luật thêm một dòng `luat: {json}` ngay sau dòng
+`en: …`, vd:
+
+```text
+Phương tiện
+luat: {"kieu": "nhieu_lua_chon", "lua_chon": ["Xe khách", "Máy bay", "Tàu hỏa"]}
+```
+
+`note()` của `/sinh` bỏ dòng này khỏi gợi ý dưới ô. `xem_truoc` của `tao` mang cùng luật dạng JSON Schema: `default`,
+`minimum`, `maximum`, `items.enum`, `uniqueItems`, `minItems`; cặp ngày nằm ở `x-moc-range` của gốc như
+`schema-form.js`. Trang `/sinh` chưa vẽ ô theo luật (mục 8.5), trợ lý tạo ứng dụng chưa đề xuất các khóa này.
+
+Kiểm: `db/tests/test_sinh_luat.py` (từng khóa sai bị từ chối đúng `duong`, `ma`; dữ liệu vi phạm bị chặn ở vai người
+dùng; liên kết không ra khỏi đơn vị; chú thích có dòng `luat:`); `apps/sinh/tests/openapi.test.js` (`note()` bỏ dòng
+`luat:`, `duyet:`).

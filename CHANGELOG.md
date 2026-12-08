@@ -24,6 +24,8 @@ Mỗi thay đổi một dòng, kèm số issue hoặc PR trên GitHub; chi tiế
   với ứng dụng đã gỡ; gỡ không cờ vẫn chỉ tạm dừng, giữ lịch sử (#325).
 - Trợ lý tạo ứng dụng hỏi từng bước như người tư vấn (lựa chọn bấm được), tìm ứng dụng đã có và thư viện mẫu, tự
   xem trước đề xuất kèm thẻ tóm tắt, thay đổi, danh sách và báo cáo với dữ liệu mẫu; nháp lưu ở máy chủ (#661).
+- `sinh_tao.tao` nhận luật cột: giá trị mặc định, giới hạn số, ngày sau một ngày khác, chọn nhiều, liên kết sang bảng
+  khác của cùng đơn vị; CSDL chặn dữ liệu sai, chú thích cột có dòng `luat:` cho trang (#663).
 
 ## [1.6.0] - 2026-12-07
 

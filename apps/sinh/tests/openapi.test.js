@@ -71,6 +71,11 @@ test('chú thích: bỏ phần Note PostgREST nối vào; dòng đầu là nhãn
       { label: 'Nội dung', en: 'Content', help: 'Ghi rõ sự việc.\nen: Thừa\nXem thêm en: mục 2' })
     const fkEn = "Phòng\nen: Department\n\nNote:\nThis is a Foreign Key to `phong.id`.<fk table='phong' column='id'/>"
     assert.deepEqual(note(fkEn), { label: 'Phòng', en: 'Department', help: '' })
+    // dòng luat:, duyet: của sinh_tao.tao (#663, #664) là JSON cho máy, không hiện thành gợi ý
+    assert.deepEqual(note('Số người\nen: People\nluat: {"toi_da": 500, "toi_thieu": 1}\nTính cả khách'),
+      { label: 'Số người', en: 'People', help: 'Tính cả khách' })
+    assert.deepEqual(note('Đi công tác\nduyet: {"buoc": [{"vai": "manager"}]}'),
+      { label: 'Đi công tác', en: '', help: '' })
   })
 
 test('menu: bảng có COMMENT ON TABLE (ở definitions hay paths), xếp theo tên; bảng không chú thích thì không', () => {

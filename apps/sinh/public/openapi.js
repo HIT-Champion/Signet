@@ -36,7 +36,8 @@ const WIDGET = {
 
 /**
  * Chú thích (COMMENT) của bảng hay cột, bỏ phần "Note: … <pk/> <fk …/>" PostgREST nối vào. Dòng đầu là nhãn tiếng
- * Việt, một dòng "en: …" là nhãn tiếng Anh (rỗng nếu không có), các dòng còn lại là gợi ý.
+ * Việt, một dòng "en: …" là nhãn tiếng Anh (rỗng nếu không có), các dòng còn lại là gợi ý. Dòng "luat: {…}", "duyet:
+ * {…}" (luật cột, bước duyệt do sinh_tao.tao ghi, #663, #664) là JSON cho máy, không vào gợi ý.
  */
 export function note(description) {
   const text = String(description ?? '').replace(/(?:^|\n\n)Note:\n[\s\S]*$/, '').replace(/<(?:pk|fk)\b[^>]*\/>/g, '')
@@ -45,7 +46,7 @@ export function note(description) {
   return {
     label: first.trim(),
     en: en === undefined ? '' : en.trim().slice(3).trim(),
-    help: rest.filter((line) => line !== en).join('\n').trim(),
+    help: rest.filter((line) => line !== en && !/^(?:luat|duyet):/.test(line.trim())).join('\n').trim(),
   }
 }
 
