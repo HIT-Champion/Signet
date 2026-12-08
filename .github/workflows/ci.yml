@@ -491,6 +491,12 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
+      # #659: danh sách của trang /sinh qua cổng, WAF bật, đúng các yêu cầu trang gửi: tìm trong cột chữ, hai trang theo
+      # Content-Range, lọc, xóa một dòng theo id; đơn vị khác không thấy, không xóa được; DELETE không bộ lọc bị chặn
+      - name: Tìm, lọc, phân trang, xóa dòng của trang /sinh (make demo-sinh)
+        if: matrix.phan == 'e2e'
+        run: make demo-sinh
+
       # Ứng dụng thứ hai trên lõi (docs/them-ung-dung.md): Không gian cá nhân P.A.R.A với client Keycloak riêng, SSO
       # với Văn phòng điện tử; tải lên qua svc-files (ClamAV), xếp, chuyển, tải về; người khác không với tới; sổ kiểm
       # toán của lõi ghi từng lần xếp, chuyển
