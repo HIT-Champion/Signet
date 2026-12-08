@@ -299,7 +299,7 @@ function exportOpenLineage() {
 
 <template>
   <div>
-    <PageHeader :title="t('lineage.title')" :subtitle="t('lineage.subtitle')">
+    <PageHeader :title="t('lineage.title')">
       <template v-if="allowed">
         <button class="btn-secondary" :disabled="!loaded" data-testid="lineage-export" @click="exportOpenLineage">
           {{ t('lineage.export') }}
@@ -315,7 +315,6 @@ function exportOpenLineage() {
         <div class="flex flex-wrap items-end justify-between gap-3">
           <div class="min-w-0 flex-1 basis-64">
             <h2 id="lineage-graph-title" class="moc-block-title">{{ t('lineage.graph') }}</h2>
-            <p class="moc-block-hint">{{ t('lineage.graphHint') }}</p>
           </div>
           <div class="min-w-0 max-w-full">
             <label for="lineage-chart" class="label">{{ t('lineage.chart') }}</label>

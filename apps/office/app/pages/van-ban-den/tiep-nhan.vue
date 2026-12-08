@@ -463,7 +463,7 @@ async function save(register: boolean) {
 
 <template>
   <div>
-    <PageHeader :title="t('receive.title')" :subtitle="t('receive.subtitle')" />
+    <PageHeader :title="t('receive.title')" />
 
     <!-- không tải được danh mục loại văn bản: báo ngay trên trang, thử lại tại chỗ -->
     <div v-if="initialFailure" class="moc-state mb-6" role="alert">

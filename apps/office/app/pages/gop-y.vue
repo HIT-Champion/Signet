@@ -75,7 +75,7 @@ function average(row: FeedbackSummaryRow | null) {
 
 <template>
   <div>
-    <PageHeader :title="t('feedback.pageTitle')" :subtitle="t('feedback.pageSubtitle')">
+    <PageHeader :title="t('feedback.pageTitle')">
       <button class="btn-secondary" :disabled="loading" @click="load">{{ t('app.refresh') }}</button>
     </PageHeader>
     <p v-if="failure" class="moc-state mb-6">{{ failure }}</p>

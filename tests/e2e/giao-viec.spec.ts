@@ -78,7 +78,7 @@ test('gợi ý giao việc: lãnh đạo thấy đơn vị chủ trì và căn c
   }
   const basis = evidence.first().getByRole('link')
   await expect(basis).toHaveAttribute('href', /^\/van-ban\/[0-9a-f-]{36}$/)
-  await expect(block).toContainText('Tác tử chỉ gợi ý, lãnh đạo quyết định.')
+  await expect(block).toContainText('Hệ thống chỉ gợi ý, lãnh đạo quyết định.')
   // chưa chọn phòng chủ trì: chưa có chip theo / khác gợi ý
   await expect(block.getByTestId('assign-suggest-match')).toHaveCount(0)
 

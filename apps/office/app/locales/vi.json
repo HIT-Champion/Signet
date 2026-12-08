@@ -140,7 +140,7 @@
       "done": "Đã xong",
       "all": "Tất cả"
     },
-    "overdueHint": "Văn bản chưa xong (kể cả chờ vào sổ, chờ chỉ đạo) đã qua hạn giải quyết, quá hạn lâu nhất ở trên. Ô Quá hạn ở trang Điều hành không tính văn bản hạn chế.",
+    "overdueHint": "Quá hạn lâu nhất ở trên.",
     "number": "Số đến",
     "symbol": "Số, ký hiệu",
     "issuer": "Cơ quan ban hành",
@@ -151,7 +151,6 @@
   },
   "receive": {
     "title": "Tiếp nhận văn bản đến",
-    "subtitle": "Tải bản điện tử lên, nhập thông tin trên văn bản rồi vào sổ.",
     "details": "Thông tin trên văn bản",
     "file": "Tệp văn bản",
     "drop": "Kéo thả tệp PDF hoặc ảnh vào đây, hoặc bấm để chọn",
@@ -192,7 +191,7 @@
       "cached": "kết quả lần đọc trước",
       "empty": "Không đọc được thông tin — nhập tay.",
       "restricted": "Văn bản hạn chế không đọc tự động.",
-      "confirmNote": "Các ô có nhãn Gợi ý do tác tử đọc văn bản điền sẵn. Đối chiếu với bản gốc trước khi lưu — bấm lưu là văn thư xác nhận.",
+      "confirmNote": "Ô có nhãn Gợi ý do hệ thống điền sẵn: đối chiếu với bản gốc trước khi lưu.",
       "offer": "Gợi ý: {value}",
       "use": "Dùng",
       "useFor": "Dùng gợi ý: {value}",
@@ -252,8 +251,8 @@
       "medium": "Gợi ý (chưa chắc)",
       "model": "Gợi ý của mô hình",
       "edited": "Đã sửa",
-      "hint": "Tác tử đọc văn bản điền sẵn ô này ({source}, {confidence}). Đối chiếu với bản gốc trước khi lưu.",
-      "editedHint": "Văn thư đã sửa. Tác tử đọc được: {value}",
+      "hint": "Hệ thống điền sẵn ({source}, {confidence}). Đối chiếu với bản gốc trước khi lưu.",
+      "editedHint": "Văn thư đã sửa. Hệ thống đọc được: {value}",
       "source": {
         "rule": "đọc theo quy tắc",
         "model": "do mô hình ngôn ngữ viết"
@@ -327,7 +326,7 @@
     "sealed": "Đã mã hóa",
     "sealedHint": "Tệp lưu mã hóa. Bản tải về có dấu tên người xem, mỗi lần mở đều ghi vào sổ kiểm toán",
     "viewers": "Người được xem",
-    "viewersHint": "Chỉ người tiếp nhận và người có tên dưới đây đọc được văn bản. Người phải làm bước tiếp theo được tự thêm; người được thêm vẫn cần quyền theo vai trò (phòng, việc được giao).",
+    "viewersHint": "Chỉ người tiếp nhận và người có tên dưới đây đọc được văn bản.",
     "viewersEmpty": "Chưa cấp cho ai.",
     "viewerPick": "Chọn người",
     "viewerAdd": "Cấp quyền xem",
@@ -352,8 +351,8 @@
       "sourceCode": "Mã xác thực của bên gửi",
       "hashMatch": "SHA-256 khớp bản phát hành",
       "hashMismatch": "SHA-256 KHÔNG khớp bản phát hành của bên gửi — báo quản trị hệ thống",
-      "fromHint": "Văn bản đi của đơn vị khác cùng dùng Signet, tự chuyển sang khi bên gửi phát hành. Tệp là bản sao của bản phát hành; mở trang xác thực để đối chiếu.",
-      "manualHint": "Văn thư đã tiếp nhận văn bản này từ bản giấy hoặc thư điện tử; bên gửi phát hành qua liên thông sau đó nên chỉ nối vào, tệp đính kèm là bản văn thư tải lên. Mở trang xác thực để đối chiếu với bản phát hành."
+      "fromHint": "Văn bản đi của đơn vị khác, tự chuyển sang khi bên gửi phát hành.",
+      "manualHint": "Văn thư đã vào sổ từ bản giấy hoặc thư điện tử; tệp đính kèm là bản văn thư tải lên."
     },
     "publicSource": {
       "label": "Nguồn công khai",
@@ -370,7 +369,6 @@
     "process": {
       "title": "Sơ đồ quy trình",
       "label": "Sơ đồ quy trình BPMN của văn bản này. Danh sách các bước ở ngay dưới sơ đồ.",
-      "hint": "Quy trình Flowable của văn bản: bước đã qua, bước đang chờ, nhánh đã đi, timer quá hạn đã bắn.",
       "loading": "Đang tải sơ đồ…",
       "none": "Văn bản này chưa có quy trình xử lý.",
       "done": "Đã qua",
@@ -448,7 +446,7 @@
   },
   "assist": {
     "title": "Hỏi đáp văn bản",
-    "intro": "Trợ lý chỉ tìm trong các văn bản bạn được xem; văn bản hạn chế không bao giờ được đưa vào. Mỗi ý có số ký hiệu và trang để bạn đối chiếu.",
+    "intro": "Trợ lý chỉ tìm trong văn bản bạn được xem, không dùng văn bản hạn chế.",
     "emptyTitle": "Bạn cần hỏi gì?",
     "suggestTitle": "Thử hỏi",
     "suggest": {
@@ -609,7 +607,7 @@
   "assign": {
     "suggest": {
       "title": "Gợi ý giao việc",
-      "searching": "Chưa có gợi ý giao việc — nếu tác tử đang bật, gợi ý thường tới sau vài giây…",
+      "searching": "Đang chờ gợi ý giao việc…",
       "unit": "Đơn vị chủ trì",
       "due": "Hạn đề xuất",
       "dueDays": "{date} ({n} ngày, như các văn bản tương tự)",
@@ -620,7 +618,7 @@
       "applyHint": "Chỉ điền sẵn đơn vị chủ trì và hạn vào form bên dưới, chưa giao việc.",
       "kept": "Theo gợi ý",
       "changed": "Khác gợi ý",
-      "note": "Tác tử chỉ gợi ý, lãnh đạo quyết định. Gợi ý đã ghi vào sổ kiểm toán.",
+      "note": "Hệ thống chỉ gợi ý, lãnh đạo quyết định.",
       "nothing": "Không có gợi ý giao việc: {reason}.",
       "nothingPlain": "Không có gợi ý giao việc.",
       "confidence": {
@@ -716,7 +714,6 @@
   "compose": {
     "title": "Soạn văn bản đi",
     "editTitle": "Sửa dự thảo",
-    "subtitle": "Nội dung được dựng thành PDF đúng thể thức NĐ 30/2020; số, ký hiệu và ngày ban hành do văn thư cấp khi phát hành.",
     "type": "Loại văn bản",
     "summary": "Trích yếu nội dung",
     "summaryHint": "10–500 ký tự. Công văn ghi theo dạng \"Về việc …\"",
@@ -740,12 +737,11 @@
     "restored": "Đã khôi phục phần đang soạn dở, chưa lưu.",
     "notEditable": "Dự thảo này không sửa được nữa: đã trình, hoặc không phải bạn soạn.",
     "units": "Gửi trong hệ thống",
-    "unitsHint": "Phát hành xong, văn bản tự chuyển tới văn thư các đơn vị được chọn, kèm bản PDF đã phát hành. Tích một đơn vị thì tên được thêm vào ô nơi nhận.",
+    "unitsHint": "Phát hành xong, văn bản tự chuyển tới văn thư các đơn vị được chọn.",
     "unitsRestricted": "Văn bản hạn chế không gửi liên thông trong hệ thống: tệp chỉ mở được ở đơn vị mình."
   },
   "verify": {
     "title": "Xác thực văn bản",
-    "subtitle": "Kiểm tra một văn bản do đơn vị dùng Signet phát hành có thật và còn nguyên vẹn hay không.",
     "code": "Mã xác thực",
     "codeHint": "10 ký tự in cạnh mã QR, ví dụ ABCDE-23456",
     "lookup": "Tra cứu",
@@ -779,7 +775,7 @@
     },
     "anchors": {
       "title": "Mốc neo sổ kiểm toán",
-      "text": "Hệ thống định kỳ chép mốc của sổ kiểm toán chuỗi băm ra ngoài máy chủ, mỗi mốc có chữ ký của két khóa. Ai cũng tự kiểm được chữ ký đó bằng khóa công khai này (OpenSSL 3), không cần tin máy chủ.",
+      "text": "Mốc của sổ kiểm toán được chép ra ngoài máy chủ và có chữ ký. Ai cũng tự kiểm được bằng khóa công khai này (OpenSSL 3).",
       "download": "Tải khóa công khai ký mốc neo",
       "fingerprint": "Vân tay SHA-256 (trường key trong tệp mốc)"
     },
@@ -789,7 +785,6 @@
   },
   "health": {
     "title": "Trạng thái hệ thống",
-    "subtitle": "Tình trạng vận hành các thành phần của Signet. Trang tự cập nhật, không cần đăng nhập.",
     "overall": {
       "ok": "Mọi thành phần hoạt động bình thường",
       "degraded": "Một số thành phần đang gặp sự cố",
@@ -849,10 +844,9 @@
     "rateLimited": "Tải trạng thái quá nhiều lần trong một phút, trang sẽ tự thử lại sau ít giây.",
     "unreachable": "Không tải được trạng thái: có thể cổng API đang gián đoạn. Trang sẽ tự thử lại.",
     "stale": "Đang hiện kết quả của lần tải trước.",
-    "note": "Trang chỉ cho biết tình trạng chung, không có tên máy, địa chỉ hay số liệu nghiệp vụ. Chỉ số chi tiết (lưu lượng, độ trễ của cổng API) xem ở bảng Grafana dành cho người vận hành.",
     "openData": {
       "title": "Nguồn dữ liệu công khai",
-      "hint": "Bản chụp dữ liệu từ nguồn công khai, kèm trong mã nguồn cùng URL, ngày lấy, căn cứ dùng lại và SHA-256 từng tệp. Hệ thống không gọi nguồn lúc chạy: nguồn ngừng hoạt động thì vẫn dùng bản chụp đã kiểm tra.",
+      "hint": "Bản chụp dữ liệu từ nguồn công khai, đã kiểm tra, kèm trong mã nguồn.",
       "state": {
         "ok": "Còn hạn",
         "stale": "Quá hạn",
@@ -922,10 +916,8 @@
   },
   "audit": {
     "title": "Sổ kiểm toán",
-    "subtitle": "Mọi thay đổi dữ liệu của đơn vị, nối thành chuỗi băm SHA-256: sửa hay xóa lén một dòng đều bị phát hiện.",
     "anchored": "Chuỗi đã được neo ra ngoài CSDL đến dòng #{id}, lúc {at}.",
     "notAnchored": "Chuỗi chưa được neo ra ngoài CSDL.",
-    "how": "Mỗi lần neo, hệ thống chép hash của dòng mới nhất ra kho lưu trữ khóa ghi, không ai xóa hay sửa được, kể cả quản trị. Quản trị máy chủ kiểm cả chuỗi bằng lệnh make audit.",
     "group": {
       "all": "Tất cả",
       "documents": "Văn bản",
@@ -1148,7 +1140,7 @@
       "director": "Lãnh đạo đơn vị",
       "tenant_admin": "Quản trị đơn vị"
     },
-    "agent": "{name} (tác tử)",
+    "agent": "{name} (tự động)",
     "agents": {
       "moc-doc-reader": "Trợ lý đọc văn bản",
       "moc-assistant": "Trợ lý hỏi đáp",
@@ -1180,7 +1172,6 @@
   },
   "register": {
     "title": "Sổ đăng ký văn bản",
-    "subtitle": "Đúng các cột của mẫu sổ (Nghị định 30/2020/NĐ-CP, Phụ lục IV). In ra giấy để ký nhận và đóng sổ cuối năm.",
     "year": "Năm",
     "yearOption": "Năm {year}",
     "book": {
@@ -1192,12 +1183,10 @@
     "none": "Sổ năm {year} chưa có văn bản nào.",
     "continuous": "Sổ liền số, từ số 01 đến số {last}.",
     "gaps": "Sổ thiếu dòng của số: {numbers}. Báo quản trị hệ thống trước khi in.",
-    "how": "Bấm vào một dòng để mở văn bản. Cột Ký nhận, Số lượng bản để trống, ghi tay trên bản in. Mỗi lần in được ghi vào sổ kiểm toán.",
     "masked": "{n} dòng là văn bản hạn chế bạn không được đọc: chỉ có số, ngày, số ký hiệu."
   },
   "cases": {
     "title": "Hồ sơ công việc",
-    "subtitle": "Tập hợp văn bản đã xử lý vào hồ sơ, đóng khi xong việc, nộp lưu vào kho lạnh khóa ghi; phòng đọc xem hồ sơ đã nộp lưu (NĐ 30/2020, Điều 28–31).",
     "create": "Lập hồ sơ",
     "creating": "Đang lập…",
     "created": "Đã lập hồ sơ {code}",
@@ -1240,7 +1229,7 @@
     "removeConfirm": "Bỏ văn bản này khỏi hồ sơ? Văn bản vẫn được giữ trong hệ thống.",
     "removed": "Đã bỏ văn bản khỏi hồ sơ",
     "add": "Thêm văn bản",
-    "addHint": "Văn bản đến đã xử lý xong, văn bản đi đã phát hành của phòng mình hoặc giao cho mình; không nhận văn bản hạn chế, văn bản đã thuộc hồ sơ khác.",
+    "addHint": "Văn bản đã xử lý xong hoặc đã phát hành; không nhận văn bản hạn chế.",
     "addOne": "Thêm vào hồ sơ",
     "added": "Đã thêm văn bản vào hồ sơ",
     "noCandidates": "Không còn văn bản nào đưa vào được.",
@@ -1254,10 +1243,9 @@
     "archiving": "Đang nộp lưu…",
     "archiveConfirm": "Nộp lưu hồ sơ {code} vào kho lạnh? Gói lưu trữ khóa ghi tới hết thời hạn bảo quản, không sửa, không xóa được; CSDL nghiệp vụ chỉ còn bản ghi rút gọn.",
     "archivedOk": "Đã nộp lưu hồ sơ {code}: {documents} văn bản, {files} tệp",
-    "archiveHint": "Lãnh đạo phòng nộp lưu hồ sơ đã đóng của phòng. Hồ sơ đã đóng chưa nộp lưu được hệ thống tự nộp lưu sau thời hạn cấu hình (mặc định 365 ngày).",
+    "archiveHint": "Hồ sơ đã đóng mà chưa nộp lưu sẽ được tự nộp lưu sau một thời hạn (mặc định 365 ngày).",
     "room": {
       "title": "Phòng đọc",
-      "subtitle": "Chỉ xem: gói đọc lại từ kho lạnh, so băm với CSDL trước khi hiện; tệp PDF có dấu tên bạn và giờ xem trên mọi trang; mỗi lần mở ghi vào sổ kiểm toán.",
       "loading": "Đang đọc gói từ kho lạnh…",
       "verified": "Manifest khớp băm ghi trong CSDL",
       "hidden": "Còn {n} văn bản trong gói bạn không có quyền đọc.",
@@ -1297,7 +1285,6 @@
   },
   "board": {
     "title": "Điều hành",
-    "subtitle": "Số liệu văn bản của đơn vị, tính lúc mở trang. Chỉ có số đếm; văn bản hạn chế chỉ có con số tổng, không chia theo trạng thái hay phòng.",
     "forbidden": "Chỉ lãnh đạo đơn vị xem được trang này.",
     "open": "Văn bản đến chưa xong",
     "openHint": "Chờ vào sổ, chờ chỉ đạo, đang xử lý",
@@ -1314,7 +1301,7 @@
     "noneDone": "Chưa có văn bản nào xử lý xong",
     "byStatus": "Văn bản đến theo trạng thái",
     "byDepartment": "Văn bản đến đang xử lý theo phòng chủ trì",
-    "departmentHint": "Chỉ tính văn bản đang xử lý. Văn bản quá hạn còn chờ vào sổ hay chờ chỉ đạo chỉ có ở ô Quá hạn phía trên, nên tổng cột Quá hạn có thể nhỏ hơn ô đó.",
+    "departmentHint": "Chỉ tính văn bản đang xử lý.",
     "processing": "Thời gian xử lý theo tháng xong",
     "outgoing": "Văn bản đi phát hành theo tháng",
     "inTime": "Trong hạn",
@@ -1341,7 +1328,7 @@
   },
   "periodClose": {
     "title": "Chốt kỳ số liệu",
-    "hint": "Chốt một tháng đã qua: số liệu được ghi một lần, không sửa, không xóa được; mã băm vào sổ kiểm toán. Văn bản đến chưa xong và quá hạn là số tại lúc chốt, không phải số cuối tháng: muốn sát số cuối kỳ thì chốt ngay đầu tháng sau.",
+    "hint": "Chốt một tháng đã qua: số liệu ghi một lần, không sửa, không xóa được.",
     "month": "Tháng cần chốt",
     "submit": "Chốt kỳ",
     "confirm": "Chốt số liệu tháng {month}? Sau khi chốt không sửa, không xóa được.",
@@ -1396,9 +1383,8 @@
     "sent": "Đã gửi góp ý. Cảm ơn bạn!",
     "mineLink": "Góp ý đã gửi",
     "pageTitle": "Góp ý",
-    "pageSubtitle": "Mức hài lòng 1–5 và vài dòng về Văn phòng điện tử, gửi bằng nút Góp ý trên thanh trên; màn hình đang dùng tự gắn kèm.",
     "summary": "Tổng hợp của đơn vị",
-    "sampleNote": "Đơn vị mẫu (make seed): góp ý ở đây là của người dùng thử hệ thống, không phải người dùng ở đơn vị thật.",
+    "sampleNote": "Đơn vị mẫu: góp ý ở đây là của người dùng thử.",
     "none": "Chưa có góp ý nào.",
     "average": "Điểm trung bình",
     "count": "Số góp ý",
@@ -1415,9 +1401,8 @@
   },
   "metrics": {
     "title": "Số đo",
-    "subtitle": "Số đo trước / sau theo đặc tả §8, tính từ dữ liệu của đơn vị lúc mở trang. Chỉ có số đếm và số giờ; văn bản hạn chế không tính.",
     "forbidden": "Chỉ lãnh đạo đơn vị xem được trang này.",
-    "sampleNote": "Số tính trên dữ liệu mẫu (make seed): kịch bản mẫu đi hết các bước trong vài giây, không phải nhịp làm việc thật.",
+    "sampleNote": "Số tính trên dữ liệu mẫu, không phải nhịp làm việc thật.",
     "table": "Bốn chỉ số của đặc tả §8",
     "indicator": "Chỉ số",
     "before": "Trước",
@@ -1485,7 +1470,6 @@
   },
   "monitor": {
     "title": "Giám sát quy trình",
-    "subtitle": "Mọi phiên quy trình Flowable của đơn vị: văn bản và đơn của các ứng dụng",
     "forbidden": "Chỉ lãnh đạo và quản trị đơn vị xem được trang này.",
     "filter": "Lọc theo trạng thái",
     "state": {
@@ -1530,14 +1514,12 @@
   "lineage": {
     "nav": "Phả hệ số liệu",
     "title": "Phả hệ số liệu",
-    "subtitle": "Biểu đồ nào của trang Điều hành lấy số từ khung nhìn nào, khung nhìn đọc bảng nào — tính từ catalog CSDL lúc mở trang, không khai tay — cùng lượt nộp lưu và lượt nạp dữ liệu công khai gần nhất. Chỉ có tên bảng, khung nhìn và cạnh, không có dữ liệu văn bản.",
     "source": "Nguồn số liệu",
     "sourceOf": "Nguồn số liệu: {chart}",
     "kpis": "Thẻ số liệu đầu trang",
     "chart": "Biểu đồ",
     "allCharts": "Mọi biểu đồ",
     "graph": "Đồ thị phả hệ",
-    "graphHint": "Dữ liệu chảy từ trái sang phải: nguồn công khai → lượt nạp → bảng; bảng → khung nhìn → biểu đồ; bảng → Parquet → gói lưu trữ. Nét đứt: bước cuối của nộp lưu ghi lại vào CSDL. Rê chuột lên một nút để xem tên đầy đủ.",
     "kind": {
       "chart": "Biểu đồ",
       "view": "Khung nhìn",
@@ -1654,7 +1636,6 @@
   },
   "hpdi": {
     "title": "Tự chẩn đoán H-P-D-I",
-    "subtitle": "Lãnh đạo tự đánh giá mức trưởng thành số của đơn vị theo bốn không gian: Con người, Quy trình, Dữ liệu, Trí tuệ.",
     "forbidden": "Chỉ lãnh đạo đơn vị và lãnh đạo phòng dùng được trang này.",
     "intro": "Mỗi câu có 5 mức: chọn mức mô tả đúng nhất điều đang thực sự diễn ra ở đơn vị, không phải điều mong muốn. Điểm của mỗi không gian là trung bình các câu của nó. Cạnh mỗi không gian là số liệu Signet đo được từ chính dữ liệu của đơn vị để đối chiếu.",
     "disclaimer": "Câu hỏi do đội Signet tự viết, dựa trên định nghĩa H-P-D-I của bài giới thiệu chủ đề OLP 2026 và giáo trình DX-OS (nguồn ở cuối trang). Đây là công cụ tự đánh giá, không phải bộ chỉ số chính thức của cơ quan nhà nước, không quy đổi sang điểm DTI.",
@@ -1766,13 +1747,12 @@
   "apps": {
     "nav": "Ứng dụng",
     "title": "Danh mục ứng dụng",
-    "subtitle": "Các ứng dụng chạy trên lõi Signet, dùng chung một lần đăng nhập",
     "builtinTitle": "Có sẵn trong lõi",
     "builtinHint": "Cài cùng lõi, cùng phiên bản với lõi.",
     "installedTitle": "Cài bằng manifest",
-    "installedHint": "Quản trị hệ thống cắm thêm bằng lệnh moc app install, không sửa mã của lõi.",
+    "installedHint": "Cài thêm sau, không sửa mã của lõi.",
     "removedTitle": "Đã gỡ",
-    "removedHint": "Lệnh moc app remove đã gỡ đường dẫn, đăng nhập và container; dữ liệu của ứng dụng vẫn giữ.",
+    "removedHint": "Đã gỡ; dữ liệu của ứng dụng vẫn giữ.",
     "none": {
       "builtin": "Không có ứng dụng có sẵn.",
       "installed": "Chưa có ứng dụng nào cài bằng manifest.",
@@ -1812,7 +1792,6 @@
   },
   "formBuilder": {
     "title": "Dựng form",
-    "subtitle": "Khai các trường, xem trước rồi tải tệp JSON Schema về đặt vào thư mục forms/ của ứng dụng. Form chỉ vào hệ thống khi cài ứng dụng bằng moc app install.",
     "open": "Dựng form",
     "back": "Danh mục ứng dụng",
     "onlyAdmin": "Chỉ quản trị đơn vị dùng trang này.",
@@ -1918,7 +1897,6 @@
   },
   "sensors": {
     "title": "Sơ đồ cảm biến kho",
-    "subtitle": "Nhiệt độ mới nhất của từng phòng trong kho lưu trữ so với ngưỡng cảnh báo, kèm cờ chất lượng dữ liệu cảm biến. Trang tự cập nhật 30 giây một lần.",
     "forbidden": "Trang này dành cho văn thư, chuyên viên, lãnh đạo phòng và lãnh đạo đơn vị.",
     "off": "Chưa bật cảm biến",
     "offHint": {
@@ -2223,7 +2201,6 @@
   },
   "opsAlerts": {
     "title": "Cảnh báo vận hành",
-    "subtitle": "Ai trong đơn vị nhận cảnh báo của hệ thống, đơn vị tạm không nhận một cảnh báo khi đã biết sự cố",
     "recipients": "Người nhận cảnh báo",
     "recipientsDefault": "Chưa chọn ai: mọi quản trị đơn vị nhận cảnh báo ở chuông thông báo (và email, Zalo… nếu bản cài đã bật).",
     "recipientsChosen": "Chỉ những người dưới đây nhận cảnh báo; bỏ hết thì mọi quản trị đơn vị nhận như mặc định.",
@@ -2233,7 +2210,7 @@
     "remove": "Bỏ",
     "removeLabel": "Bỏ {name} khỏi người nhận cảnh báo",
     "mutes": "Tắt tạm cảnh báo",
-    "mutesHint": "Chỉ đơn vị mình không nhận thông báo của cảnh báo đó, tự hết khi tới giờ; đơn vị khác và người vận hành vẫn nhận. Hai cảnh báo về đường gửi cảnh báo (AlertDeliveryFailing, AlertmanagerDown) không tắt được.",
+    "mutesHint": "Chỉ đơn vị mình tạm không nhận, tự hết khi tới giờ.",
     "alertname": "Cảnh báo (tên luật)",
     "duration": "Tắt trong",
     "hours": "{n} giờ",
@@ -2251,7 +2228,6 @@
   },
   "unitAi": {
     "title": "Mô hình AI của đơn vị",
-    "subtitle": "Đặt mô hình ngôn ngữ riêng (API tương thích OpenAI) cho trợ lý Hỏi đáp của đơn vị.",
     "open": "Mô hình AI",
     "denied": "Chỉ quản trị đơn vị được đặt mô hình AI cho đơn vị.",
     "off": "Máy chủ chưa cho đơn vị tự đặt mô hình AI (người vận hành bật MOC_ASK_UNIT_API).",

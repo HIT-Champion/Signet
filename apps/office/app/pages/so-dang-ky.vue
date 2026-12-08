@@ -95,7 +95,7 @@ async function print() {
 
 <template>
   <div>
-    <PageHeader :title="t('register.title')" :subtitle="t('register.subtitle')">
+    <PageHeader :title="t('register.title')">
       <label class="sr-only" for="register-year">{{ t('register.year') }}</label>
       <select id="register-year" class="input w-28" :value="year" @change="pick({ nam: ($event.target as HTMLSelectElement).value })">
         <option v-for="y in years" :key="y" :value="y">{{ t('register.yearOption', { year: y }) }}</option>
@@ -143,10 +143,7 @@ async function print() {
           <p v-else class="font-semibold text-stone-900">
             {{ t('register.continuous', { last: String(data.last_number).padStart(2, '0') }) }}
           </p>
-          <p class="mt-1 text-stone-600">
-            {{ t('register.how') }}
-            <template v-if="masked"> {{ t('register.masked', { n: masked }) }}</template>
-          </p>
+          <p v-if="masked" class="mt-1 text-stone-600">{{ t('register.masked', { n: masked }) }}</p>
         </div>
       </div>
 

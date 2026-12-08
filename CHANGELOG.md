@@ -47,6 +47,8 @@ Mỗi thay đổi một dòng, kèm số issue hoặc PR trên GitHub; chi tiế
   thì tô nhánh đã rẽ và bước đang chờ; quản trị đơn vị được xem (#603).
 - Mô hình riêng của đơn vị: sổ kiểm toán ghi cùng giao dịch với cấu hình, client cũ đóng sau khi lượt đang chạy
   xong, chặn IPv4 nội bộ qua NAT64, màn Sổ kiểm toán hiện `model_host` của câu trả lời (#658).
+- Văn phòng bỏ phụ đề, đoạn giải thích dưới tiêu đề trang; gợi ý dài rút còn một câu, bỏ chữ nội bộ ("tác tử",
+  `make seed`, `moc app install`, Flowable) khỏi màn hình (#661).
 
 ## [1.6.0] - 2026-12-07
 

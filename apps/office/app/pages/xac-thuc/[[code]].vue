@@ -164,7 +164,7 @@ onMounted(async () => {
 
 <template>
   <div>
-    <PageHeader :title="t('verify.title')" :subtitle="t('verify.subtitle')" />
+    <PageHeader :title="t('verify.title')" />
 
     <div class="moc-stack">
       <form class="moc-block flex flex-wrap items-end gap-3" @submit.prevent="submitCode">

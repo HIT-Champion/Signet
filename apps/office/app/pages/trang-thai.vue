@@ -83,7 +83,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div>
-    <PageHeader :title="t('health.title')" :subtitle="t('health.subtitle')">
+    <PageHeader :title="t('health.title')">
       <button class="btn-secondary" :disabled="loading" @click="load">{{ t('app.refresh') }}</button>
     </PageHeader>
 
@@ -228,7 +228,6 @@ onBeforeUnmount(() => {
         </ul>
       </section>
 
-      <p class="text-[13px] text-stone-500">{{ t('health.note') }}</p>
     </div>
   </div>
 </template>

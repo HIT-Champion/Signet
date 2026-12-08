@@ -127,7 +127,7 @@ async function create() {
 
 <template>
   <div>
-    <PageHeader :title="t('cases.title')" :subtitle="t('cases.subtitle')">
+    <PageHeader :title="t('cases.title')">
       <button
         v-if="canCreate(viewer) && !creating" class="btn-primary" data-testid="case-file-new"
         @click="creating = true"

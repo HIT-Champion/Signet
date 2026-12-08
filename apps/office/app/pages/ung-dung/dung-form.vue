@@ -232,7 +232,7 @@ watch([file, locale, preview], render, { flush: 'post' })
       </svg>
       {{ t('formBuilder.back') }}
     </NuxtLink>
-    <PageHeader :title="t('formBuilder.title')" :subtitle="t('formBuilder.subtitle')" />
+    <PageHeader :title="t('formBuilder.title')" />
     <p v-if="!allowed" class="moc-state" data-testid="form-builder-denied">{{ t('formBuilder.onlyAdmin') }}</p>
 
     <div v-else class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,27rem)] xl:items-start">

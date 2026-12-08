@@ -223,7 +223,7 @@ test('khóa ngôn ngữ của hợp đồng có ở vi.json và en.json, chữ t
   assert.equal(tVi('assign.suggest.confidence.high'), 'Tin cậy cao')
   assert.equal(tVi('audit.agents.moc-assigner'), 'Tác tử gợi ý giao việc')
   assert.equal(tVi('audit.action.assignment.suggested'), 'Gợi ý giao việc')
-  assert.equal(tVi('assign.suggest.note'), 'Tác tử chỉ gợi ý, lãnh đạo quyết định. Gợi ý đã ghi vào sổ kiểm toán.')
+  assert.equal(tVi('assign.suggest.note'), 'Hệ thống chỉ gợi ý, lãnh đạo quyết định.')
   // hạn đề xuất, căn cứ; bản en có số ít / số nhiều
   assert.equal(tVi('assign.suggest.dueDays', { date: '05/11/2026', n: 10 }, 10), '05/11/2026 (10 ngày, như các văn bản tương tự)')
   assert.equal(tVi('assign.suggest.evidence', { n: 4 }, 4), 'Căn cứ: 4 văn bản tương tự đã giao')

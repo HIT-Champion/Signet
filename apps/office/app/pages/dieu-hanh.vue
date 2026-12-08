@@ -240,7 +240,7 @@ const outgoingChart = computed(() => ({
 
 <template>
   <div>
-    <PageHeader :title="t('board.title')" :subtitle="t('board.subtitle')">
+    <PageHeader :title="t('board.title')">
       <template v-if="allowed">
         <label class="sr-only" for="board-period">{{ t('board.period') }}</label>
         <select
