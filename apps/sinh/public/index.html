@@ -64,10 +64,35 @@
         <p id="mo-ta-bang" class="hint" hidden></p>
         <h2 data-i18n="create.heading">Thêm mới</h2>
         <div id="form-moi" class="khung-form"></div>
-        <h2 data-i18n="list.heading">Danh sách</h2>
+        <h2 id="tieu-de-ds" tabindex="-1" data-i18n="list.heading">Danh sách</h2>
+        <!-- tìm, lọc (#659): app.js ẩn ô nào bảng không có cột dùng được -->
+        <form id="loc" class="loc" role="search" hidden>
+          <div id="o-tim" class="o-loc">
+            <label for="tim" data-i18n="search.label">Tìm trong các cột chữ</label>
+            <input id="tim" type="search" autocomplete="off">
+          </div>
+          <div id="o-cot" class="o-loc">
+            <label for="loc-cot" data-i18n="filter.column">Lọc theo cột</label>
+            <select id="loc-cot"><option value="" data-i18n="filter.none">— Không lọc —</option></select>
+          </div>
+          <div id="o-gia-tri" class="o-loc">
+            <label for="loc-gia-tri" data-i18n="filter.value">Bằng giá trị</label>
+            <input id="loc-gia-tri" list="goi-y-loc" autocomplete="off" disabled>
+            <datalist id="goi-y-loc"></datalist>
+          </div>
+          <button type="submit" class="sf-submit" data-i18n="filter.apply">Tìm, lọc</button>
+          <button id="bo-loc" type="button" class="btn ghost" data-i18n="filter.clear">Bỏ tìm, lọc</button>
+        </form>
+        <p id="khong-xoa" class="hint" data-i18n="list.noDelete" hidden>Bảng này không có khóa chính là cột id kiểu số
+          nên trang không xóa dòng (trang chỉ xóa đúng một dòng theo id). Cần xóa thì nhờ người vận hành xóa trong
+          Studio.</p>
         <p id="khong-co-dong" class="empty" data-i18n="list.empty" hidden>Chưa có dòng nào.</p>
         <p id="dem-dong" class="gio" hidden></p>
         <ul id="danh-sach" class="danh-sach"></ul>
+        <nav id="trang" class="trang" aria-label="Phân trang" data-i18n-aria-label="list.paging" hidden>
+          <button id="trang-truoc" type="button" class="btn ghost" data-i18n="list.prev">Trang trước</button>
+          <button id="trang-sau" type="button" class="btn ghost" data-i18n="list.next">Trang sau</button>
+        </nav>
       </section>
     </div>
   </main>

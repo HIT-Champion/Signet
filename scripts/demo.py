@@ -119,7 +119,8 @@ hệ thống đang chạy (cần make seed trước). Chỉ dùng thư viện ch
         BPMN, form của ứng dụng lên động cơ quy trình của lõi; bản có scriptTask bị từ chối trước khi đổi gì; nhân viên
         gửi đơn qua API chung bằng token app-nghi-phep (dữ liệu sai → 422 đúng mã từng trường); chỉ trưởng phòng cùng
         phòng thấy và duyệt được; token của client khác → 403; hộp việc Văn phòng điện tử không lẫn việc nghỉ phép;
-        duyệt → đơn kết thúc với quyết định đồng ý; cài lại không đổi gì; gỡ giữ lịch sử đơn. (make demo-quy-trinh)
+        duyệt → đơn kết thúc với quyết định đồng ý; cài lại không đổi gì; gỡ giữ lịch sử đơn, gỡ với --purge-workflow
+        xóa hẳn quy trình, đơn, lịch sử trong Flowable. (make demo-quy-trinh)
     python3 scripts/demo.py lich-giang
         Ứng dụng ngành (Tầng 3) Đổi, bù lịch giảng (apps/lich-giang), cùng cơ chế với quy-trinh, hai cấp duyệt: cài một
         lệnh; giảng viên gửi đề nghị (ngày dạy mới đã qua → 422 x-moc-date); trưởng Bộ môn KTPM thấy, phòng khác và
@@ -134,6 +135,14 @@ hệ thống đang chạy (cần make seed trước). Chỉ dùng thư viện ch
         ai nhận; văn thư không tắt được), gỡ thì cảnh báo tới chuông, sổ kiểm toán có hai dòng; gọi svc-workflow bằng
         token sai → 401; dịch vụ ngoài mạng alerts không tới được API của Alertmanager. Cuối màn bỏ người nhận vừa
         chọn, thông báo của màn đánh dấu đã đọc. (make demo-canh-bao)
+    python3 scripts/demo.py sinh
+        Danh sách của trang /sinh (#659, F1.11; cần make seed, WAF bật): trên bảng mẫu Quản lý yêu cầu, gửi đúng các
+        yêu cầu trang gửi qua cổng — văn thư CNTT thêm 52 dòng có dấu riêng; tìm dấu đó trong các cột chữ ra đủ hai
+        trang 50 + 2 dòng, tổng theo Content-Range, không dòng nào lặp hay sót, không lẫn dòng của Trường Kinh tế;
+        dấu phẩy, ngoặc, nháy kép trong ô tìm không lỗi, không chèn được điều kiện; lọc theo trạng thái cùng ô tìm;
+        xóa một dòng bằng DELETE ?id=eq.<id>, văn thư KT xóa dòng của CNTT thì không dòng nào mất; DELETE không bộ
+        lọc bị cổng chặn 403 (thử trên tên bảng không có, cổng để lọt thì PostgREST chỉ trả 404); cuối màn xóa hết dòng
+        đã thêm. (make demo-sinh)
 
 Thoát 0 khi màn chạy đúng như kịch bản, 1 khi có bước sai (in rõ bước nào).
 """
@@ -4708,6 +4717,21 @@ def qt_history() -> int:
     return int(flowable_sql(f"select count(*) from act_hi_procinst where proc_def_id_ like '{QT_PROCESS}:%'") or 0)
 
 
+def qt_left(pids: list[str]) -> dict[str, int]:
+    """Phần của nghi-phep còn trong CSDL Flowable (deployment, định nghĩa, phiên, việc, lịch sử, biến của các đơn pids):
+    bảng → số dòng, chỉ bảng còn dòng."""
+    ids = ",".join(f"'{p}'" for p in pids if re.fullmatch(r"[A-Za-z0-9.:-]{1,64}", p or "")) or "''"
+    # đơn đang dở lúc gỡ bị tạm dừng: timer của nó nằm ở act_ru_suspended_job
+    tables = ("act_ru_execution", "act_ru_task", "act_ru_timer_job", "act_ru_suspended_job", "act_hi_procinst",
+              "act_hi_taskinst", "act_hi_actinst")
+    where = {"act_re_deployment": f"name_ like 'app/{QT_NAME}@%'", "act_re_procdef": f"key_ like '{QT_NAME}.%'",
+             **{t: f"proc_def_id_ like '{QT_NAME}.%'" for t in tables},
+             **{t: f"proc_inst_id_ in ({ids})" for t in ("act_ru_variable", "act_hi_varinst")}}
+    out = flowable_sql(" union all ".join(f"select '{t}', count(*) from {t} where {w}" for t, w in where.items()))
+    counts = {t: int(n) for t, n in (line.split("|") for line in out.splitlines() if "|" in line)}
+    return {t: n for t, n in counts.items() if n}
+
+
 def quy_trinh() -> None:
     import tempfile
 
@@ -4851,7 +4875,10 @@ def quy_trinh() -> None:
         raise DemoFailed("cài lại phải giữ nguyên container, .moc-apps/, client và số phiên bản quy trình:\n" + out)
     ok(f"cùng container, .moc-apps/ không đổi một byte, client đã có, {QT_PROCESS} vẫn {versions} phiên bản")
 
-    say(9, f"moc app remove {QT_NAME}: trang, client, container mất; lịch sử đơn còn")
+    say(9, f"moc app remove {QT_NAME}: trang, client, container mất; lịch sử đơn còn; --purge-workflow xóa hẳn")
+    # một đơn còn chờ duyệt lúc gỡ: gỡ tạm dừng nó, --purge-workflow xóa cả nó (#325)
+    pid3 = (qt_ok(staff, "POST", f"/processes/{QT_PROCESS}", leave_request(today, f"{tag}-go"), want=201)
+            or {}).get("id")
     history = qt_history()
     print("\n".join(f"   {ln}" for ln in moc_app("remove", QT_NAME).strip().splitlines()))
     _, _, body = request("GET", f"{PUBLIC_URL}{QT_PATH}")
@@ -4865,6 +4892,13 @@ def quy_trinh() -> None:
         raise DemoFailed(f"gỡ ứng dụng không được xóa lịch sử đơn ({history} → {qt_history()})")
     ok(f"{QT_PATH} không còn là Đơn nghỉ phép, API trả {status}; không container, client; lịch sử Flowable còn "
        f"{history} đơn")
+    print("\n".join(f"   {ln}" for ln in moc_app("remove", QT_NAME, "--purge-workflow").strip().splitlines()))
+    left = qt_left([pid, pid2, pid3])
+    if left or qt_history():
+        raise DemoFailed(f"--purge-workflow phải xóa hết quy trình, đơn, lịch sử của {QT_NAME} trong Flowable: "
+                         f"còn {left}, {qt_history()} đơn")
+    ok(f"moc app remove {QT_NAME} --purge-workflow: {history} đơn (cả đơn {pid3} đang dở), việc, biến, lịch sử, "
+       "định nghĩa, deployment không còn trong Flowable")
 
     say(10, "Tệp của lõi không đổi: git status trước và sau giống hệt")
     git_after = git_state()
@@ -5011,12 +5045,163 @@ def lich_giang() -> None:
        + ("không tệp nào được theo dõi trong git đổi" if git_before is not None else "bản cài: bỏ qua so git"))
 
 
+# --- Danh sách của trang /sinh (#659) ---
+
+SINH_TABLE = "yeu_cau"                   # bảng mẫu Quản lý yêu cầu của make seed (seed/sinh.sql): id bigint identity
+SINH_TEXT = ("tieu_de", "noi_dung")      # cột chữ của bảng đó, như textColumns() của apps/sinh/public/openapi.js
+SINH_PAGE = 50                           # PAGE của apps/sinh/public/rest.js
+SINH_ROWS = SINH_PAGE + 2                # hai trang: 50 rồi 2 dòng
+
+
+def sinh_rows(table: str, *, key: str | None = None, offset: int = 0, cot: str = "", gia_tri: str = "", q: str = "",
+              tim: tuple[str, ...] = ()) -> str:
+    """Đường một trang danh sách mà trang /sinh gửi: bản Python của duong.rows trong apps/sinh/public/rest.js
+    (scripts/tests/test_demo_sinh.py chạy cả hai, so từng ký tự)."""
+    enc = functools.partial(quote, safe="!'()*")      # như encodeURIComponent
+    order = f"created_at.desc,{enc(key)}.desc" if key else "created_at.desc"
+    path = f"/{enc(table)}?order={order}&limit={SINH_PAGE}&offset={offset}"
+    if cot and gia_tri.strip():
+        path += f"&{enc(cot)}=eq.{enc(gia_tri.strip())}"
+    word = re.sub(r'[,()"\\{}]', "*", q.strip())
+    if word and tim:
+        path += "&or=" + enc("(" + ",".join(f"{c}.ilike.*{word}*" for c in tim) + ")")
+    return path
+
+
+def sinh_call(token: str, method: str, path: str, body: Any = None) -> tuple[int, Any, int | None]:
+    """Gọi /rest/v1 qua cổng với header như trang /sinh (yeuCau của rest.js) → (mã, thân JSON — None khi không phải
+    JSON, vd trang chặn của WAF —, tổng số dòng theo Content-Range)."""
+    headers = {"Authorization": f"Bearer {token}", "Accept": "application/json"}
+    if body is not None or method == "DELETE":
+        headers["Prefer"] = "return=representation"
+    elif "limit=" in path:
+        headers["Prefer"] = "count=exact"
+    if body is not None:
+        headers["Content-Type"] = "application/json"
+    data = None if body is None else json.dumps(body).encode()
+    try:
+        status, got, raw = request(method, f"{PUBLIC_URL}/rest/v1{path}", data=data, headers=headers)
+    except HTTPError as exc:
+        status, got, raw = exc.status, {}, exc.body.encode()
+    try:
+        parsed = json.loads(raw) if raw else None
+    except ValueError:
+        parsed = None
+    total = re.search(r"/(\d+)$", {k.lower(): v for k, v in got.items()}.get("content-range", ""))
+    return status, parsed, int(total.group(1)) if total else None
+
+
+def sinh() -> None:
+    if ENV.get("MOC_WAF", "On") != "On":
+        raise DemoFailed("màn cần WAF bật (MOC_WAF=On) như bản thật: bước 6 kiểm cổng chặn lệnh xóa không bộ lọc")
+    clerk, other = user_token("vanthu"), user_token("vanthukt")
+    t, mark = SINH_TABLE, f"demo659{uuid.uuid4().hex[:6]}"
+    page = {"key": "id", "tim": SINH_TEXT}
+
+    say(1, f"Bảng mẫu {t} của make seed: khóa chính id số nguyên, nên trang /sinh có nút Xóa")
+    status, spec, _ = sinh_call(clerk, "GET", "/")
+    col = (((spec or {}).get("definitions") or {}).get(t) or {}).get("properties", {}).get("id", {})
+    if status != 200 or col.get("type") != "integer" or "<pk/>" not in str(col.get("description")):
+        raise DemoFailed(f"GET /rest/v1/ → {status}; {t}.id phải là khóa chính số nguyên (đã make seed?): {col}")
+    ok(f"GET /rest/v1/ → 200; {t}.id kiểu {col.get('format')}, khóa chính")
+
+    mine: list[int] = []
+    theirs: list[int] = []
+    try:
+        say(2, f"Văn thư CNTT thêm {SINH_ROWS} dòng có dấu {mark} trong một lần POST; văn thư KT thêm 1 dòng cùng dấu")
+        rows = [{"tieu_de": f"{mark} yêu cầu {i:02d}", "noi_dung": None, "trang_thai": "xong" if i % 4 == 0 else "mới"}
+                for i in range(SINH_ROWS - 2)]
+        rows += [{"tieu_de": "Dấu chỉ nằm trong nội dung", "noi_dung": f"Xem {mark} ở đây", "trang_thai": "mới"},
+                 {"tieu_de": f"{mark} Phòng 204, tầng 2 (khu A)", "noi_dung": None, "trang_thai": "mới"}]
+        status, body, _ = sinh_call(clerk, "POST", f"/{t}", rows)
+        if status != 201 or not isinstance(body, list) or len(body) != SINH_ROWS:
+            raise DemoFailed(f"CNTT POST /{t}: {status} {str(body)[:300]}")
+        mine = [r["id"] for r in body]
+        room = next(r["id"] for r in body if "Phòng 204" in r["tieu_de"])
+        status, body, _ = sinh_call(other, "POST", f"/{t}", {"tieu_de": f"{mark} của Trường Kinh tế"})
+        if status != 201 or not isinstance(body, list) or len(body) != 1:
+            raise DemoFailed(f"KT POST /{t}: {status} {str(body)[:300]}")
+        theirs = [body[0]["id"]]
+        ok(f"201: CNTT {len(mine)} dòng, KT 1 dòng")
+
+        say(3, f"Tìm {mark} trong {', '.join(SINH_TEXT)}, mỗi trang {SINH_PAGE} dòng, mới nhất trước")
+        seen: list[dict[str, Any]] = []
+        for offset, want in ((0, SINH_PAGE), (SINH_PAGE, SINH_ROWS - SINH_PAGE)):
+            path = sinh_rows(t, offset=offset, q=mark, **page)
+            status, body, total = sinh_call(clerk, "GET", path)
+            # PostgREST trả 206 khi count=exact mà trang chỉ chứa một phần các dòng khớp
+            if status not in (200, 206) or not isinstance(body, list) or len(body) != want or total != SINH_ROWS:
+                raise DemoFailed(f"GET {path} → {status}, {len(body or [])} dòng, tổng {total}; cần 200/206, {want} "
+                                 f"dòng, tổng {SINH_ROWS}")
+            seen += body
+            ok(f"offset={offset}: {len(body)} dòng, Content-Range tổng {total}")
+        keys = [(r["created_at"], r["id"]) for r in seen]
+        if sorted(r["id"] for r in seen) != sorted(mine) or keys != sorted(keys, reverse=True):
+            raise DemoFailed("hai trang phải có đủ các dòng của CNTT, mỗi dòng một lần, mới nhất trước")
+        ok("hai trang đủ các dòng, không lặp, không sót (cùng created_at thì xếp theo id), có cả dòng chỉ có dấu ở "
+           "nội dung; dòng của KT không lẫn vào")
+        status, body, total = sinh_call(other, "GET", sinh_rows(t, q=mark, **page))
+        if status != 200 or [r["id"] for r in body or []] != theirs or total != 1:
+            raise DemoFailed(f"KT tìm {mark}: {status}, tổng {total}; cần đúng dòng của KT")
+        ok("KT tìm cùng dấu: chỉ thấy 1 dòng của mình (RLS theo đơn vị)")
+
+        say(4, "Dấu phẩy, ngoặc, nháy kép trong ô tìm: không lỗi cú pháp, không chèn được điều kiện")
+        for q, want in ((f"{mark} Phòng 204, tầng 2 (khu A)", [room]), (f'{mark}",tieu_de.not.is.null)', [])):
+            path = sinh_rows(t, q=q, **page)
+            status, body, _ = sinh_call(clerk, "GET", path)
+            if status != 200 or [r["id"] for r in body or []] != want:
+                raise DemoFailed(f"tìm {q!r}: GET {path} → {status} {str(body)[:200]}; cần 200, id {want}")
+            ok(f"tìm {q!r}: 200, {len(body)} dòng")
+
+        say(5, "Lọc trạng thái = xong cùng ô tìm")
+        want = sorted(r["id"] for r in seen if r["trang_thai"] == "xong")
+        path = sinh_rows(t, q=mark, cot="trang_thai", gia_tri="xong", **page)
+        status, body, total = sinh_call(clerk, "GET", path)
+        if status != 200 or sorted(r["id"] for r in body or []) != want or total != len(want):
+            raise DemoFailed(f"GET {path} → {status}, tổng {total}; cần {len(want)} dòng xong")
+        ok(f"{len(want)} dòng xong, đúng các dòng đã thêm với trạng thái đó")
+
+        say(6, "Xóa: một dòng theo id; đơn vị khác không xóa được; DELETE không bộ lọc bị cổng chặn")
+        status, body, _ = sinh_call(other, "DELETE", f"/{t}?id=eq.{room}")
+        still = sinh_call(clerk, "GET", f"/{t}?id=eq.{room}&select=id")[1]
+        if status != 200 or body != [] or still != [{"id": room}]:
+            raise DemoFailed(f"KT xóa dòng {room} của CNTT: {status} {body}, dòng còn {still}; cần 200 [] và dòng còn")
+        ok(f"KT DELETE ?id=eq.{room} (dòng của CNTT): 200 [], dòng vẫn còn")
+        status, body, _ = sinh_call(clerk, "DELETE", f"/{t}?id=eq.{room}")
+        if status != 200 or [r["id"] for r in body or []] != [room]:
+            raise DemoFailed(f"CNTT DELETE ?id=eq.{room}: {status} {str(body)[:200]}; cần 200 và đúng dòng đó")
+        mine.remove(room)
+        total = sinh_call(clerk, "GET", sinh_rows(t, q=mark, **page))[2]
+        if total != SINH_ROWS - 1:
+            raise DemoFailed(f"sau khi xóa, tìm {mark} còn tổng {total}; cần {SINH_ROWS - 1}")
+        ok(f"CNTT DELETE ?id=eq.{room}: 200, trả lại đúng dòng đó; tìm lại còn {total} dòng")
+        # bảng không có thật: cổng để lọt thì PostgREST chỉ trả 404, không dòng nào mất
+        ghost = f"/khong_co_{uuid.uuid4().hex[:6]}"
+        for query in ("", "?order=id&limit=1"):
+            status, body, _ = sinh_call(clerk, "DELETE", ghost + query)
+            if status != 403 or body is not None:
+                raise DemoFailed(f"DELETE {ghost}{query} → {status} {str(body)[:200]}; cần 403 của WAF (không JSON)")
+            ok(f"DELETE {ghost}{query}: 403 từ WAF (luật 10092), không tới PostgREST")
+    finally:
+        for token, ids in ((clerk, mine), (other, theirs)):
+            if ids:
+                sinh_call(token, "DELETE", f"/{t}?id=in.({','.join(map(str, ids))})")
+
+    say(7, "Dọn: các dòng màn đã thêm đã xóa hết")
+    for who, token in (("CNTT", clerk), ("KT", other)):
+        status, _, total = sinh_call(token, "GET", sinh_rows(t, q=mark, **page))
+        if status != 200 or total != 0:
+            raise DemoFailed(f"{who} tìm {mark} sau khi dọn: {status}, tổng {total}; cần 0")
+    ok(f"tìm {mark}: 0 dòng ở cả hai đơn vị")
+
+
 DEMOS = {"nong-lanh": nong_lanh, "kiem-dich": kiem_dich, "han-che": han_che, "ket-bi-mat": ket_bi_mat,
          "tu-phuc-hoi": tu_phuc_hoi, "pha-he": pha_he, "it-ot": it_ot, "lien-thong": lien_thong,
          "doc-van-ban": doc_van_ban, "do-doc-van-ban": do_doc_van_ban, "hoi-dap": hoi_dap, "do-hoi-dap": do_hoi_dap,
          "giao-viec": giao_viec, "do-giao-viec": do_giao_viec, "ky-so": ky_so, "che-pii": che_pii,
          "do-so-lieu-sau": do_so_lieu_sau, "nap-lo": nap_lo, "log-tap-trung": log_tap_trung,
-         "cai-ung-dung": cai_ung_dung, "quy-trinh": quy_trinh, "lich-giang": lich_giang, "canh-bao": canh_bao}
+         "cai-ung-dung": cai_ung_dung, "quy-trinh": quy_trinh, "lich-giang": lich_giang, "canh-bao": canh_bao,
+         "sinh": sinh}
 
 
 def main(argv: list[str] | None = None) -> int:

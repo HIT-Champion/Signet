@@ -341,7 +341,7 @@ demo-ca-nhan: $(ENV_FILE) ## Ứng dụng thứ hai trên lõi (docs/them-ung-du
 demo-tat-van-phong: $(ENV_FILE) ## Tắt phần Văn phòng điện tử (MOC_OFFICE_ENABLED=false) trong svc-files, svc-workflow: route, Action của Văn phòng không còn; phần lõi của make smoke và make demo-ca-nhan vẫn đạt; xong thì bật lại (#302)
 	@python3 scripts/demo_tat_van_phong.py
 
-.PHONY: app-install app-list app-remove demo-cai-ung-dung demo-quy-trinh
+.PHONY: app-install app-list app-remove demo-cai-ung-dung demo-quy-trinh demo-sinh
 
 app-install: env-ready ## Cắm ứng dụng bằng manifest, không sửa lõi: make app-install APP=apps/bang-tin/app.yaml [DRY=1]
 	@test -n "$(APP)" || { echo "Thiếu tham số: make app-install APP=apps/<thư mục>/app.yaml" >&2; exit 1; }
@@ -362,6 +362,9 @@ demo-quy-trinh: $(ENV_FILE) ## Quy trình ứng dụng qua lõi (Đơn nghỉ ph
 
 demo-lich-giang: $(ENV_FILE) ## Ứng dụng ngành Đổi, bù lịch giảng (Tầng 3): cài một lệnh, bộ môn rồi khoa duyệt, gỡ
 	@python3 scripts/demo.py lich-giang
+
+demo-sinh: $(ENV_FILE) ## Danh sách của trang /sinh (#659, cần make seed, WAF bật): tìm trong các cột chữ, hai trang 50 + 2 dòng theo Content-Range, lọc theo trạng thái, xóa một dòng theo id; đơn vị khác không thấy, không xóa được; DELETE không bộ lọc bị cổng chặn 403; dọn hết dòng đã thêm
+	@python3 scripts/demo.py sinh
 
 reconcile: $(ENV_FILE) ## Một lượt reconciler GitOps + tự phục hồi (systemd timer gọi mỗi 60 giây, xem platform/systemd/)
 	@python3 scripts/reconcile.py

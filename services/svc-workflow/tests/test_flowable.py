@@ -141,6 +141,7 @@ PATH_ID_CALLS = [
     (lambda c, i: c.definition(i), b"/repository/process-definitions/"),
     (lambda c, i: c.set_definition_state(i, "suspend"), b"/repository/process-definitions/"),
     (lambda c, i: c.resource(i, "forms/don.json"), b"/repository/deployments/"),
+    (lambda c, i: c.delete_deployment(i), b"/repository/deployments/"),
 ]
 
 

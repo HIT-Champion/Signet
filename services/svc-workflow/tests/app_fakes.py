@@ -155,6 +155,16 @@ class AppFlowable:
                                       "suspended": False}
         return dep
 
+    async def delete_deployment(self, deployment_id: str) -> None:
+        """cascade: định nghĩa, phiên (đang chạy lẫn lịch sử), việc của deployment mất theo."""
+        self._check()
+        self.deployed = [d for d in self.deployed if d["id"] != deployment_id]
+        self.resources = {k: v for k, v in self.resources.items() if k[0] != deployment_id}
+        gone = {k for k, d in self.defs.items() if d["deploymentId"] == deployment_id}
+        self.defs = {k: d for k, d in self.defs.items() if k not in gone}
+        self.instances = {k: i for k, i in self.instances.items() if i["processDefinitionId"] not in gone}
+        self.tasks = {k: t for k, t in self.tasks.items() if t.process_definition_id not in gone}
+
     async def resource(self, deployment_id: str, name: str) -> bytes | None:
         self._check()
         return self.resources.get((deployment_id, name))
