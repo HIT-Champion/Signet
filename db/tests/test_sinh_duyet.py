@@ -105,6 +105,26 @@ def test_two_step_approval(world):
     as_user(world.admin_a, f"delete from sinh.{bang} where ma_phieu = 'P2'")
 
 
+def test_each_approval_change_queues_a_workflow_event(world):
+    """Migration 1792281605600: thêm dòng, quyết định một bước, xóa dòng còn chờ → một dòng hàng cho svc-workflow (đưa
+    quy trình sinh-duyet theo CSDL); sửa ô nghiệp vụ thì không. Trigger chạy quyền moc_harness để ghi được hàng."""
+    bang = created(world.admin_a, dspec(fresh()))
+    row(world.staff_a1, bang, "Q1")
+    row(world.staff_a1, bang, "Q2")
+    as_user(world.manager_a2, f"update sinh.{bang} set trang_thai = 'Đã duyệt', y_kien_duyet = 'Được'"
+                              " where ma_phieu = 'Q1'")
+    as_user(world.staff_a1, f"update sinh.{bang} set so_nguoi = 11 where ma_phieu = 'Q1'")
+    as_user(world.staff_a1, f"delete from sinh.{bang} where ma_phieu = 'Q2'")
+    hang = sql("select su_kien, vai::text, created_by, trang_thai, buoc_duyet, coalesce(nguoi_duyet, '-'),"
+               f" coalesce(y_kien_duyet, '-') from core.sinh_duyet_viec where bang = '{bang}' order by id")
+    vai, s = '["manager", "director"]', world.staff_a1.sub
+    assert hang == [["them", vai, s, "Chờ duyệt", "1", "-", "-"], ["them", vai, s, "Chờ duyệt", "1", "-", "-"],
+                    ["quyet", vai, s, "Chờ duyệt", "2", world.manager_a2.sub, "Được"],
+                    ["xoa", vai, s, "Chờ duyệt", "1", "-", "-"]]
+    assert sql("select prosecdef, proowner::regrole::text from pg_proc"
+               " where oid = 'sinh_khung.duyet()'::regprocedure") == [["t", "moc_harness"]]
+
+
 @pytest.mark.parametrize(("change", "error"), [
     (lambda d: d["duyet"]["buoc"].append({"vai": "tenant_admin", "nhan": {"vi": "Ba"}}), ("duyet.buoc", "thieu")),
     (lambda d: d["duyet"].update(buoc=[]), ("duyet.buoc", "thieu")),

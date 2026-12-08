@@ -29,6 +29,7 @@
 - "!include core_notification_subscriptions.yaml"
 - "!include core_alert_mutes.yaml"
 - "!include core_alert_recipients.yaml"
+- "!include core_sinh_duyet_viec.yaml"
 - "!include office_departments.yaml"
 - "!include office_document_types.yaml"
 - "!include office_registers.yaml"
