@@ -35,11 +35,13 @@ kiểm BPMN theo danh sách trắng, form, rồi triển khai thành một deplo
 chuông và kênh ngoài như thông báo khác; khóa chống trùng `ops.alert:<fingerprint>:<startsAt>:<status>` nên
 Alertmanager gửi lại không thêm dòng. Thông báo chỉ có câu `summary`, mức, nhãn `component`, `route` của luật. Thiếu
 token → 404, sai token → 401, thân sai dạng → 400, chưa ghi được CSDL → 503 (Alertmanager gửi lại).
-Tắt tạm (#660): `POST /actions/alerts/{alertSilences|silenceAlert|unsilenceAlert}` (Hasura Action, chỉ `tenant_admin`)
-gọi API v2 của Alertmanager (`MOC_ALERTMANAGER_URL`, mạng `alerts`): lệnh tắt theo `alertname`, 1–168 giờ, lý do
-1–300 ký tự, `createdBy` = `signet:<đơn vị>:<người>`; chỉ đơn vị tạo gỡ được. Tạo, gỡ ghi sổ kiểm toán
-(`alert.silenced`, `alert.unsilenced`, thực thể `ops.silence`); chưa ghi được sổ thì lệnh vừa tạo bị gỡ.
-Alertmanager không tới được → 503 `alertmanager_unavailable`.
+Tắt tạm theo đơn vị (#660): `POST /actions/alerts/{alertMutes|muteAlert|unmuteAlert}` (Hasura Action, chỉ
+`tenant_admin`): đơn vị tắt một `alertname` 1–168 giờ, lý do 1–300 ký tự (bảng `core.alert_mutes`, tắt lại thì ghi đè)
+thì `ops.alert` của cảnh báo đó không tới đơn vị ấy; đơn vị khác, người vận hành, Alertmanager không bị ảnh hưởng.
+`AlertDeliveryFailing`, `AlertmanagerDown` không tắt được (400 `not_mutable`). Dòng tắt và dòng sổ kiểm toán
+(`alert.muted`, `alert.unmuted`, thực thể `core.alert_mutes`) ghi chung một giao dịch; CSDL lỗi → 503. Danh sách cảnh
+báo đang bật để chọn đọc từ `GET /api/v2/alerts` của Alertmanager (`MOC_ALERTMANAGER_URL`, mạng `alerts`), không tới
+được thì rỗng. Tắt cho cả bản cài: người vận hành dùng `amtool` (docs/van-hanh.md).
 
 **Tự động hóa bằng Node-RED (#366)**: `tu_dong.py` (luôn bật) nhận Action `notifyFromFlow` ở
 `POST /actions/tu-dong/{name}`. Chỉ vai trò `tu_dong` gọi được: token client credentials của robot đơn vị, người làm

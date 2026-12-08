@@ -30,12 +30,13 @@ mới. Ghi CSDL lỗi thì trả 503 để Alertmanager gửi lại cả lô.
 
 Thông báo chỉ mang tên cảnh báo, mức, câu tóm tắt của luật và nhãn thành phần, route: không có dữ liệu của người dùng.
 
-Tắt tạm (silence, #660): Action ``alertSilences``, ``silenceAlert``, ``unsilenceAlert`` (``/actions/alerts/{name}``),
-chỉ quản trị đơn vị. svc-workflow gọi API v2 của Alertmanager (mạng ``alerts``; svc-files và dịch vụ khác không tới
-được). Lệnh tắt của Alertmanager có hiệu lực với cả bản cài, nên mọi quản trị đơn vị thấy mọi lệnh đang có kèm đơn vị
-tạo; chỉ đơn vị tạo gỡ được (``createdBy`` = ``signet:<đơn vị>:<người>``), lệnh tạo bằng ``amtool`` chỉ người vận hành
-máy chủ gỡ. Tạo, gỡ đều ghi sổ kiểm toán của đơn vị (``alert.silenced``, ``alert.unsilenced``, entity ``ops.silence``):
-chưa ghi được sổ thì lệnh vừa tạo bị gỡ ngay.
+Tắt tạm theo đơn vị (#660): Action ``alertMutes``, ``muteAlert``, ``unmuteAlert`` (``/actions/alerts/{name}``), chỉ
+quản trị đơn vị. Đơn vị tắt một cảnh báo (tên luật) 1–168 giờ thì ``deliver`` bỏ đơn vị đó khi gửi cảnh báo ấy; đơn vị
+khác, người vận hành và Alertmanager không bị ảnh hưởng. Dòng nằm ở bảng ``core.alert_mutes`` (mỗi đơn vị một dòng cho
+mỗi cảnh báo, tắt lại thì ghi đè), chỉ svc-workflow ghi; dòng sổ kiểm toán ``alert.muted``, ``alert.unmuted`` (entity
+``core.alert_mutes``) ghi cùng một mutation nên cùng giao dịch: không có dòng tắt nào thiếu sổ. Hai cảnh báo về chính
+đường gửi (``UNMUTABLE``) không tắt được. Danh sách cảnh báo đang bật để chọn đọc từ API v2 của Alertmanager (mạng
+``alerts``), chỉ đọc; tắt cho cả bản cài là việc của người vận hành bằng ``amtool`` (docs/van-hanh.md).
 """
 
 # Không dùng "from __future__ import annotations": FastAPI cần đọc được kiểu khai báo của route trong install().
@@ -74,33 +75,56 @@ CONTROL = re.compile(r"[\x00-\x1f\x7f]+")
 TENANTS = """
 query Tenants { core_tenants(order_by: {code: asc}) { id code } }"""
 
-# người nhận quản trị đơn vị đã chọn (#660), trong đơn vị của phiên
+# người nhận quản trị đơn vị đã chọn và cảnh báo đơn vị đang tắt (#660), trong đơn vị của phiên
 RECIPIENTS = """
-query AlertRecipients { core_alert_recipients { user_id } }"""
+query AlertRecipients($now: timestamptz!) {
+  core_alert_recipients { user_id }
+  core_alert_mutes(where: {ends_at: {_gt: $now}}) { alertname }
+}"""
 
-# --- tắt tạm (#660) ---
-# tên luật như trong canh-bao.yml (GatewayMetricsDown…); id lệnh tắt là UUID do Alertmanager cấp
+# --- tắt tạm theo đơn vị (#660) ---
+# tên luật như trong canh-bao.yml (GatewayMetricsDown…)
 ALERTNAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,99}")
-SILENCE_ID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
-OWNER = re.compile(r"signet:([0-9a-f-]{36}):(.{1,200})")
+# cảnh báo về chính đường gửi: đơn vị tắt thì không còn biết chuông, email của mình hỏng (CHECK trong migration
+# 1792281605500 cũng chặn)
+UNMUTABLE = frozenset({"AlertDeliveryFailing", "AlertmanagerDown"})
 MAX_HOURS = 168             # tắt lâu nhất 7 ngày: lâu hơn là sửa luật qua PR (docs/van-hanh.md mục Cảnh báo)
-MAX_COMMENT = 300
-SILENCE_ENTITY = "ops.silence"
+MAX_REASON = 300
+MUTE_ENTITY = "core.alert_mutes"
 
-AUDIT = """
-mutation GhiSoTatCanhBao($e: core_audit_log_insert_input!) {
+MUTES = """
+query AlertMutes($now: timestamptz!) {
+  core_alert_mutes(where: {ends_at: {_gt: $now}}, order_by: {ends_at: asc}) {
+    alertname ends_at reason created_by created_at
+  }
+}"""
+
+# dòng tắt và dòng sổ trong một mutation: Hasura chạy chung một giao dịch
+MUTE = """
+mutation TatCanhBao($m: core_alert_mutes_insert_input!, $e: core_audit_log_insert_input!) {
+  insert_core_alert_mutes_one(object: $m, on_conflict: {constraint: alert_mutes_pkey,
+                                                        update_columns: [ends_at, reason, created_by, created_at]}) {
+    alertname
+  }
   insert_core_audit_log(objects: [$e]) { affected_rows }
 }"""
 
-SILENCES_DOC = action_doc({
-    "200": {"description": "AlertSilences: lệnh tắt đang có hiệu lực hoặc chờ, cảnh báo Alertmanager đang giữ "
+UNMUTE = """
+mutation BatLaiCanhBao($a: String!, $e: core_audit_log_insert_input!) {
+  delete_core_alert_mutes(where: {alertname: {_eq: $a}}) { affected_rows }
+  insert_core_audit_log(objects: [$e]) { affected_rows }
+}"""
+
+MUTES_DOC = action_doc({
+    "200": {"description": "AlertMutes: cảnh báo đơn vị đang tắt, cảnh báo Alertmanager đang giữ tắt được "
                            "(db/metadata/actions.graphql)"},
-    "400": error_doc("Sai định dạng Action, tên cảnh báo, số giờ (1–168) hay lý do (1–300 ký tự)"),
+    "400": error_doc("Sai định dạng Action, tên cảnh báo, số giờ (1–168) hay lý do (1–300 ký tự); not_mutable: "
+                     "cảnh báo về đường gửi"),
     "401": error_doc("Thiếu hoặc sai X-Moc-Action-Secret: không phải Hasura gọi"),
-    "403": error_doc("Không phải quản trị đơn vị, hoặc lệnh tắt do đơn vị khác, người vận hành máy chủ tạo"),
-    "404": error_doc("Không có lệnh tắt này, hoặc lệnh đã hết hạn"),
+    "403": error_doc("Không phải quản trị đơn vị"),
+    "404": error_doc("Đơn vị không tắt cảnh báo này, hoặc đã hết hạn"),
     "500": error_doc("Lỗi không mong đợi; câu trả về có mã yêu cầu để tra nhật ký"),
-    "503": error_doc("Chưa gọi được Alertmanager hoặc chưa ghi được sổ kiểm toán, thử lại sau"),
+    "503": error_doc("Chưa ghi được CSDL (dòng tắt cùng sổ kiểm toán), thử lại sau"),
 })
 
 
@@ -108,7 +132,7 @@ class BadAlert(ValueError):
     """Thân không phải webhook của Alertmanager."""
 
 
-class SilenceError(Exception):
+class MuteError(Exception):
     def __init__(self, status: int, code: str, message: str) -> None:
         super().__init__(message)
         self.status, self.code, self.message = status, code, message
@@ -162,48 +186,26 @@ def parse(body: Any) -> list[tuple[str, dict[str, Any]]]:
     return out
 
 
-def parse_silence(payload: Any) -> tuple[str, int, str]:
-    """Đối số của silenceAlert → (tên cảnh báo, số giờ, lý do đã làm sạch); sai thì SilenceError 400."""
+def parse_mute(payload: Any) -> tuple[str, int, str]:
+    """Đối số của muteAlert → (tên cảnh báo, số giờ, lý do đã làm sạch); sai thì MuteError 400."""
     payload = payload if isinstance(payload, dict) else {}
-    alertname, hours, comment = payload.get("alertname"), payload.get("hours"), payload.get("comment")
+    alertname, hours, reason = payload.get("alertname"), payload.get("hours"), payload.get("reason")
     if not (isinstance(alertname, str) and ALERTNAME.fullmatch(alertname)):
-        raise SilenceError(400, "bad_request", "Tên cảnh báo sai dạng: chữ, số, dấu gạch dưới, vd ComponentDown")
+        raise MuteError(400, "bad_request", "Tên cảnh báo sai dạng: chữ, số, dấu gạch dưới, vd ComponentDown")
+    if alertname in UNMUTABLE:
+        raise MuteError(400, "not_mutable", "Cảnh báo về đường gửi cảnh báo không tắt được")
     if not (type(hours) is int and 1 <= hours <= MAX_HOURS):
-        raise SilenceError(400, "bad_request", f"Số giờ tắt phải từ 1 tới {MAX_HOURS}")
-    comment = _text(comment, MAX_COMMENT + 1) if isinstance(comment, str) else ""
-    if not comment or len(comment) > MAX_COMMENT:
-        raise SilenceError(400, "bad_request", f"Cần lý do tắt, tối đa {MAX_COMMENT} ký tự")
-    return alertname, hours, comment
-
-
-def owner(created_by: Any) -> tuple[str | None, str | None]:
-    """``createdBy`` của lệnh tắt → (đơn vị, người) khi Signet tạo; lệnh tạo bằng amtool → (None, None)."""
-    m = OWNER.fullmatch(created_by) if isinstance(created_by, str) else None
-    return (m.group(1), m.group(2)) if m else (None, None)
-
-
-def silence_row(silence: dict[str, Any], tenant: str, units: dict[str, str]) -> dict[str, Any]:
-    """Một lệnh tắt của Alertmanager → AlertSilence cho người gọi ở đơn vị ``tenant``. Người tạo chỉ hiện với chính
-    đơn vị đó; đơn vị khác thấy mã đơn vị tạo."""
-    matchers = [m for m in silence.get("matchers") or [] if isinstance(m, dict)]
-    ops = {(False, True): "=", (False, False): "!=", (True, True): "=~", (True, False): "!~"}
-    text = ", ".join(f'{m.get("name")}{ops[bool(m.get("isRegex")), m.get("isEqual", True) is not False]}'
-                     f'"{m.get("value")}"' for m in matchers)
-    alertname = next((m.get("value") for m in matchers if m.get("name") == "alertname" and not m.get("isRegex")
-                      and m.get("isEqual", True) is not False), None)
-    unit, user = owner(silence.get("createdBy"))
-    mine = unit == tenant
-    return {"id": silence.get("id"), "matchers": _text(text, 300),
-            "alertname": _text(alertname, 100) if alertname else None,
-            "starts_at": silence.get("startsAt"), "ends_at": silence.get("endsAt"),
-            "comment": _text(silence.get("comment") or "", MAX_COMMENT), "unit": units.get(unit or ""),
-            "created_by": user if mine else None, "mine": mine}
+        raise MuteError(400, "bad_request", f"Số giờ tắt phải từ 1 tới {MAX_HOURS}")
+    reason = _text(reason, MAX_REASON + 1) if isinstance(reason, str) else ""
+    if not reason or len(reason) > MAX_REASON:
+        raise MuteError(400, "bad_request", f"Cần lý do tắt, tối đa {MAX_REASON} ký tự")
+    return alertname, hours, reason
 
 
 @dataclass
 class OpsAlerts:
-    """Route nhận cảnh báo của Alertmanager và Action tắt tạm, gắn vào app theo khuôn ``parts.Part``; không có việc
-    nền."""
+    """Route nhận cảnh báo của Alertmanager và Action tắt tạm theo đơn vị, gắn vào app theo khuôn ``parts.Part``; không
+    có việc nền."""
 
     settings: Settings
     hasura: HasuraClient
@@ -227,97 +229,69 @@ class OpsAlerts:
                                                                                   token.encode())
 
     async def deliver(self, alerts: list[tuple[str, dict[str, Any]]]) -> int:
-        """Ghi thông báo cho quản trị của từng đơn vị → số thông báo vừa ghi (bỏ khóa đã có)."""
+        """Ghi thông báo cho người nhận của từng đơn vị, trừ cảnh báo đơn vị đang tắt → số thông báo vừa ghi (bỏ
+        khóa đã có)."""
         sent = 0
         for tenant in (await self.hasura.as_system(TENANTS))["core_tenants"]:
             actor = Actor(ACTOR, uuid.UUID(tenant["id"]), "service", None)
             people = await self.notifier.people(actor)
-            chosen = {r["user_id"] for r in (await self.hasura.as_service(actor, RECIPIENTS))["core_alert_recipients"]}
+            mine = await self.hasura.as_service(actor, RECIPIENTS, {"now": datetime.now(UTC).isoformat()})
+            chosen = {r["user_id"] for r in mine["core_alert_recipients"]}
+            muted = {r["alertname"] for r in mine["core_alert_mutes"]}
             # người đã chọn mà nay đã khóa tài khoản thì bỏ; không còn ai thì về mặc định, cảnh báo không rơi mất
             targets = (chosen & people.keys()) or people.with_role(ROLE)
             for key, data in alerts:
-                sent += len(await self.notifier.send(actor, targets, KIND, key, None, data))
+                if data["alert"] not in muted or data["alert"] in UNMUTABLE:
+                    sent += len(await self.notifier.send(actor, targets, KIND, key, None, data))
         return sent
 
-    # --- tắt tạm (#660) ----------------------------------------------------------------------------------------------
+    # --- tắt tạm theo đơn vị (#660) ----------------------------------------------------------------------------------
 
-    async def _am(self, method: str, path: str, **kwargs: Any) -> Any:
-        """Gọi API v2 của Alertmanager → JSON (None khi 404); lỗi mạng, mã khác 2xx → SilenceError 503."""
+    async def held(self) -> list[dict[str, str]]:
+        """Cảnh báo Alertmanager đang giữ mà đơn vị tắt được, mỗi tên luật một dòng; chưa gọi được thì rỗng (chỉ là
+        gợi ý, tắt theo đơn vị không cần Alertmanager)."""
         try:
-            r = await self.alertmanager.request(method, path, **kwargs)
-        except httpx2.HTTPError as exc:
-            raise SilenceError(503, "alertmanager_unavailable", "Chưa gọi được Alertmanager, thử lại sau") from exc
-        if r.status_code == 404:
-            return None
-        if not r.is_success:
-            raise SilenceError(503, "alertmanager_unavailable", f"Alertmanager trả HTTP {r.status_code}")
-        return r.json() if r.content else None
-
-    async def _audit(self, actor: Actor, action: str, silence_id: str, diff: dict[str, Any]) -> None:
-        row = {"actor_id": actor.user_id, "actor_kind": "user", "request_id": actor.request_id or None,
-               "action": action, "entity": SILENCE_ENTITY, "entity_id": silence_id, "diff": diff}
-        await self.hasura.as_service(actor, AUDIT, {"e": row})
-
-    async def board(self, actor: Actor) -> dict[str, Any]:
-        """Lệnh tắt đang có hiệu lực hoặc chờ (mọi đơn vị, hết sớm trước) và tên các cảnh báo Alertmanager đang giữ."""
-        silences = await self._am("GET", "/api/v2/silences") or []
-        alerts = await self._am("GET", "/api/v2/alerts", params={"silenced": "true", "inhibited": "true"}) or []
-        units = {t["id"]: t["code"] for t in (await self.hasura.as_system(TENANTS))["core_tenants"]}
-        rows = [silence_row(s, str(actor.tenant_id), units) for s in silences
-                if isinstance(s, dict) and (s.get("status") or {}).get("state") in ("active", "pending")]
+            r = await self.alertmanager.get("/api/v2/alerts")
+            alerts = r.json() if r.is_success else []
+        except (httpx2.HTTPError, ValueError):
+            alerts = []
         names: dict[str, str] = {}
-        for alert in alerts:
+        for alert in alerts if isinstance(alerts, list) else []:
             name = (alert.get("labels") or {}).get("alertname") if isinstance(alert, dict) else None
-            if isinstance(name, str) and ALERTNAME.fullmatch(name) and name not in names:
+            if isinstance(name, str) and ALERTNAME.fullmatch(name) and name not in UNMUTABLE and name not in names:
                 names[name] = _text((alert.get("annotations") or {}).get("summary") or name, 300)
-        return {"silences": sorted(rows, key=lambda r: str(r["ends_at"])),
-                "alerts": [{"alertname": n, "summary": names[n]} for n in sorted(names)]}
+        return [{"alertname": n, "summary": names[n]} for n in sorted(names)]
 
-    async def silence(self, actor: Actor, payload: Any) -> None:
-        alertname, hours, comment = parse_silence(payload)
+    async def mutes(self, actor: Actor) -> list[dict[str, Any]]:
+        now = datetime.now(UTC).isoformat()
+        return (await self.hasura.as_service(actor, MUTES, {"now": now}))["core_alert_mutes"]
+
+    @staticmethod
+    def _audit(actor: Actor, action: str, alertname: str, diff: dict[str, Any]) -> dict[str, Any]:
+        return {"actor_id": actor.user_id, "actor_kind": "user", "request_id": actor.request_id or None,
+                "action": action, "entity": MUTE_ENTITY, "entity_id": alertname, "diff": diff}
+
+    async def mute(self, actor: Actor, payload: Any) -> None:
+        alertname, hours, reason = parse_mute(payload)
         now = datetime.now(UTC)
-        body = {"matchers": [{"name": "alertname", "value": alertname, "isRegex": False, "isEqual": True}],
-                "startsAt": now.isoformat(), "endsAt": (now + timedelta(hours=hours)).isoformat(),
-                "createdBy": f"signet:{actor.tenant_id}:{actor.user_id}", "comment": comment}
-        sid = (await self._am("POST", "/api/v2/silences", json=body) or {}).get("silenceID")
-        if not (isinstance(sid, str) and SILENCE_ID.fullmatch(sid)):
-            raise SilenceError(503, "alertmanager_unavailable", "Alertmanager không trả mã lệnh tắt")
-        try:
-            await self._audit(actor, "alert.silenced", sid, {"alertname": alertname, "hours": hours,
-                                                             "ends_at": body["endsAt"], "comment": comment})
-        except HasuraError:
-            # lệnh tắt không có dòng sổ thì không được có hiệu lực: gỡ ngay; gỡ cũng lỗi thì để lại dấu trong nhật ký
-            try:
-                await self._am("DELETE", f"/api/v2/silence/{sid}")
-            except SilenceError:
-                log.error(json.dumps({"event": "ops.silence.unaudited", "silence_id": sid, "alert": alertname,
-                                      "tenant_id": str(actor.tenant_id), "request_id": actor.request_id}))
-            raise
-        log.info(json.dumps({"event": "ops.silence.created", "silence_id": sid, "alert": alertname, "hours": hours,
-                             "user_id": actor.user_id, "tenant_id": str(actor.tenant_id),
-                             "request_id": actor.request_id}))
+        ends = (now + timedelta(hours=hours)).isoformat()
+        row = {"alertname": alertname, "ends_at": ends, "reason": reason, "created_by": actor.user_id,
+               "created_at": now.isoformat()}
+        audit = self._audit(actor, "alert.muted", alertname,
+                            {"alertname": alertname, "hours": hours, "ends_at": ends, "reason": reason})
+        await self.hasura.as_service(actor, MUTE, {"m": row, "e": audit})
+        log.info(json.dumps({"event": "ops.alert.muted", "alert": alertname, "hours": hours, "user_id": actor.user_id,
+                             "tenant_id": str(actor.tenant_id), "request_id": actor.request_id}))
 
-    async def unsilence(self, actor: Actor, silence_id: Any) -> None:
-        if not (isinstance(silence_id, str) and SILENCE_ID.fullmatch(silence_id)):
-            raise SilenceError(400, "bad_request", "Mã lệnh tắt sai dạng")
-        found = await self._am("GET", f"/api/v2/silence/{silence_id}")
-        if not isinstance(found, dict) or (found.get("status") or {}).get("state") == "expired":
-            raise SilenceError(404, "not_found", "Không có lệnh tắt này, hoặc lệnh đã hết hạn")
-        if owner(found.get("createdBy"))[0] != str(actor.tenant_id):
-            raise SilenceError(403, "not_yours", "Lệnh tắt này do đơn vị khác hoặc người vận hành máy chủ tạo: "
-                                                 "chỉ nơi tạo gỡ được")
-        await self._am("DELETE", f"/api/v2/silence/{silence_id}")
-        row = silence_row(found, str(actor.tenant_id), {})
-        try:
-            await self._audit(actor, "alert.unsilenced", silence_id, {"alertname": row["alertname"],
-                                                                      "ends_at": row["ends_at"]})
-        except HasuraError as exc:
-            # shortcut: gỡ trước, ghi sổ sau — sổ lỗi thì lệnh đã gỡ chỉ còn dấu trong nhật ký; gỡ làm cảnh báo hiện
-            # lại (không giấu gì) nên chấp nhận, cần chặt hơn thì ghi sổ trước khi gỡ
-            log.warning(json.dumps({"event": "ops.silence.unaudited", "silence_id": silence_id,
-                                    "tenant_id": str(actor.tenant_id), "request_id": actor.request_id}))
-            raise SilenceError(503, "unavailable", "Đã gỡ lệnh tắt nhưng chưa ghi được sổ kiểm toán") from exc
-        log.info(json.dumps({"event": "ops.silence.removed", "silence_id": silence_id, "user_id": actor.user_id,
+    async def unmute(self, actor: Actor, alertname: Any) -> None:
+        if not (isinstance(alertname, str) and ALERTNAME.fullmatch(alertname)):
+            raise MuteError(400, "bad_request", "Tên cảnh báo sai dạng")
+        found = next((m for m in await self.mutes(actor) if m["alertname"] == alertname), None)
+        if found is None:
+            raise MuteError(404, "not_found", "Đơn vị không tắt cảnh báo này, hoặc đã hết hạn")
+        audit = self._audit(actor, "alert.unmuted", alertname, {"alertname": alertname, "ends_at": found["ends_at"]})
+        await self.hasura.as_service(actor, UNMUTE, {"a": alertname, "e": audit})
+        log.info(json.dumps({"event": "ops.alert.unmuted", "alert": alertname, "user_id": actor.user_id,
                              "tenant_id": str(actor.tenant_id), "request_id": actor.request_id}))
 
     def install(self, app: FastAPI) -> None:
@@ -325,8 +299,9 @@ class OpsAlerts:
                   summary="Nhận cảnh báo của Alertmanager → thông báo ops.alert cho quản trị đơn vị (F3.13)",
                   description="Chỉ Alertmanager gọi (receiver webhook trong platform/monitoring/alertmanager.yml), kèm "
                               "Authorization: Bearer MOC_ALERT_TOKEN. Thân là webhook phiên bản 4 của Alertmanager; "
-                              "mỗi cảnh báo firing/resolved thành một thông báo cho mọi người dùng vai trò "
-                              "tenant_admin, gửi lại không sinh thông báo thứ hai.",
+                              "mỗi cảnh báo firing/resolved thành một thông báo cho người nhận của mọi đơn vị (mặc "
+                              "định quản trị đơn vị), trừ đơn vị đang tắt cảnh báo đó; gửi lại không sinh thông báo "
+                              "thứ hai.",
                   responses={400: {"description": "Thân không phải webhook của Alertmanager"},
                              401: {"description": "Thiếu hoặc sai token"},
                              404: {"description": "Chưa đặt MOC_ALERT_TOKEN"},
@@ -351,10 +326,10 @@ class OpsAlerts:
             return Response(status_code=204)
 
         @app.post("/actions/alerts/{name}",
-                  summary="Tắt tạm cảnh báo vận hành (quản trị đơn vị, #660): alertSilences, silenceAlert, "
-                          "unsilenceAlert",
-                  openapi_extra=SILENCES_DOC)
-        async def silences_action(name: str, request: Request) -> JSONResponse:
+                  summary="Tắt tạm cảnh báo vận hành cho riêng đơn vị (quản trị đơn vị, #660): alertMutes, "
+                          "muteAlert, unmuteAlert",
+                  openapi_extra=MUTES_DOC)
+        async def mutes_action(name: str, request: Request) -> JSONResponse:
             given = request.headers.get("x-moc-action-secret", "")
             if not hmac.compare_digest(given.encode(), self.settings.action_secret.encode()):
                 return action_error(401, "unauthorized", "Chỉ Hasura được gọi")
@@ -370,21 +345,21 @@ class OpsAlerts:
             if actor.role != ROLE:
                 return action_error(403, "forbidden", "Chỉ quản trị đơn vị tắt tạm được cảnh báo")
             try:
-                if name == "silenceAlert":
-                    await self.silence(actor, payload)
-                elif name == "unsilenceAlert":
-                    await self.unsilence(actor, payload.get("id") if isinstance(payload, dict) else None)
-                elif name != "alertSilences":
+                if name == "muteAlert":
+                    await self.mute(actor, payload)
+                elif name == "unmuteAlert":
+                    await self.unmute(actor, payload.get("alertname") if isinstance(payload, dict) else None)
+                elif name != "alertMutes":
                     return action_error(400, "bad_request", "Không có Action này")
-                return JSONResponse(await self.board(actor))
-            except SilenceError as exc:
+                return JSONResponse({"mutes": await self.mutes(actor), "alerts": await self.held()})
+            except MuteError as exc:
                 return action_error(exc.status, exc.code, exc.message)
             except HasuraError as exc:
-                log.warning(json.dumps({"event": "ops.silence.action_failed", "action": name, "code": exc.code,
+                log.warning(json.dumps({"event": "ops.alert.mute_failed", "action": name, "code": exc.code,
                                         "request_id": actor.request_id}))
                 return action_error(503, "unavailable", "Chưa gọi được CSDL, thử lại sau")
             except Exception:  # noqa: BLE001 — không để lộ chi tiết nội bộ cho client
-                log.exception(json.dumps({"event": "ops.silence.action_failed", "action": name,
+                log.exception(json.dumps({"event": "ops.alert.mute_failed", "action": name,
                                           "request_id": actor.request_id}))
                 return action_error(500, "internal",
                                     "Lỗi không mong đợi; đã ghi nhật ký với mã " + (actor.request_id or "?"))

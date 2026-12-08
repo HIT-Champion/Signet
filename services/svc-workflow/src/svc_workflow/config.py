@@ -147,7 +147,7 @@ class Settings:
     # cảnh báo vận hành (#284, alerts.py): Alertmanager gọi POST /ops/alerts kèm "Authorization: Bearer <token>". Bí
     # mật lấy từ két; để trống (bản cài cũ chưa có biến) thì route trả 404 và Alertmanager không gửi
     alert_token: str = field(default="", repr=False)
-    # API của Alertmanager (mạng alerts, #660): quản trị đơn vị tắt tạm cảnh báo qua Action (alerts.py)
+    # API của Alertmanager (mạng alerts, #660): chỉ đọc cảnh báo đang giữ cho trang tắt tạm theo đơn vị (alerts.py)
     alertmanager_url: str = "http://alertmanager:9093"
 
     @classmethod

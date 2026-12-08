@@ -117,7 +117,7 @@ def create_app(
     channels = Channels.build(settings, hasura, router)
     parts.append(channels)
     # cảnh báo vận hành (#284): Alertmanager gọi POST /ops/alerts → thông báo ops.alert cho người nhận quản trị đơn vị
-    # chọn (mặc định mọi quản trị đơn vị); Action tắt tạm cảnh báo qua API của Alertmanager (#660)
+    # chọn (mặc định mọi quản trị đơn vị), trừ cảnh báo đơn vị đang tắt; Action tắt tạm cảnh báo theo đơn vị (#660)
     alerts = OpsAlerts.build(settings, hasura, notifier)
     parts.append(alerts)
     # tự động hóa Node-RED (#366): robot của flow báo người trong đơn vị theo vai trò (Action notifyFromFlow)

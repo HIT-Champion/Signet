@@ -1282,7 +1282,7 @@
     "/ops/alerts": {
       "post": {
         "summary": "Nhận cảnh báo của Alertmanager → thông báo ops.alert cho quản trị đơn vị (F3.13)",
-        "description": "Chỉ Alertmanager gọi (receiver webhook trong platform/monitoring/alertmanager.yml), kèm Authorization: Bearer MOC_ALERT_TOKEN. Thân là webhook phiên bản 4 của Alertmanager; mỗi cảnh báo firing/resolved thành một thông báo cho mọi người dùng vai trò tenant_admin, gửi lại không sinh thông báo thứ hai.",
+        "description": "Chỉ Alertmanager gọi (receiver webhook trong platform/monitoring/alertmanager.yml), kèm Authorization: Bearer MOC_ALERT_TOKEN. Thân là webhook phiên bản 4 của Alertmanager; mỗi cảnh báo firing/resolved thành một thông báo cho người nhận của mọi đơn vị (mặc định quản trị đơn vị), trừ đơn vị đang tắt cảnh báo đó; gửi lại không sinh thông báo thứ hai.",
         "operationId": "ops_alerts_ops_alerts_post",
         "responses": {
           "204": {
@@ -1305,8 +1305,8 @@
     },
     "/actions/alerts/{name}": {
       "post": {
-        "summary": "Tắt tạm cảnh báo vận hành (quản trị đơn vị, #660): alertSilences, silenceAlert, unsilenceAlert",
-        "operationId": "silences_action_actions_alerts__name__post",
+        "summary": "Tắt tạm cảnh báo vận hành cho riêng đơn vị (quản trị đơn vị, #660): alertMutes, muteAlert, unmuteAlert",
+        "operationId": "mutes_action_actions_alerts__name__post",
         "parameters": [
           {
             "name": "name",
@@ -1329,7 +1329,7 @@
         ],
         "responses": {
           "200": {
-            "description": "AlertSilences: lệnh tắt đang có hiệu lực hoặc chờ, cảnh báo Alertmanager đang giữ (db/metadata/actions.graphql)",
+            "description": "AlertMutes: cảnh báo đơn vị đang tắt, cảnh báo Alertmanager đang giữ tắt được (db/metadata/actions.graphql)",
             "content": {
               "application/json": {
                 "schema": {}
@@ -1347,7 +1347,7 @@
             }
           },
           "400": {
-            "description": "Sai định dạng Action, tên cảnh báo, số giờ (1–168) hay lý do (1–300 ký tự)",
+            "description": "Sai định dạng Action, tên cảnh báo, số giờ (1–168) hay lý do (1–300 ký tự); not_mutable: cảnh báo về đường gửi",
             "content": {
               "application/json": {
                 "schema": {
@@ -1423,7 +1423,7 @@
             }
           },
           "403": {
-            "description": "Không phải quản trị đơn vị, hoặc lệnh tắt do đơn vị khác, người vận hành máy chủ tạo",
+            "description": "Không phải quản trị đơn vị",
             "content": {
               "application/json": {
                 "schema": {
@@ -1461,7 +1461,7 @@
             }
           },
           "404": {
-            "description": "Không có lệnh tắt này, hoặc lệnh đã hết hạn",
+            "description": "Đơn vị không tắt cảnh báo này, hoặc đã hết hạn",
             "content": {
               "application/json": {
                 "schema": {
@@ -1537,7 +1537,7 @@
             }
           },
           "503": {
-            "description": "Chưa gọi được Alertmanager hoặc chưa ghi được sổ kiểm toán, thử lại sau",
+            "description": "Chưa ghi được CSDL (dòng tắt cùng sổ kiểm toán), thử lại sau",
             "content": {
               "application/json": {
                 "schema": {

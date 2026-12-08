@@ -236,6 +236,8 @@ class FakeHasura:
     tenant_users: dict[uuid.UUID, dict[str, dict[str, Any]]] = field(default_factory=dict)
     # người nhận cảnh báo vận hành quản trị đơn vị đã chọn (core.alert_recipients, #660), theo đơn vị
     alert_recipients: dict[uuid.UUID, set[str]] = field(default_factory=dict)
+    # cảnh báo đơn vị đang tắt (core.alert_mutes, #660): đơn vị → tên cảnh báo → dòng
+    alert_mutes: dict[uuid.UUID, dict[str, dict[str, Any]]] = field(default_factory=dict)
     dispatches: dict[str, dict[str, Any]] = field(default_factory=dict)
     arrived: dict[str, dict[str, Any]] = field(default_factory=dict)
     copied: set[str] = field(default_factory=set)
@@ -506,9 +508,13 @@ class FakeHasura:
             pool = self.tenant_users.get(actor.tenant_id, self.users)
             return {"core_users": [{"id": u, "role": r["role"], "department_id": r["department_id"],
                                     "full_name": r.get("full_name", u)} for u, r in pool.items() if r["enabled"]]}
-        if op == "AlertRecipients":
+        if op in ("AlertRecipients", "AlertMutes"):
+            live = sorted((m for m in self.alert_mutes.get(actor.tenant_id, {}).values()
+                           if m["ends_at"] > variables["now"]), key=lambda m: m["ends_at"])
+            if op == "AlertMutes":
+                return {"core_alert_mutes": live}
             return {"core_alert_recipients": [{"user_id": u} for u in sorted(self.alert_recipients.get(
-                actor.tenant_id, set()))]}
+                actor.tenant_id, set()))], "core_alert_mutes": [{"alertname": m["alertname"]} for m in live]}
         if op == "Brief":
             doc = {DOC: self.document, OUT: self.outgoing}.get(variables["id"]) or self.arrived.get(variables["id"])
             return {"office_documents_by_pk": {"summary": "Công văn về chuyển đổi số", "symbol": None,
@@ -537,6 +543,16 @@ class FakeHasura:
             raise HasuraError("Không gọi được Hasura")
         if self.fail_writes:
             raise HasuraError(self.fail_writes, "constraint-violation")
+        if op in ("TatCanhBao", "BatLaiCanhBao"):   # dòng tắt cùng dòng sổ, một giao dịch
+            self.writes.append((op, variables, actor))
+            mutes = self.alert_mutes.setdefault(actor.tenant_id, {})
+            if op == "TatCanhBao":
+                mutes[variables["m"]["alertname"]] = variables["m"]
+                return {"insert_core_alert_mutes_one": {"alertname": variables["m"]["alertname"]},
+                        "insert_core_audit_log": {"affected_rows": 1}}
+            gone = mutes.pop(variables["a"], None)
+            return {"delete_core_alert_mutes": {"affected_rows": int(gone is not None)},
+                    "insert_core_audit_log": {"affected_rows": 1}}
         data = (variables.get("event") or {}).get("data", {})
         task_id = data.get("task_id")
         if task_id in self.events_with_task or (task_id and self.task_once_elsewhere):

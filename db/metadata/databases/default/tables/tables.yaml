@@ -26,6 +26,7 @@
 - "!include core_notifications.yaml"
 - "!include core_notification_deliveries.yaml"
 - "!include core_notification_subscriptions.yaml"
+- "!include core_alert_mutes.yaml"
 - "!include core_alert_recipients.yaml"
 - "!include office_departments.yaml"
 - "!include office_document_types.yaml"

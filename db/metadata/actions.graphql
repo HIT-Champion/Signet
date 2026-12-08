@@ -80,18 +80,18 @@ type Mutation {
 }
 
 type Query {
-  "Tắt tạm cảnh báo vận hành (#660): lệnh tắt đang có hiệu lực hoặc chờ trong Alertmanager, cảnh báo nó đang giữ"
-  alertSilences: AlertSilences!
+  "Tắt tạm cảnh báo vận hành cho riêng đơn vị (#660): cảnh báo đơn vị đang tắt, cảnh báo đang bật tắt được"
+  alertMutes: AlertMutes!
 }
 
 type Mutation {
-  "Tắt tạm mọi thông báo của một cảnh báo (tên luật) trong 1–168 giờ, kèm lý do; có hiệu lực với cả bản cài, ghi sổ"
-  silenceAlert(alertname: String!, hours: Int!, comment: String!): AlertSilences!
+  "Đơn vị người gọi tạm không nhận thông báo của một cảnh báo (tên luật) 1–168 giờ, kèm lý do; tắt lại thì ghi đè"
+  muteAlert(alertname: String!, hours: Int!, reason: String!): AlertMutes!
 }
 
 type Mutation {
-  "Gỡ một lệnh tắt tạm do đơn vị người gọi tạo; ghi sổ kiểm toán"
-  unsilenceAlert(id: String!): AlertSilences!
+  "Bật lại thông báo của một cảnh báo đơn vị người gọi đang tắt; ghi sổ kiểm toán"
+  unmuteAlert(alertname: String!): AlertMutes!
 }
 
 type ReceiveIncomingOutput {
@@ -249,33 +249,24 @@ type MyChannel {
   bot_url: String
 }
 
-"Lệnh tắt tạm và cảnh báo Alertmanager đang giữ (#660)"
-type AlertSilences {
-  "Lệnh đang có hiệu lực hoặc chờ của mọi đơn vị, hết sớm trước"
-  silences: [AlertSilence!]!
-  "Cảnh báo đang bật, mỗi tên luật một dòng"
+"Cảnh báo đơn vị người gọi đang tắt và cảnh báo đang bật (#660)"
+type AlertMutes {
+  "Cảnh báo đơn vị đang tắt, hết sớm trước"
+  mutes: [AlertMute!]!
+  "Cảnh báo Alertmanager đang giữ mà đơn vị tắt được, mỗi tên luật một dòng; rỗng khi chưa gọi được Alertmanager"
   alerts: [HeldAlert!]!
 }
 
-"Một lệnh tắt tạm của Alertmanager"
-type AlertSilence {
-  id: String!
-  "Điều kiện khớp như amtool in ra, vd alertname=\"SlowRoute\""
-  matchers: String!
-  "Tên cảnh báo bị tắt; null khi lệnh không khớp theo đúng một tên (tạo bằng amtool)"
-  alertname: String
-  starts_at: timestamptz!
+"Một cảnh báo đơn vị đang tắt (core.alert_mutes)"
+type AlertMute {
+  alertname: String!
   ends_at: timestamptz!
-  comment: String!
-  "Mã đơn vị tạo; null khi tạo bằng amtool trên máy chủ"
-  unit: String
-  "Người tạo (id trong danh bạ), chỉ khi cùng đơn vị với người gọi"
-  created_by: String
-  "Đơn vị người gọi tạo, nên gỡ được"
-  mine: Boolean!
+  reason: String!
+  "Người tắt (id trong danh bạ đơn vị)"
+  created_by: String!
+  created_at: timestamptz!
 }
 
-"Một cảnh báo Alertmanager đang giữ, theo tên luật"
 type HeldAlert {
   alertname: String!
   "Câu summary của luật"

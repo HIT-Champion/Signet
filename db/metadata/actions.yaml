@@ -184,13 +184,13 @@ actions:
       type: mutation
     permissions:
       - role: tu_dong
-  # Tắt tạm cảnh báo vận hành (F3.13, #660): phần chung của svc-workflow như kênh thông báo, route /actions/alerts/…;
-  # svc-workflow gọi API của Alertmanager (mạng alerts), ghi sổ kiểm toán khi tạo, gỡ. Lệnh tắt có hiệu lực với cả bản
-  # cài, chỉ đơn vị tạo gỡ được. Chỉ quản trị đơn vị
-  - name: alertSilences
+  # Tắt tạm cảnh báo vận hành cho riêng đơn vị (F3.13, #660): phần chung của svc-workflow như kênh thông báo, route
+  # /actions/alerts/…; svc-workflow ghi bảng core.alert_mutes và sổ kiểm toán, đọc cảnh báo đang bật từ Alertmanager
+  # (mạng alerts). Không đụng lệnh tắt của Alertmanager. Chỉ quản trị đơn vị
+  - name: alertMutes
     definition:
       kind: ""
-      handler: '{{MOC_WORKFLOW_URL}}/actions/alerts/alertSilences'
+      handler: '{{MOC_WORKFLOW_URL}}/actions/alerts/alertMutes'
       forward_client_headers: true
       headers:
         - name: X-Moc-Action-Secret
@@ -199,10 +199,10 @@ actions:
       type: query
     permissions: &alert_admin
       - role: tenant_admin
-  - name: silenceAlert
+  - name: muteAlert
     definition:
       kind: synchronous
-      handler: '{{MOC_WORKFLOW_URL}}/actions/alerts/silenceAlert'
+      handler: '{{MOC_WORKFLOW_URL}}/actions/alerts/muteAlert'
       forward_client_headers: true
       headers:
         - name: X-Moc-Action-Secret
@@ -210,10 +210,10 @@ actions:
       timeout: 15
       type: mutation
     permissions: *alert_admin
-  - name: unsilenceAlert
+  - name: unmuteAlert
     definition:
       kind: synchronous
-      handler: '{{MOC_WORKFLOW_URL}}/actions/alerts/unsilenceAlert'
+      handler: '{{MOC_WORKFLOW_URL}}/actions/alerts/unmuteAlert'
       forward_client_headers: true
       headers:
         - name: X-Moc-Action-Secret
@@ -272,7 +272,7 @@ custom_types:
     - name: CurrentStep
     - name: ProcessInstanceDetail
     - name: ProcessStep
-    - name: AlertSilences
-    - name: AlertSilence
+    - name: AlertMutes
+    - name: AlertMute
     - name: HeldAlert
   scalars: []

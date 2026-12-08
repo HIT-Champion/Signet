@@ -22,7 +22,7 @@ OpenAPI 3.1.0, 13 thao tác:
 | `POST /api/workflow/{app}/tasks/{task_id}` | Hoàn thành một việc với dữ liệu form của việc |
 | `POST /actions/channels/{name}` | Kênh thông báo của chính người gọi (SMS, Zalo): myChannels, setMyChannel |
 | `POST /ops/alerts` | Nhận cảnh báo của Alertmanager → thông báo ops.alert cho quản trị đơn vị (F3.13) |
-| `POST /actions/alerts/{name}` | Tắt tạm cảnh báo vận hành (quản trị đơn vị, #660): alertSilences, silenceAlert, unsilenceAlert |
+| `POST /actions/alerts/{name}` | Tắt tạm cảnh báo vận hành cho riêng đơn vị (quản trị đơn vị, #660): alertMutes, muteAlert, unmuteAlert |
 | `POST /actions/tu-dong/{name}` | Robot của flow tự động hóa báo người trong đơn vị theo vai trò: notifyFromFlow (#366) |
 
 ## `POST /ot/notify/{tenant}`
@@ -290,8 +290,9 @@ Trả về:
 Nhận cảnh báo của Alertmanager → thông báo ops.alert cho quản trị đơn vị (F3.13)
 
 Chỉ Alertmanager gọi (receiver webhook trong platform/monitoring/alertmanager.yml), kèm Authorization: Bearer
-MOC_ALERT_TOKEN. Thân là webhook phiên bản 4 của Alertmanager; mỗi cảnh báo firing/resolved thành một thông báo cho mọi
-người dùng vai trò tenant_admin, gửi lại không sinh thông báo thứ hai.
+MOC_ALERT_TOKEN. Thân là webhook phiên bản 4 của Alertmanager; mỗi cảnh báo firing/resolved thành một thông báo cho
+người nhận của mọi đơn vị (mặc định quản trị đơn vị), trừ đơn vị đang tắt cảnh báo đó; gửi lại không sinh thông báo thứ
+hai.
 
 Trả về:
 
@@ -305,7 +306,7 @@ Trả về:
 
 ## `POST /actions/alerts/{name}`
 
-Tắt tạm cảnh báo vận hành (quản trị đơn vị, #660): alertSilences, silenceAlert, unsilenceAlert
+Tắt tạm cảnh báo vận hành cho riêng đơn vị (quản trị đơn vị, #660): alertMutes, muteAlert, unmuteAlert
 
 Tham số:
 
@@ -326,14 +327,14 @@ Trả về:
 
 | Mã | Nghĩa | Nội dung |
 |---|---|---|
-| 200 | AlertSilences: lệnh tắt đang có hiệu lực hoặc chờ, cảnh báo Alertmanager đang giữ (db/metadata/actions.graphql) | `application/json` |
+| 200 | AlertMutes: cảnh báo đơn vị đang tắt, cảnh báo Alertmanager đang giữ tắt được (db/metadata/actions.graphql) | `application/json` |
 | 422 | Dữ liệu gửi lên sai kiểu, thiếu trường | `application/json` `HTTPValidationError` |
-| 400 | Sai định dạng Action, tên cảnh báo, số giờ (1–168) hay lý do (1–300 ký tự) | `application/json` `object` |
+| 400 | Sai định dạng Action, tên cảnh báo, số giờ (1–168) hay lý do (1–300 ký tự); not_mutable: cảnh báo về đường gửi | `application/json` `object` |
 | 401 | Thiếu hoặc sai X-Moc-Action-Secret: không phải Hasura gọi | `application/json` `object` |
-| 403 | Không phải quản trị đơn vị, hoặc lệnh tắt do đơn vị khác, người vận hành máy chủ tạo | `application/json` `object` |
-| 404 | Không có lệnh tắt này, hoặc lệnh đã hết hạn | `application/json` `object` |
+| 403 | Không phải quản trị đơn vị | `application/json` `object` |
+| 404 | Đơn vị không tắt cảnh báo này, hoặc đã hết hạn | `application/json` `object` |
 | 500 | Lỗi không mong đợi; câu trả về có mã yêu cầu để tra nhật ký | `application/json` `object` |
-| 503 | Chưa gọi được Alertmanager hoặc chưa ghi được sổ kiểm toán, thử lại sau | `application/json` `object` |
+| 503 | Chưa ghi được CSDL (dòng tắt cùng sổ kiểm toán), thử lại sau | `application/json` `object` |
 
 ## `POST /actions/tu-dong/{name}`
 
