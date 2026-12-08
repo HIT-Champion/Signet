@@ -380,6 +380,11 @@ SMS — `core.users.phone` có số. Bảng gắn sổ kiểm toán; chỉ `serv
 thêm, nên `diff` giữ mãi số điện thoại, chat_id và mã liên kết cũ. Không vai trò người dùng nào đọc `diff` thô:
 `overview` của lãnh đạo, quản trị đơn vị lấy theo danh sách cho phép (`core.audit_overview`), không có ba trường này.
 Centrifugo chỉ đẩy bản sao tới trình duyệt đang mở (§5), nên mất kết nối không mất thông báo.
+Người nhận cảnh báo vận hành (#660, migration 1792281605000): `core.alert_recipients` một dòng mỗi (đơn vị, người)
+— khóa ngoại `(tenant_id, user_id)` sang `core.users`, nên chỉ chọn được người của chính đơn vị, xóa người thì xóa
+theo. `tenant_admin` đọc, thêm, xóa dòng của đơn vị mình (trang `/canh-bao`), `service` đọc; gắn sổ kiểm toán.
+Lệnh tắt tạm cảnh báo nằm ở Alertmanager, không ở CSDL; sổ kiểm toán ghi lần tạo, gỡ (thực thể `ops.silence`,
+`overview` có tên cảnh báo, số giờ, giờ hết hạn, không có lý do).
 
 **Lô nạp khối lớn** (cụm ⑤, migration 1792281602800; mô tả: `services/svc-files/README.md`, mục Nạp lô văn bản
 đến). Hàng đợi bền trong CSDL như hộp thư đi. `core.import_jobs` một dòng mỗi lô: `kind` (hiện chỉ `incoming` — văn
@@ -1183,6 +1188,9 @@ Cách gọi, schema GraphQL theo vai trò và OpenAPI xuất từ hệ thống �
 | `myChannels` (query) | `clerk`, `staff`, `manager`, `director`, `tenant_admin` | Kênh SMS, Zalo bản cài đã cấu hình cho thông báo, kèm trạng thái của người gọi; rỗng khi chưa cấu hình kênh nào (#365) |
 | `setMyChannel(channel, enabled)` | `clerk`, `staff`, `manager`, `director`, `tenant_admin` | Người gọi bật, tắt kênh SMS hoặc Zalo cho thông báo của mình; bật Zalo khi chưa liên kết thì nhận mã để nhắn cho bot (#365) |
 | `notifyFromFlow(roles, title, text, document_id, key)` | `tu_dong` (robot của flow Node-RED) | Báo người trong đơn vị của robot theo vai trò, thông báo `flow.message`; cùng `key` thì không báo lại (#366) |
+| `alertSilences` (query) | `tenant_admin` | Lệnh tắt tạm cảnh báo đang có hiệu lực hoặc chờ của cả bản cài (mã đơn vị tạo; người tạo chỉ hiện với đơn vị đó) và tên các cảnh báo Alertmanager đang giữ (#660) |
+| `silenceAlert(alertname, hours, comment)` | `tenant_admin` | Tắt tạm một cảnh báo theo tên, 1–168 giờ, lý do 1–300 ký tự: kiểm đầu vào, gọi API của Alertmanager, ghi sổ kiểm toán `alert.silenced` (chưa ghi được thì gỡ lệnh vừa tạo) (#660) |
+| `unsilenceAlert(id)` | `tenant_admin` | Gỡ lệnh tắt do chính đơn vị tạo (đơn vị khác, `amtool` → 403), ghi sổ kiểm toán `alert.unsilenced` (#660) |
 
 Mọi Action **idempotent** theo `(documentId, trạng thái hiện tại)` hoặc `taskId`: gọi lại sau lỗi mạng không
 cấp số hai lần. `completeTask` chạy theo thứ tự: kiểm quyền và dữ liệu → nhận việc trong Flowable (người khác
@@ -1525,7 +1533,7 @@ qua HTTP API nội bộ của Centrifugo:
 | `document.overdue` | Người xử lý, người giao việc, lãnh đạo đơn vị | Văn bản đến qua hạn giải quyết |
 | `ot.alarm` | Chuyên viên phụ trách cảm biến | Cảm biến vượt ngưỡng, hệ thống vừa dựng dự thảo báo cáo sự cố (F3.10); `data`: tên phòng, nhiệt độ, ngưỡng, trích yếu |
 | `document.incoming` | Văn thư đơn vị nhận (không có văn thư thì lãnh đạo đơn vị) | Có văn bản đến liên thông mới (F3.12); `data`: tóm tắt văn bản đến như các thông báo khác, kèm `from_name`; khóa `doc:<văn bản đến>:document.incoming` |
-| `ops.alert` | Mọi quản trị đơn vị (`tenant_admin`) của mọi đơn vị | Alertmanager báo một cảnh báo `firing` hoặc `resolved` (F3.13, #284); không gắn văn bản; `data`: trạng thái, tên luật, mức, câu `summary`, nhãn `component`, `route`, giờ bắt đầu (và kết thúc); khóa `ops.alert:<fingerprint>:<startsAt>:<status>` |
+| `ops.alert` | Ở mỗi đơn vị: người quản trị đơn vị đã chọn (`core.alert_recipients`, #660) còn mở tài khoản; chưa chọn ai thì mọi quản trị đơn vị (`tenant_admin`) | Alertmanager báo một cảnh báo `firing` hoặc `resolved` (F3.13, #284); không gắn văn bản; `data`: trạng thái, tên luật, mức, câu `summary`, nhãn `component`, `route`, giờ bắt đầu (và kết thúc); khóa `ops.alert:<fingerprint>:<startsAt>:<status>` |
 | `flow.message` | Người đang hoạt động có vai trò trong `roles` của đơn vị robot; kèm văn bản thì chỉ `director`, `clerk` | Flow Node-RED gọi Action `notifyFromFlow` (#366); `data`: `title`, `text`, `robot`, tóm tắt văn bản nếu có; khóa `flow:<robot>:<key>` |
 
 Dashboard điều hành (F3.11) không dùng kênh realtime: số liệu tính lúc mở trang, có nút làm mới (§2.5).

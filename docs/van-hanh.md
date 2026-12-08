@@ -520,7 +520,8 @@ APISIX đếm mọi yêu cầu qua cổng (plugin `prometheus`, cổng xuất ch
 `moc`, `apps` tới được — container ứng dụng đọc được số đếm theo route, không có token hay dữ liệu nghiệp vụ).
 Prometheus còn thu bảng trạng thái của `svc-files` (`GET /metrics`, #274): mỗi thành phần của trang `/trang-thai` một
 dòng `moc_component_up`, cùng lần dò và lưu đệm 10 giây với `/api/status`; `/metrics` chỉ gọi được trong mạng `moc`,
-qua cổng API thì 404. Prometheus thu mỗi 15 giây, giữ `MOC_METRICS_RETENTION` (mặc định 15 ngày), không mở cổng ra
+qua cổng API thì 404. Prometheus cũng thu `/metrics` của Alertmanager (mạng `alerts`, #660: số lần gửi lỗi, không có
+nội dung cảnh báo). Prometheus thu mỗi 15 giây, giữ `MOC_METRICS_RETENTION` (mặc định 15 ngày), không mở cổng ra
 ngoài. Grafana hiện
 bảng điều khiển **Signet — cổng API** nạp sẵn: yêu cầu mỗi giây theo route, mã trạng thái (429 = vượt giới hạn tốc
 độ), tỉ lệ lỗi 5xx, độ trễ p95, băng thông, kết nối đang mở.
@@ -538,8 +539,9 @@ bảng điều khiển **Signet — cổng API** nạp sẵn: yêu cầu mỗi g
 
 ### Cảnh báo
 
-Prometheus tính 8 luật trong `platform/monitoring/canh-bao.yml` mỗi 15 giây: nhóm `cong-api` trên chỉ số APISIX
-(#255), nhóm `thanh-phan` trên bảng trạng thái của svc-files (#274). Nhãn `route` là id route trong
+Prometheus tính 10 luật trong `platform/monitoring/canh-bao.yml` mỗi 15 giây: nhóm `cong-api` trên chỉ số APISIX
+(#255), nhóm `thanh-phan` trên bảng trạng thái của svc-files (#274), nhóm `prometheus` trên chính đường cảnh báo
+(#660). Nhãn `route` là id route trong
 `platform/apisix/apisix.yaml`; nhãn `component` là mã thành phần ở `services/svc-files/README.md`, mục Trạng thái hệ
 thống.
 
@@ -553,6 +555,8 @@ thống.
 | `OptionalComponentDown` | warning | Két khóa (`ket-khoa`) hay tìm kiếm (`tim-kiem`) gián đoạn quá 5 phút |
 | `StatusMetricsDown` | critical | Prometheus không đọc được `/metrics` của svc-files quá 2 phút: svc-files có thể đã dừng. Khi đó các dòng `moc_component_up` mất chứ không về 0, nên `ComponentDown` không bật |
 | `AlertRulesFailing` | warning | Prometheus tính luật bị lỗi trong 10 phút qua |
+| `AlertDeliveryFailing` | critical | Alertmanager gửi cảnh báo bị lỗi (`alertmanager_notifications_failed_total` tăng) trong 10 phút qua: token sai (401), `svc-workflow` trả 503 hay không tới được |
+| `AlertmanagerDown` | critical | Prometheus không thu được chỉ số của Alertmanager quá 2 phút: Alertmanager có thể đã dừng |
 
 - Xem ở hàng "Cảnh báo đang bật" cuối bảng điều khiển Grafana. `pending` là điều kiện đã đúng nhưng chưa đủ thời
   gian của luật. Trên máy chủ, trong thư mục cài:
@@ -560,22 +564,38 @@ thống.
 - Cảnh báo đang bật đi tiếp sang Alertmanager (#284, `platform/monitoring/alertmanager.yml`): gom theo tên cảnh báo,
   chờ 30 giây trước lần gửi đầu, gửi phần đổi mỗi phút, còn bật thì nhắc lại sau 12 giờ. Alertmanager gọi
   `svc-workflow` (`POST /ops/alerts`, token `MOC_ALERT_TOKEN`): mỗi lần bật, mỗi lần hết là một thông báo ở chuông của
-  mọi quản trị đơn vị (vai trò `tenant_admin`) của mọi đơn vị, bấm vào mở trang `/trang-thai`. Bản cài đã bật email,
+  người nhận của mọi đơn vị, bấm vào mở trang `/trang-thai`. Bản cài đã bật email,
   webhook, SMS, Zalo (mục Thông báo đa kênh) thì cảnh báo đi cả kênh đó, trừ khi `MOC_NOTIFY_*_KINDS` liệt kê loại mà
   không có `ops.alert`.
+- Người nhận (#660): quản trị đơn vị chọn trên trang **Cảnh báo vận hành** (`/canh-bao`, chỉ vai trò `tenant_admin`),
+  trong số người dùng của đơn vị mình (bảng `core.alert_recipients`, khóa ngoại kèm đơn vị; thêm, bỏ ghi sổ kiểm
+  toán). Đơn vị chưa chọn ai, hoặc mọi người đã chọn bị khóa tài khoản, thì mọi quản trị đơn vị (vai trò
+  `tenant_admin`) nhận như trước.
 - Thông báo chỉ mang câu `summary` của luật, mức, nhãn `component`, `route`. Alertmanager gửi lại (nhắc 12 giờ, khởi
   động lại mất nhật ký gửi) không thêm dòng: khóa chống trùng là fingerprint, thời điểm bật và trạng thái.
 - `MOC_ALERT_TOKEN`: `make env` sinh; `.env` cũ thiếu dòng này thì `make up`, `make install` (cả `scripts/nang_cap.sh`)
   tự thêm một chuỗi ngẫu nhiên. Để trống là tắt: Alertmanager chạy `alertmanager-khong-gui.yml` (nhận mà không gửi),
   `POST /ops/alerts` trả 404. Token là bí mật của svc-workflow trong két; đổi token: sửa `.env`, `docker compose up -d`
   (tạo lại `openbao`, `alertmanager`) rồi `docker compose restart svc-workflow`.
+- Tắt tạm (silence, #660): trên trang `/canh-bao`, quản trị đơn vị chọn tên cảnh báo (gợi ý từ các cảnh báo
+  Alertmanager đang giữ), thời hạn 1 giờ tới 7 ngày, lý do (bắt buộc, tối đa 300 ký tự). Trình duyệt gọi Hasura Action
+  `silenceAlert`, `unsilenceAlert`, `alertSilences`; `svc-workflow` kiểm đầu vào rồi gọi API của Alertmanager, ghi sổ
+  kiểm toán `alert.silenced`, `alert.unsilenced` (thực thể `ops.silence`, mã lệnh tắt). Chưa ghi được sổ thì lệnh tắt
+  vừa tạo bị gỡ ngay; gỡ mà chưa ghi được sổ thì báo lỗi, nhật ký svc-workflow có dòng cảnh báo.
+- Alertmanager dùng chung cho cả bản cài: tắt một cảnh báo là tắt cho người nhận của mọi đơn vị. Vì thế mọi quản trị
+  đơn vị thấy mọi lệnh tắt đang có hiệu lực kèm mã đơn vị tạo (người tạo chỉ hiện với đơn vị đó), chỉ đơn vị tạo gỡ
+  được. Lệnh tắt tạo bằng `amtool` trong container (người vận hành máy chủ) hiện trên trang nhưng không gỡ được ở đó:
+  `docker compose exec alertmanager amtool silence add alertname=<tên> --comment=<lý do>
+  --alertmanager.url=http://localhost:9093`, gỡ bằng `amtool silence expire <mã>` (cùng tham số
+  `--alertmanager.url`).
 - API 9093 của Alertmanager không đăng nhập (đẩy cảnh báo, tạo silence): Alertmanager chỉ ở mạng `alerts`
-  (`internal`) cùng Prometheus, `svc-workflow`; dịch vụ khác của mạng `moc` không tới được.
+  (`internal`) cùng Prometheus, `svc-workflow`; dịch vụ khác của mạng `moc` không tới được. Trang `/canh-bao` đi qua
+  Hasura (chỉ `tenant_admin`) rồi `svc-workflow`, không gọi thẳng Alertmanager.
+- Gửi lỗi (#660): `AlertDeliveryFailing`, `AlertmanagerDown` hiện ở hàng "Cảnh báo đang bật" của Grafana và trang
+  `/alerts` của Prometheus — nơi người vận hành xem được khi chính đường tới chuông hỏng. Hai luật này vẫn đi qua
+  Alertmanager như mọi luật, nên tới chuông khi đường gửi hồi lại.
 - Hạn chế: PostgreSQL, Hasura hay `svc-workflow` gián đoạn thì cảnh báo về chính sự cố đó chưa vào chuông được
-  (`svc-workflow` trả 503, Alertmanager gửi lại ở các lần sau); trong lúc đó chỉ Grafana, Prometheus thấy. Gửi lỗi vì
-  token sai (401) không có cảnh báo riêng: Prometheus chưa thu chỉ số của Alertmanager. Tắt tạm một cảnh báo phải dùng
-  `amtool` trong container: `docker compose exec alertmanager amtool silence add alertname=<tên> --comment=<lý do>
-  --alertmanager.url=http://localhost:9093`.
+  (`svc-workflow` trả 503, Alertmanager gửi lại ở các lần sau); trong lúc đó chỉ Grafana, Prometheus thấy.
 - Thử cả đường đi: `make demo-canh-bao` (cảnh báo giả, không đụng dịch vụ thật). Cảnh báo Alertmanager đang giữ:
   `docker compose exec -T alertmanager wget -q -O - http://localhost:9093/api/v2/alerts`. Gửi lỗi thì xem
   `docker compose logs alertmanager` và dòng `ops.alert.failed` của svc-workflow.

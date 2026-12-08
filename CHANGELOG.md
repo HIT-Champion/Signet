@@ -8,6 +8,10 @@ Mỗi thay đổi một dòng, kèm số issue hoặc PR trên GitHub; chi tiế
 
 ## [Chưa phát hành]
 
+### Đã thêm
+- Cảnh báo vận hành: quản trị đơn vị chọn người nhận, tắt tạm và gỡ một cảnh báo trên trang Cảnh báo vận hành;
+  Alertmanager gửi lỗi hay dừng thì có cảnh báo riêng (#660).
+
 ## [1.6.0] - 2026-12-07
 
 Tạo ứng dụng sinh từ lời mô tả: quản trị đơn vị trao đổi yêu cầu với trợ lý, xem trước đúng biểu mẫu `/sinh`, kiểm
