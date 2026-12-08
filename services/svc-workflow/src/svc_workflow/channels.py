@@ -95,6 +95,8 @@ FORMS = {
     "vbdi.duyetDonVi": "Duyệt và ký văn bản",
     "vbdi.chinhSua": "Sửa dự thảo theo ý kiến",
     "vbdi.phatHanh": "Cấp số và phát hành",
+    "sinh.buoc1": "Duyệt bước 1",
+    "sinh.buoc2": "Duyệt bước 2",
 }
 TITLES = {
     "task.assigned": "Việc mới: {task}",
