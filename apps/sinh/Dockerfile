@@ -30,6 +30,8 @@ WORKDIR /app
 COPY server.py ./
 COPY public/ ./public/
 COPY --from=build /src/node_modules/oidc-client-ts/dist/browser/oidc-client-ts.min.js ./public/lib/
+COPY build_assets.py ./
+RUN python3 build_assets.py /app/public && rm build_assets.py
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 USER 10001:10001
 EXPOSE 8080
