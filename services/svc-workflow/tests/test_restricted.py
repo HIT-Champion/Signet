@@ -142,7 +142,7 @@ def test_retry_that_finishes_the_revision_still_shares_with_the_reviewer(workflo
     flowable.add_task("t-sua", "vbdi.chinhSua", assignee="u-staff-dt", doc=OUT, process="p-out")
     flowable.then("t-sua", "t-phong", "vbdi.duyetPhong", groups=[MANAGER_GROUP], doc=OUT)
     run(workflow.submit_outgoing(DRAFTER, OUT, "u-director"))   # lần trước đã ghi CSDL, lỗi lúc hoàn thành bước sửa
-    assert flowable.completed == [("t-sua", {"signerId": "u-director"})]
+    assert flowable.completed == [("t-sua", {"signerId": "u-director", "dueOn": ""})]
     assert shared(hasura) == [(OUT, "u-manager-dt", "u-staff-dt")]
     assert hasura.sent() == {"task.assigned": {"u-manager-dt"}}
 

@@ -475,7 +475,7 @@ class Workflow:
             process_id = await self._start_outgoing(actor, doc, signer_id)
         elif first:
             # lần trình trước đã khởi chạy, gắn quy trình rồi lỗi lúc ghi: lần này có thể chọn người ký khác
-            await self._set_signer(process_id, signer_id)
+            await self._set_signer(process_id, signer_id, doc)
         else:
             # trả lại đã ghi mà Flowable chưa sang bước sửa (lỗi lúc chuyển bước): ghi in_review lúc này thì lần bấm
             # lại của người duyệt đưa quy trình về bước sửa khi CSDL đã là in_review — người soạn kẹt, không sửa được
@@ -491,8 +491,8 @@ class Workflow:
             "data": {"signer_id": signer_id},
         }
         await self.hasura.as_service(actor, SUBMIT, {"doc": doc["id"], "set": changes, "event": event})
-        if revision is not None:
-            await self.flowable.complete(revision.id, {"signerId": signer_id})
+        if revision is not None:   # hạn có thể đã sửa lúc trả lại: các bước sau thấy hạn mới, bỏ hạn thì không còn hạn
+            await self.flowable.complete(revision.id, {"signerId": signer_id, "dueOn": doc.get("due_on") or ""})
         await self._share(actor, process_id, doc["id"])
         await self._announce(actor, process_id, doc["id"])
         return {"document_id": doc["id"], "status": "in_review"}
@@ -521,24 +521,24 @@ class Workflow:
                 "drafterId": doc["created_by"],
                 "signerId": signer_id,
                 "urgency": doc.get("urgency") or "normal",
-                "dueOn": "",
+                "dueOn": doc.get("due_on") or "",
                 "slaDuration": self.sla_duration,
                 "outcome": "",
             })
         linked = await self._claim_process(actor, doc["id"], pid, started=started)
         if linked != pid or not started:
             # phiên có từ trước (lần trình trước khởi chạy mà chưa gắn được, hoặc lần gọi khác vừa gắn): signerId là
-            # người ký của lần đó
-            await self._set_signer(linked, signer_id)
+            # người ký, hạn của lần đó
+            await self._set_signer(linked, signer_id, doc)
         return linked
 
-    async def _set_signer(self, process_id: str, signer_id: str) -> None:
-        """Ghi người ký vào phiên quy trình đã có, trước khi ghi CSDL — không thì việc ký (vbdi.duyetDonVi) giao cho
-        người chọn lần trước, còn bản phát hành ghi người chọn lần này. Việc ký nhận người được giao lúc tạo: quy
-        trình đã qua bước duyệt cấp phòng thì đổi biến không còn tác dụng, từ chối."""
+    async def _set_signer(self, process_id: str, signer_id: str, doc: dict[str, Any]) -> None:
+        """Ghi người ký (và hạn hiện tại của dự thảo) vào phiên quy trình đã có, trước khi ghi CSDL — không thì việc ký
+        (vbdi.duyetDonVi) giao cho người chọn lần trước, còn bản phát hành ghi người chọn lần này. Việc ký nhận người
+        được giao lúc tạo: quy trình đã qua bước duyệt cấp phòng thì đổi biến không còn tác dụng, từ chối."""
         if any(t.form_key != "vbdi.duyetPhong" for t in await self.flowable.process_tasks(process_id)):
             raise WorkflowError("signer_locked", "Dự thảo đã qua bước duyệt cấp phòng, không đổi được người ký", 409)
-        await self.flowable.set_variables(process_id, {"signerId": signer_id})
+        await self.flowable.set_variables(process_id, {"signerId": signer_id, "dueOn": doc.get("due_on") or ""})
 
     async def _revision_task(self, actor: Actor, doc: dict[str, Any]) -> Task | None:
         """Việc "sửa dự thảo" đang mở của người soạn trong quy trình của văn bản."""
@@ -555,7 +555,7 @@ class Workflow:
         task = await self._revision_task(actor, doc)
         if task is None:
             return False
-        await self.flowable.complete(task.id, {"signerId": signer_id})
+        await self.flowable.complete(task.id, {"signerId": signer_id, "dueOn": doc.get("due_on") or ""})
         return True
 
     async def _outgoing(self, actor: Actor, doc_id: str) -> dict[str, Any]:

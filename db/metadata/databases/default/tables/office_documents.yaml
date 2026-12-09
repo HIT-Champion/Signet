@@ -23,6 +23,8 @@
 # chỉ đổi qua Hasura Actions do svc-workflow xử lý (vai trò service) — docs/mo-hinh-du-lieu.md §3, §4.
 # Đơn vị nhận trong hệ thống (recipient_tenant_ids, F3.12) chuyên viên chọn lúc soạn; CSDL kiểm đơn vị có thật, không
 # phải đơn vị mình, không với văn bản hạn chế, và không đổi được sau khi trình (migration 1792281601800).
+# Hạn giải quyết (due_on) chuyên viên đặt, đổi, bỏ được tới lúc trình; CSDL chặn ngày trước hôm nay (migration
+# 1792281605800), svc-workflow chép hạn vào quy trình lúc trình.
 table:
   name: documents
   schema: office
@@ -101,7 +103,7 @@ insert_permissions:
   - role: staff
     permission:
       columns: [type_code, summary, body, urgency, restricted, recipients, recipient_tenant_ids, reply_to_id,
-                language]
+                language, due_on]
       set:
         tenant_id: X-Hasura-Tenant-Id
         created_by: X-Hasura-User-Id
@@ -159,7 +161,7 @@ update_permissions:
   - role: staff
     permission:
       columns: [type_code, summary, body, urgency, restricted, recipients, recipient_tenant_ids, reply_to_id,
-                language]
+                language, due_on]
       filter:
         tenant_id: {_eq: X-Hasura-Tenant-Id}
         direction: {_eq: out}

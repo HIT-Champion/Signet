@@ -62,7 +62,7 @@ OUTGOING = """
 query Outgoing($id: uuid!) {
   office_documents_by_pk(id: $id) {
     id direction status created_by department_id signer_id process_id urgency summary body recipients
-    register_number symbol verify_code restricted recipient_tenant_ids
+    register_number symbol verify_code restricted recipient_tenant_ids due_on
   }
 }"""
 
