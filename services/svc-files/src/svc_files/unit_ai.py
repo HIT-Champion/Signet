@@ -424,7 +424,15 @@ class ModelIn(UnitIn):
     model: str = Field(min_length=1, max_length=200)
 
 
-def _error(exc: EndpointError) -> HTTPException:
+def _error(exc: EndpointError, endpoint: str | None = None) -> HTTPException:
+    # người vận hành thấy vì sao endpoint hỏng mà không cần ảnh màn hình; câu báo là chuỗi cố định, không có khóa
+    if endpoint is not None:
+        try:
+            host: str | None = endpoint_host(endpoint)
+        except EndpointError:                                            # chính endpoint sai dạng: không có host
+            host = None
+        log.warning(json.dumps({"event": "ai.unit_endpoint_failed", "host": host, "code": exc.code,
+                                "message": exc.message}, ensure_ascii=False))
     return HTTPException(status_code=exc.status, detail={"code": exc.code, "message": exc.message})
 
 
@@ -472,7 +480,7 @@ def install(app: FastAPI, *, units: UnitAi, hasura: Any, default_model: Callable
         try:
             return {"mo_hinh": await list_models(body.endpoint, await key_for(who, body), units.allowed)}
         except EndpointError as exc:
-            raise _error(exc) from None
+            raise _error(exc, body.endpoint) from None
 
     @app.post("/api/ai/don-vi/thu", summary="Thử một mô hình: một lượt chat có JSON Schema (#658)")
     async def test(body: ModelIn, who: Annotated[Principal, Depends(principal)]) -> dict[str, Any]:
@@ -481,7 +489,7 @@ def install(app: FastAPI, *, units: UnitAi, hasura: Any, default_model: Callable
         try:
             return await try_model(body.endpoint, await key_for(who, body), body.model, units.allowed)
         except EndpointError as exc:
-            raise _error(exc) from None
+            raise _error(exc, body.endpoint) from None
 
     def audit(who: Principal, request: Request, details: dict[str, Any]) -> dict[str, Any]:
         """Dòng sổ ai.unit_changed, ghi cùng mutation với cấu hình (khóa quản trị: đặt tenant_id thẳng)."""
@@ -513,7 +521,7 @@ def install(app: FastAPI, *, units: UnitAi, hasura: Any, default_model: Callable
             await list_models(body.endpoint, key, units.allowed)         # endpoint phải trả lời trước khi lưu
             wrapped, sealed = await units.seal_key(who.tenant_id, key) if key else (None, None)
         except EndpointError as exc:
-            raise _error(exc) from None
+            raise _error(exc, body.endpoint) from None
         details = {"host": endpoint_host(body.endpoint), "model": body.model.strip(),
                    "key_changed": body.khoa is not None}
         await hasura.admin(SAVE_ROW, {"o": {

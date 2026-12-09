@@ -733,7 +733,7 @@ services:
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     tmpfs:
-      - /alertmanager:size=16m
+      - /alertmanager:size=16m,uid=65534,gid=65534    # alertmanager chạy bằng nobody: phải ghi được silences, nflog
       - /tmp:size=1m
     mem_limit: 64m
     volumes:

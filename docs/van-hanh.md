@@ -753,7 +753,8 @@ hình của đơn vị.
   khóa) trong cùng giao dịch với cấu hình (sổ ghi lỗi thì thay đổi không vào), lãnh đạo đơn vị nhận chuông. Dòng
   `assistant.answered` ghi thêm `model_host`, host đã nhận chữ, hiện cả trên màn Sổ kiểm toán. Đổi cấu hình thì client
   cũ đóng sau 5 phút, lượt đang chạy trên nó vẫn xong. Nhật ký
-  `office.assist.unit_ai_failed` chỉ có đơn vị và loại lỗi, không có thân phản hồi của endpoint.
+  `office.assist.unit_ai_failed` chỉ có đơn vị và loại lỗi, không có thân phản hồi của endpoint. Liệt kê, thử hay lưu
+  mô hình mà endpoint hỏng thì nhật ký `ai.unit_endpoint_failed` ghi host, mã và câu báo hiện trên màn (không có khóa).
 
 ## Trang trạng thái hệ thống
 

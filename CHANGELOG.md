@@ -49,6 +49,8 @@ Mỗi thay đổi một dòng, kèm số issue hoặc PR trên GitHub; chi tiế
   xong, chặn IPv4 nội bộ qua NAT64, màn Sổ kiểm toán hiện `model_host` của câu trả lời (#658).
 - Văn phòng bỏ phụ đề, đoạn giải thích dưới tiêu đề trang; gợi ý dài rút còn một câu, bỏ chữ nội bộ ("tác tử",
   `make seed`, `moc app install`, Flowable) khỏi màn hình (#661).
+- Nhật ký `ai.unit_endpoint_failed` ghi vì sao endpoint mô hình của đơn vị hỏng (host, mã, câu báo; không có khóa);
+  alertmanager ghi được silences, nflog trên tmpfs (trước đó báo `permission denied` mỗi 15 phút) (#658).
 
 ## [1.6.0] - 2026-12-07
 
