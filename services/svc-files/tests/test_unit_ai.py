@@ -217,6 +217,17 @@ def test_internal_endpoint_is_refused_before_any_request(unit_app, caplog):
     assert "k" not in logged[0].values()
 
 
+@pytest.mark.parametrize("endpoint", ["http://api.example.com/v1", "https://u:p@api.example.com/v1"])
+def test_malformed_endpoint_is_a_400_not_a_500(unit_app, caplog, endpoint):
+    make, token = unit_app
+    auth = {"Authorization": f"Bearer {token(role='tenant_admin')}"}
+    with TestClient(make(True)) as c:
+        r = c.post("/api/ai/don-vi/mo-hinh", json={"endpoint": endpoint, "khoa": "k"}, headers=auth)
+    assert r.status_code == 400 and r.json()["detail"]["code"] == "endpoint_invalid"
+    logged = [json.loads(m) for m in caplog.messages if "ai.unit_endpoint_failed" in m]
+    assert [(x["host"], x["code"]) for x in logged] == [(None, "endpoint_invalid")]
+
+
 class SavingHasura(FakeHasura):
     """Hasura giả chấp nhận các câu quản trị của cấu hình AI đơn vị."""
 

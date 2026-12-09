@@ -427,7 +427,11 @@ class ModelIn(UnitIn):
 def _error(exc: EndpointError, endpoint: str | None = None) -> HTTPException:
     # người vận hành thấy vì sao endpoint hỏng mà không cần ảnh màn hình; câu báo là chuỗi cố định, không có khóa
     if endpoint is not None:
-        log.warning(json.dumps({"event": "ai.unit_endpoint_failed", "host": endpoint_host(endpoint), "code": exc.code,
+        try:
+            host: str | None = endpoint_host(endpoint)
+        except EndpointError:                                            # chính endpoint sai dạng: không có host
+            host = None
+        log.warning(json.dumps({"event": "ai.unit_endpoint_failed", "host": host, "code": exc.code,
                                 "message": exc.message}, ensure_ascii=False))
     return HTTPException(status_code=exc.status, detail={"code": exc.code, "message": exc.message})
 
