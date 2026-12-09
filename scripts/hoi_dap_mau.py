@@ -376,8 +376,8 @@ QUESTIONS = (
     # Cách dùng Signet: đáp án là mục của hướng dẫn sử dụng (docs/huong-dan)
     Question("h01", "giangvienktpm", "Nộp đơn nghỉ phép ở đâu?", _guide("docs/huong-dan/viec-chung.md#đơn-nghỉ-phép"),
              loai="huong_dan"),
-    Question("h02", "chuyenviendt", "Làm thế nào để soạn văn bản đi?",
-             _guide("docs/huong-dan/chuyen-vien.md#soạn-và-trình-văn-bản-đi"), loai="huong_dan"),
+    Question("h02", "chuyenviendt", "Làm thế nào để trình văn bản đi?",
+             _guide("docs/huong-dan/chuyen-vien.md#trình-văn-bản-đi-có-sẵn"), loai="huong_dan"),
     Question("h03", "truongkhoa", "Làm thế nào để ký số văn bản đi?",
              _guide("docs/huong-dan/lanh-dao-don-vi.md#ký-duyệt-văn-bản-đi"), loai="huong_dan"),
     Question("h04", "truongkhoa", "Xem sổ kiểm toán ở đâu?", _guide("docs/huong-dan/quan-tri.md#sổ-kiểm-toán"),
