@@ -8,6 +8,19 @@ python3 scripts/moc.py app install apps/sinh/app.yaml      # make app-install AP
 python3 scripts/moc.py app remove sinh                     # gỡ: trang, client, container; bảng trong schema sinh còn
 ```
 
+## Giao diện
+
+Không gian ứng dụng dùng nhận diện xanh–trắng của Văn phòng điện tử (#693). Trên máy tính, chọn ứng dụng ở thanh
+bên trái; mục đang mở có nền trắng. Trên màn hình nhỏ, danh sách ứng dụng nằm ngang ở đầu trang và cuộn được khi
+không đủ chỗ. Liên kết **Văn phòng điện tử** ở thanh bên đưa về không gian chính.
+
+Biểu mẫu chia hai cột trên màn hình rộng, về một cột trên điện thoại. Ô nhiều dòng vẫn nhận đầy đủ nội dung và kéo
+giãn được; loại ô, điều kiện bắt buộc và giá trị gửi đi vẫn theo schema. Các nhóm lựa chọn giữ cùng một hàng khi đủ
+chỗ, tự xuống dòng khi hẹp. Phần thêm mới và danh sách có khung riêng; tìm, lọc, sửa, duyệt, báo cáo và in dùng các
+thao tác như trước. Nút đổi ngôn ngữ giữ chữ đang gõ dở. Không tải phông hay tài nguyên từ dịch vụ bên ngoài.
+
+## Dựng từ mô tả bảng
+
 Không có mã riêng cho bảng nào. Trang đọc mô tả API mà PostgREST tự sinh (`GET /rest/v1/`, Swagger 2.0) rồi dựng:
 
 - **menu**: mỗi bảng có `COMMENT ON TABLE` là một mục. Dòng đầu chú thích là tên, các dòng sau là lời giới thiệu.

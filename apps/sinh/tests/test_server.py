@@ -69,7 +69,7 @@ class Page(unittest.TestCase):
     def test_static_files_with_headers(self) -> None:
         status, headers, body = call(self.base + "/sinh/")
         self.assertEqual(status, 200)
-        self.assertIn("Ứng dụng sinh từ bảng".encode(), body)
+        self.assertIn("Không gian ứng dụng".encode(), body)
         csp = headers["Content-Security-Policy"]
         for rule in ("script-src 'self'", "connect-src 'self'", "frame-ancestors 'none'", "object-src 'none'"):
             self.assertIn(rule, csp)
