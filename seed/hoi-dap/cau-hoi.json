@@ -613,10 +613,10 @@
       "user": "chuyenviendt",
       "loai": "huong_dan",
       "route": "huong_dan",
-      "question": "Làm thế nào để soạn văn bản đi?",
+      "question": "Làm thế nào để trình văn bản đi?",
       "expect": [
         {
-          "guide": "docs/huong-dan/chuyen-vien.md#soạn-và-trình-văn-bản-đi"
+          "guide": "docs/huong-dan/chuyen-vien.md#trình-văn-bản-đi-có-sẵn"
         }
       ]
     },

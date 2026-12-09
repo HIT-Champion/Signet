@@ -53,7 +53,6 @@ PUBLIC_API = [
     ("/api/imports", ["GET"]),
     ("/api/files/{file_id}", ["GET"]),
     ("/api/search", ["GET"]),
-    ("/api/documents/{document_id}/preview", ["GET"]),
     ("/api/registers/{direction}/{year}", ["GET"]),
     ("/api/registers/{direction}/{year}/pdf", ["GET"]),
     ("/api/verify/ca.pem", ["GET"]),
@@ -74,7 +73,7 @@ CORE_API = ["/api/documents/ask", "/api/sinh/{bang}/{row_id}/pdf", "/api/sinh/tu
 OFFICE_ROUTES = [
     ("POST", "/internal/issue"),
     ("POST", "/internal/dispatch-file"),
-    ("GET", f"/api/documents/{DOC}/preview"),
+    ("POST", "/internal/main-pdf"),
     ("GET", "/api/registers/in/2026"),
     ("GET", "/api/registers/out/2026/pdf"),
     ("GET", "/api/verify/ca.pem"),

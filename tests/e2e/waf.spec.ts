@@ -39,11 +39,12 @@ const BODY = [
   URL_IP,
 ].join('\n')
 
-// Chuyên viên (không cần mã TOTP) mở trang Soạn văn bản đi, điền trích yếu, nội dung, nơi nhận
+// Chuyên viên (không cần mã TOTP) mở trang Trình văn bản có sẵn, điền trích yếu, nội dung, nơi nhận
 async function compose(page: Page, summary: string, body: string, recipients: string) {
-  await page.getByRole('link', { name: 'Soạn văn bản đi' }).click()
+  await page.getByRole('link', { name: 'Trình văn bản có sẵn' }).click()
   await page.getByLabel('Trích yếu nội dung').fill(summary)
-  await page.getByLabel('Nội dung', { exact: true }).fill(body)
+  await page.locator('#main-file').setInputFiles({ name: 'van-ban-chinh.pdf', mimeType: 'application/pdf', buffer: textPdf('Prepared document', body) })
+  await expect(page.getByTestId('primary-filename')).toContainText('Đã quét — sạch', { timeout: SCAN_TIMEOUT })
   await page.getByLabel('Nơi nhận').fill(recipients)
 }
 
@@ -54,7 +55,7 @@ test("tải lên tệp tên có ' ; = qua cổng, trang văn bản hiện đúng
   const summary = `Về việc gửi tờ trình kèm tệp có tên đặc biệt (thử ${tag})`
   await compose(staff, summary, 'Gửi kèm tờ trình để Phòng Đào tạo xem xét.', 'Phòng Đào tạo')
   // loại trừ 10040: chỉ tên tệp trên đường tải lên; ClamAV vẫn quét nội dung
-  await staff.locator('input[type=file]').setInputFiles({ name: FILE_NAME, mimeType: 'application/pdf',
+  await staff.locator('input[type=file][multiple]').setInputFiles({ name: FILE_NAME, mimeType: 'application/pdf',
     buffer: textPdf(`To trinh gap dot 1 ${tag}`) })
   await expect(staff.getByRole('listitem').filter({ hasText: FILE_NAME }).getByText('Đã quét — sạch'))
     .toBeVisible({ timeout: SCAN_TIMEOUT })
@@ -65,7 +66,7 @@ test("tải lên tệp tên có ' ; = qua cổng, trang văn bản hiện đúng
   await shot(staff, 'waf-1-ten-tep')
 })
 
-test('đề mục La Mã, đường dẫn theo IP ở nội dung và Nơi nhận: lưu nháp, mở lại nguyên văn', async ({ browser }) => {
+test('PDF có sẵn và Nơi nhận có đường dẫn IP: lưu nháp, mở lại giữ nguyên tệp và metadata', async ({ browser }) => {
   const staff = await signIn(browser, 'chuyenviendt')
   const summary = `Về việc kế hoạch rà soát đề cương học phần (thử ${tag})`
   const recipients = `Phòng Đào tạo\n${URL_IP}`
@@ -73,14 +74,14 @@ test('đề mục La Mã, đường dẫn theo IP ở nội dung và Nơi nhận
   await compose(staff, summary, BODY, recipients)
   await staff.getByRole('button', { name: 'Lưu dự thảo' }).click()
   await expect(staff.getByRole('heading', { level: 1, name: summary })).toBeVisible()
-  await expect(staff.getByText('III. TỔ CHỨC THỰC HIỆN')).toBeVisible()
+  await expect(staff.getByTestId('outgoing-primary')).toContainText('van-ban-chinh.pdf')
   await staff.getByRole('link', { name: 'Sửa dự thảo' }).click()
-  await expect(staff.getByLabel('Nội dung', { exact: true })).toHaveValue(BODY)
+  await expect(staff.getByTestId('primary-filename')).toContainText('van-ban-chinh.pdf')
   await shot(staff, 'waf-2-de-muc-la-ma')
   await staff.getByRole('button', { name: 'Lưu dự thảo' }).click()
   await expect(staff.getByRole('heading', { level: 1, name: summary })).toBeVisible()
   await staff.getByRole('link', { name: 'Sửa dự thảo' }).click()
-  await expect(staff.getByLabel('Nội dung', { exact: true })).toHaveValue(BODY)
+  await expect(staff.getByTestId('primary-filename')).toContainText('van-ban-chinh.pdf')
   await expect(staff.getByLabel('Nơi nhận')).toHaveValue(recipients)
 })
 

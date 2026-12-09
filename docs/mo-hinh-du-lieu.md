@@ -19,7 +19,8 @@
   từ Keycloak mỗi 15 giây, chỉ để chọn người được giao việc và hiện tên — không ai sửa qua GraphQL.
 - **Không xóa.** Văn bản bị hủy thì đổi trạng thái `cancelled`. Quyền `delete` chỉ có trên ba bảng nối:
   `staff` gỡ tệp khỏi dự thảo văn bản đi của mình còn `draft`/`returned` (`office.document_files`, chỉ tệp nóng mình
-  tải lên, vai trò `draft`/`attachment`); `staff`, `manager` bỏ văn bản khỏi hồ sơ đang mở của phòng mình
+  tải lên, vai trò `attachment`; văn bản chính thay bằng `main` mới, §2.2); `staff`, `manager` bỏ văn bản khỏi hồ sơ
+  đang mở của phòng mình
   (`office.case_file_documents`); `service` gỡ người khỏi danh sách được xem văn bản hạn chế (`office.document_acl`).
   Ngoài ra chỉ job nộp lưu (§2.4) xóa, và chỉ xóa sau khi đã ghi gói lưu trữ có băm sang kho lạnh.
 - **Chỉ `svc-workflow` ghi cột `status`** (vai trò Hasura `service`). Người dùng đổi trạng thái qua Actions.
@@ -540,7 +541,7 @@ create table office.documents (
   signer_id        text,                     -- người ký (sub)
   recipients       text[] not null default '{}',        -- nơi nhận, như in trên văn bản
   recipient_tenant_ids uuid[] not null default '{}',    -- đơn vị nhận trong hệ thống (F3.12, migration 1792281601800)
-  body             text check (char_length(body) <= 20000),  -- nội dung văn bản đi; mỗi dòng một đoạn
+  body             text check (char_length(body) <= 20000),  -- nội dung gõ tay, không dựng PDF (bản chính: tệp `main`)
   language         text not null default 'vi' check (language in ('vi', 'en')),  -- ngôn ngữ in (F2.9)
   reply_to_id      uuid references office.documents,    -- trả lời văn bản đến nào
   content_sha256   bytea unique check (content_sha256 is null or octet_length(content_sha256) = 32),
@@ -615,6 +616,26 @@ lớp quyền phía trên có lỗi. Riêng `source_id` (F3.12) được trỏ s
 ước bằng hai khóa ngoại, mỗi khóa kèm thuê ước của văn bản nó trỏ tới (bên dưới). Văn bản đến chỉ vào được
 sổ đến (khóa ngoại kèm `direction`). Các ràng buộc `check` đều có tên (vd `documents_in_identity`), để giao
 diện dịch lỗi thành câu tiếng Việt.
+
+**Tệp của văn bản** (`office.document_files.role`). Văn bản đến: `main` là bản văn thư tiếp nhận, `attachment` là tệp
+kèm. Văn bản đi dùng PDF người soạn tải lên làm văn bản chính (migration `1792281605900_outgoing_main_pdf`):
+
+| `role` | Với văn bản đi | Ai ghi |
+|---|---|---|
+| `main` | Văn bản chính hiện tại: đúng một PDF | Người soạn chèn qua Hasura khi văn bản còn `draft`, `returned` |
+| `draft` | Văn bản chính cũ (lịch sử), tệp giữ nguyên; `version` cho biết thứ tự | CSDL tự đổi từ `main` khi có `main` mới |
+| `attachment` | Phụ lục, tệp kèm | Người soạn; gỡ được khi dự thảo còn sửa được |
+| `issued` | Bản phát hành dẫn xuất từ đúng `main` đã duyệt (§4.2) | `svc-workflow`, `svc-files` lúc phát hành |
+
+Trigger `document_files_out_main` chạy trước khi chèn dòng `main` của văn bản đi: khóa dòng văn bản (`for update`, hai
+lần thay song song thì lần sau đợi lần trước); văn bản phải còn `draft`/`returned`, tệp phải có `core.files.mime_type =
+'application/pdf'` (svc-files nhận diện từ nội dung), sai thì lỗi `document_files_out_main: …` (`check_violation`);
+rồi đổi dòng `main` cũ thành `draft` và đặt `version` của dòng mới = phiên bản lớn nhất trong các dòng `main`, `draft`
+của văn bản + 1 (lần đầu là 1). Thay văn bản chính chỉ bằng cách chèn `main` mới, không xóa dòng cũ: `staff` chèn được
+`main`, `attachment`, gỡ được `attachment`; `draft`, `issued` không chèn được. Văn bản đến không qua trigger này. Tên
+trigger xếp trước `document_files_sealed` (PostgreSQL chạy trigger cùng lúc theo thứ tự tên), nên khóa `for update` lấy
+trước khóa `for share` của trigger kia. `body` không còn dựng PDF: văn bản cũ chỉ có `body` phải tải PDF lên trước khi
+trình.
 
 Vòng đời trạng thái:
 
@@ -1189,7 +1210,7 @@ Cách gọi, schema GraphQL theo vai trò và OpenAPI xuất từ hệ thống �
 | `receiveIncoming(data)` | `clerk` | Tiếp nhận văn bản đến (F2.2). Kiểm `data` theo `schemas/van-ban-den.json` — cùng tệp form đã kiểm — rồi tra loại văn bản, tệp do chính người gọi tải lên, văn bản trùng (cùng cơ quan, số ký hiệu, ngày; kể cả văn bản hạn chế văn thư không thấy). Ghi văn bản `received` kèm tệp (tệp đầu là bản chính) bằng vai trò `service`, người tạo là người gọi. Lỗi trả từng trường trong `extensions.fields` (`schemas/README.md`). Văn bản hạn chế phải kèm toàn tệp đã mã hóa, văn bản thường không được kèm tệp mã hóa (`file_ids`: `not_sealed`, `sealed`). Văn thư không có quyền ghi thẳng bảng văn bản lẫn bảng tệp đính kèm. Trigger `documents_received` ghi sự kiện `office.document.received` cùng giao dịch (#381) |
 | `registerIncoming(documentId)` | `clerk` | Gọi hàm `office.register_incoming` (một giao dịch: khóa văn bản, lấy số kế tiếp của sổ năm nay, `received → registered`, ghi sự kiện), rồi khởi chạy `van-ban-den` với `businessKey = documentId`. Flowable lỗi thì vẫn giữ số đã cấp; job đối soát (5 phút) khởi chạy sau |
 | `myTasks` (query) | `clerk`, `staff`, `manager`, `director` | Việc giao đích danh cho người gọi và việc chưa ai nhận của nhóm vai trò của họ; khẩn xếp trước. Kiểu trả về có quan hệ `document` sang `office_documents`, nên Hasura áp quyền đọc văn bản như mọi truy vấn khác |
-| `submitOutgoing(documentId, signerId)` | `staff` (người soạn) | Kiểm dự thảo có nội dung, nơi nhận; người ký là lãnh đạo đơn vị; phòng có lãnh đạo phòng duyệt. `draft → in_review` thì khởi chạy `van-ban-di`; `returned → in_review` thì hoàn thành việc `vbdi.chinhSua`, quy trình quay về bước duyệt cấp phòng (đổi được người ký) |
+| `submitOutgoing(documentId, signerId)` | `staff` (người soạn) | Kiểm dự thảo có văn bản chính (tệp `main`, PDF mở được, §2.2), nơi nhận; người ký là lãnh đạo đơn vị; phòng có lãnh đạo phòng duyệt. `draft → in_review` thì khởi chạy `van-ban-di`; `returned → in_review` thì hoàn thành việc `vbdi.chinhSua`, quy trình quay về bước duyệt cấp phòng (đổi được người ký) |
 | `completeTask(taskId, outcome, data)` | Người được giao task | Kiểm task thuộc về người gọi, văn bản hạn chế thì người gọi phải đọc được nó (403 `restricted`), kiểm `data` theo JSON Schema của `formKey`, hoàn thành task Flowable, cập nhật bảng và ghi `document_events` |
 | `otSensorMap` (query) | `clerk`, `staff`, `manager`, `director` — các vai trò đọc được dự thảo "Báo cáo sự cố" | Sơ đồ cảm biến OT (F3.10): đọc context broker NGSI-LD ở tenant của đơn vị trong biến phiên (thực thể `TemperatureSensor`, lịch sử 10 lần đo gần nhất), trả số đo mới nhất, mã phòng (`room`), ngưỡng và cờ chất lượng — `stale` (quá `MOC_OT_STALE_MIN` phút không có số đo), `out_of_range` (không phải số hoặc ngoài −55…125 °C), `duplicate_time` (số đo mới nhất trùng `observedAt` với lần đo khác), `future_time` (`observedAt` muộn hơn giờ máy chủ quá 2 phút; khi đó `stale` xét theo lúc broker nhận số đo). Chỉ đọc, không ghi CSDL; chưa bật broker thì `status` = `off` / `unavailable`, không lỗi |
 | `myChannels` (query) | `clerk`, `staff`, `manager`, `director`, `tenant_admin` | Kênh SMS, Zalo bản cài đã cấu hình cho thông báo, kèm trạng thái của người gọi; rỗng khi chưa cấu hình kênh nào (#365) |
@@ -1242,8 +1263,11 @@ Nhóm ứng viên trong Flowable (Flowable không biết người dùng Keycloak
    Ký hiệu theo NĐ 30, Phụ lục I: văn bản có tên loại `05/TB-CNTT`, công văn `05/CNTT-ĐT`. Gọi lại thì trả về
    số đã cấp.
 2. `svc-workflow` gọi `POST /internal/issue` của `svc-files` bằng token tài khoản dịch vụ (client credentials của
-   client `svc-workflow`). `svc-files` đọc văn bản từ CSDL, dựng PDF đúng thể thức (WeasyPrint): số, ngày, mã QR
-   dẫn tới `<MOC_PUBLIC_URL>/xac-thuc/<mã>`. PDF vẫn qua ClamAV rồi mới lưu vào `core.files` như mọi tệp.
+   client `svc-workflow`). `svc-files` lấy đúng tệp `main` có `sha256` của lần duyệt cuối (không có hoặc khác: 409
+   `no_main` / `main_changed`) và dựng bản phát hành dẫn xuất, tệp `main` giữ nguyên: chép các trang của bản `main`,
+   không in thêm gì lên đó; nối một trang xác thực cuối có số ký hiệu, ngày phát hành, cơ quan, người ký, mã QR dẫn
+   tới `<MOC_PUBLIC_URL>/xac-thuc/<mã>` và SHA-256 của bản `main`, rồi ký số PAdES.
+   PDF vẫn qua ClamAV rồi mới lưu vào `core.files` như mọi tệp.
 3. Một mutation: `status = issued`, `content_sha256` = SHA-256 của tệp, gắn tệp với vai trò `issued`, ghi sự kiện.
 
 **Liên thông trong hệ thống** (F3.12, migration 1792281601800; bảng ở §2.2). Văn bản đi có `recipient_tenant_ids`:
@@ -1331,7 +1355,6 @@ Thuật toán, ngưỡng, số đo: README của `svc-workflow`.
 | `POST /api/files` | Người đăng nhập | Quét ClamAV → ghi SeaweedFS → thêm dòng `core.files`; nhiễm thì trả 422 và ghi `file.rejected`. `?restricted=true`: chỉ PDF, mã hóa bằng khóa riêng do két cấp rồi mới ghi, `wrapped_dek` vào CSDL (F3.7) |
 | `GET /api/files/{id}` | Người có quyền với văn bản chứa tệp | Kiểm quyền qua Hasura; tệp mã hóa thì giải mã trong bộ nhớ, kiểm băm, đóng dấu tên người xem lên mọi trang, ghi `file.decrypted` vào sổ kiểm toán rồi mới trả |
 | `GET /api/search?q=` | Người đăng nhập | Meilisearch tìm trong số ký hiệu, trích yếu, cơ quan ban hành, nội dung văn bản đi và chữ của PDF đính kèm (trừ văn bản hạn chế); lọc thuê ước và quyền phía server; `matched_content` báo kết quả chỉ khớp nội dung |
-| `GET /api/documents/{id}/preview` | Người đọc được văn bản đi | PDF đúng thể thức của dự thảo, chưa có số, in chữ "DỰ THẢO" |
 | `GET /api/registers/{in\|out}/{year}` | `clerk`, `director` | Sổ đăng ký một năm, cột theo mẫu NĐ 30 Phụ lục IV; dòng văn bản hạn chế người gọi không đọc được chỉ có số, ngày, số ký hiệu |
 | `GET /api/registers/{in\|out}/{year}/pdf` | `clerk`, `director` | Như trên, ra PDF A4 ngang để ký nhận, đóng sổ; ghi `register.printed` vào sổ kiểm toán |
 | `GET /api/verify/{code}` | Ẩn danh | `{result, document: {symbol, issued_on, type_name, issuer_name, parent_name, summary?, sha256, verify_code, status, signature}}`; `summary` chỉ có khi `is_public`; `signature` (F4.5, chỉ minh họa) luôn có mặt: `{level, signer, ca, serial, signed_at, illustrative: true}`, hoặc `null` khi bản phát hành không ký |
@@ -1424,11 +1447,11 @@ chống trùng bằng `event.data.new.id`.
 | `office.document.assigned` | Có việc giao cho một người hoặc phòng |
 | `office.document.processed` | Người được giao báo xong |
 | `office.document.filed` | Lãnh đạo cho lưu, không xử lý |
-| `office.document.submitted` / `resubmitted` | Văn bản đi được trình / trình lại sau khi sửa |
-| `office.document.reviewed` | Lãnh đạo phòng đồng ý, chuyển người ký |
-| `office.document.approved` / `returned` | Người ký duyệt / trả lại (ở bước nào) |
+| `office.document.submitted` / `resubmitted` | Văn bản đi được trình / trình lại sau khi sửa; `data.main = {file_id, version, sha256}` của văn bản chính |
+| `office.document.reviewed` | Lãnh đạo phòng đồng ý, chuyển người ký; `data.main` như lúc trình |
+| `office.document.approved` / `returned` | Người ký duyệt / trả lại (ở bước nào); `approved` ghi `data.main` như lúc trình |
 | `office.document.numbered` | Văn bản đi được cấp số, ký hiệu |
-| `office.document.issued` | Văn bản đi được phát hành, kèm băm và mã tra cứu |
+| `office.document.issued` | Văn bản đi được phát hành, kèm băm và mã tra cứu; `data.source = {file_id, version, sha256}` của tệp `main` đã dựng bản phát hành |
 | `office.task.overdue` / `office.task.escalated` | Timer của Flowable: quá một / hai thời hạn của bước (§4.2) |
 | `office.document.overdue` | Văn bản đến qua hạn giải quyết mà chưa xử lý xong |
 | `office.case_file.archived` | Hồ sơ nộp lưu xong |

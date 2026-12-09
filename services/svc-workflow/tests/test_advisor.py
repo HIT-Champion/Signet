@@ -690,7 +690,7 @@ def test_issue_retry_keeps_the_request_id():
                              transport=keycloak_issuing(["tok-cu", "tok-moi"]))
         client = FilesClient("http://svc-files:8000", token, transport=httpx2.MockTransport(handler))
         try:
-            return await client.issue(Actor("u-vt", TENANT, "clerk", None, "rid-123"), DOC)
+            return await client.issue(Actor("u-vt", TENANT, "clerk", None, "rid-123"), DOC, "cd" * 32)
         finally:
             await client.aclose()
 

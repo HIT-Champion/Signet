@@ -207,7 +207,7 @@ def test_cannot_attach_someone_elses_file(world):
     file_id = insert_file(world.service_a, world.clerk_a)
     draft = world.staff_a1.gql(INSERT_DOC, {"o": outgoing(5)})["insert_office_documents_one"]
     with pytest.raises(GraphQLError, match="check constraint|permission"):
-        world.staff_a1.gql(ATTACH, {"o": {"document_id": draft["id"], "file_id": file_id, "role": "draft"}})
+        world.staff_a1.gql(ATTACH, {"o": {"document_id": draft["id"], "file_id": file_id, "role": "attachment"}})
 
 
 def test_cannot_attach_to_draft_past_first_step(world):

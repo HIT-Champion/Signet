@@ -71,7 +71,7 @@ interface Doc {
   recipient_tenant_ids: string[]
   department: { name: string } | null
   reply_to: { id: string; symbol: string | null; summary: string } | null
-  files: { role: string; file: { id: string; filename: string; mime_type: string; size_bytes: number; encrypted: boolean; sha256: string } | null }[]
+  files: { role: string; version: number; added_at: string; file: { id: string; filename: string; mime_type: string; size_bytes: number; encrypted: boolean; sha256: string } | null }[]
   assignments: {
     id: string; parent_id: string | null; role: string; department: { name: string } | null; user_id: string | null
     instruction: string | null; due_on: string | null; status: string; result_note: string | null
@@ -84,7 +84,7 @@ interface Doc {
 interface DocEvent { id: number; kind: string; actor_id: string; actor_kind: string; note: string | null; data: Record<string, any>; created_at: string }
 
 const { t, locale } = useI18n()
-const { gql, download, preview } = useApi()
+const { gql, download } = useApi()
 const notice = useNotice()
 const claims = useAuth().claims
 const route = useRoute()
@@ -251,7 +251,7 @@ async function load() {
           register_number registered_at due_on created_by created_at body recipients signer_id verify_code
           source_id recipient_tenant_ids
           department { name } reply_to { id symbol summary }
-          files(order_by: {added_at: asc}) { role file { id filename mime_type size_bytes encrypted sha256 } }
+          files(order_by: {added_at: asc}) { role version added_at file { id filename mime_type size_bytes encrypted sha256 } }
           assignments(order_by: {assigned_at: asc}) {
             id parent_id role department { name } user_id instruction due_on status result_note assigned_by assigned_at completed_at
           }
@@ -352,6 +352,10 @@ const directors = computed(() => users.value.filter((u) => u.role === 'director'
 const canEdit = computed(() => outgoing.value && claims.value?.role === 'staff' && doc.value?.created_by === claims.value?.userId
   && ['draft', 'returned'].includes(doc.value?.status ?? ''))
 const lastReturn = computed(() => [...(doc.value?.events ?? [])].reverse().find((e) => e.kind === 'office.document.returned')?.note ?? '')
+const primaryFile = computed(() => outgoingPrimary(doc.value?.files ?? [])?.file ?? null)
+const sourceHistory = computed(() => outgoingHistory(doc.value?.files ?? [], doc.value?.events ?? []))
+const listedFiles = computed(() => (doc.value?.files ?? []).filter((f) => f.file && (!outgoing.value
+  || f.role === 'attachment' || (f.role === 'draft' && !sourceHistory.value.some((h) => h.file?.id === f.file?.id)))))
 const issuedFile = computed(() => doc.value?.files.find((f) => f.role === 'issued')?.file ?? null)
 const verifyCode = computed(() => fmtVerifyCode(doc.value?.verify_code))
 function downloadIssued() {
@@ -408,7 +412,7 @@ const origin = computed(() => (doc.value && !outgoing.value
   ? publicOrigin(doc.value.files.map((f) => f.file?.sha256), openData.value) : null))
 
 async function submit() {
-  if (!signer.value) return
+  if (!signer.value || !primaryFile.value) return
   submitting.value = true
   try {
     await gql('mutation ($d: uuid!, $s: String!) { submitOutgoing(documentId: $d, signerId: $s) { status } }',
@@ -422,9 +426,6 @@ async function submit() {
   }
 }
 
-function showPreview() {
-  preview(id.value).catch((e) => notice.error(errorText(t, e)))
-}
 
 function eventTitle(e: DocEvent): string {
   switch (e.kind) {
@@ -577,7 +578,10 @@ watch([doc, locale], ([d]) => { if (d) crumb.value = d.symbol || t(outgoing.valu
           >
             {{ t('doc.askAbout') }}
           </NuxtLink>
-          <button v-if="outgoing && !issuedFile" class="btn-secondary" @click="showPreview">{{ t('doc.preview') }}</button>
+          <button v-if="outgoing && primaryFile && !issuedFile" class="btn-secondary"
+                  @click="download(primaryFile.id, primaryFile.filename).catch((e) => notice.error(errorText(t, e)))">
+            {{ t('compose.sourceOpen') }}
+          </button>
           <button v-if="issuedFile" class="btn-primary" @click="downloadIssued">
             {{ t('doc.download') }} {{ t('doc.fileRole.issued').toLowerCase() }}
           </button>
@@ -588,7 +592,7 @@ watch([doc, locale], ([d]) => { if (d) crumb.value = d.symbol || t(outgoing.valu
         <div class="sg-doc-main">
           <TaskPanel
             v-if="task" :key="task.id" :task-id="task.id" :form-key="task.form_key" :document-due="doc.due_on"
-            :document-id="doc.id" :restricted="doc.restricted" :users="users" :departments="departments"
+            :document-id="doc.id" :primary-file="primaryFile" :restricted="doc.restricted" :users="users" :departments="departments"
             :my-department="claims?.departmentId ?? null" :my-id="claims?.userId ?? ''" :brief="brief" @done="load"
           />
 
@@ -612,7 +616,7 @@ watch([doc, locale], ([d]) => { if (d) crumb.value = d.symbol || t(outgoing.valu
                 </select>
               </div>
               <div class="flex justify-end border-t border-stone-100 pt-4">
-                <button type="submit" class="btn-primary" :disabled="submitting || !signer">
+                <button type="submit" class="btn-primary" :disabled="submitting || !signer || !primaryFile">
                   {{ doc.status === 'returned' ? t('doc.resubmit') : t('doc.submit') }}
                 </button>
               </div>
@@ -716,27 +720,42 @@ watch([doc, locale], ([d]) => { if (d) crumb.value = d.symbol || t(outgoing.valu
             <p class="mt-2 text-xs text-stone-500">{{ t(doc.source_id ? 'doc.dispatch.fromHint' : 'doc.dispatch.manualHint') }}</p>
           </section>
 
-          <!-- nội dung văn bản đi -->
-          <section v-if="outgoing" class="card p-5">
-            <h2 class="sg-block-title mb-3">{{ t('doc.body') }}</h2>
-            <div class="space-y-2 font-sans text-[15px] leading-relaxed whitespace-pre-line text-stone-800">
-              {{ doc.body }}
-            </div>
+          <section v-if="outgoing" class="card p-5" data-testid="outgoing-primary">
+            <h2 class="sg-block-title mb-3">{{ t('compose.source') }}</h2>
+            <template v-if="primaryFile">
+              <p class="break-words">{{ primaryFile.filename }}</p>
+              <button class="btn-secondary mt-3" type="button"
+                      @click="download(primaryFile.id, primaryFile.filename).catch((e) => notice.error(errorText(t, e)))">
+                {{ t('compose.sourceOpen') }}
+              </button>
+            </template>
+            <p v-else class="text-sm text-stone-600">{{ t('compose.sourceMissing') }}</p>
+            <details v-if="sourceHistory.length" class="mt-4" data-testid="source-history">
+              <summary class="cursor-pointer text-sm">{{ t('compose.sourceHistory') }}</summary>
+              <ul class="mt-2 space-y-2">
+                <li v-for="f in sourceHistory" :key="f.file!.id" class="text-sm">
+                  <button type="button" class="underline"
+                          @click="download(f.file!.id, f.file!.filename).catch((e) => notice.error(errorText(t, e)))">
+                    {{ t('compose.sourceVersion', { version: f.version }) }} — {{ f.file!.filename }}
+                  </button>
+                </li>
+              </ul>
+            </details>
           </section>
 
           <!-- tệp -->
           <section class="card p-5">
             <h2 class="sg-block-title mb-3">{{ t('doc.files') }}</h2>
-            <p v-if="!doc.files.length" class="text-sm text-stone-500">{{ t('doc.noFiles') }}</p>
+            <p v-if="!listedFiles.length" class="text-sm text-stone-500">{{ t('doc.noFiles') }}</p>
             <ul v-else class="divide-y divide-stone-100">
-              <li v-for="f in doc.files.filter((x) => x.file)" :key="f.file!.id" class="flex items-center gap-3 py-2 text-sm">
+              <li v-for="f in listedFiles" :key="f.file!.id" class="flex items-center gap-3 py-2 text-sm">
                 <svg class="h-5 w-5 text-red-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="M7 3h7l5 5v13H7a2 2 0 01-2-2V5a2 2 0 012-2zm7 0v5h5" /></svg>
                 <span class="min-w-0 flex-1 break-words">{{ f.file!.filename }}</span>
                 <span v-if="f.file!.encrypted" class="chip gap-1 bg-stone-800 text-white" :title="t('doc.sealedHint')" data-testid="file-sealed">
                   <svg class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M7 11V8a5 5 0 0110 0v3M6 11h12v9H6z" /></svg>
                   {{ t('doc.sealed') }}
                 </span>
-                <span class="chip bg-stone-100 text-stone-600">{{ t(`doc.fileRole.${f.role}`) }}</span>
+                <span class="chip bg-stone-100 text-stone-600">{{ t(`doc.fileRole.${outgoing && f.role === 'draft' ? 'attachment' : f.role}`) }}</span>
                 <span class="text-xs text-stone-500">{{ fmtSize(f.file!.size_bytes) }}</span>
                 <button
                   class="btn-ghost text-brand-800" :aria-label="t('doc.downloadNamed', { name: f.file!.filename })"

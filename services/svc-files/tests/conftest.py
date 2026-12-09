@@ -286,17 +286,22 @@ class FakeHasura:
         row = self.letters.get(str(document_id))
         return self._public(row) if row and row["_tenant_id"] == str(tenant_id) else None
 
-    async def visible_letter(self, token: str, tenant_id, document_id) -> dict | None:
-        self._check()
-        if self.reject_tokens:
-            raise HasuraAuthError("JWTExpired", "invalid-jwt")
-        ns = jwt.decode(token, options={"verify_signature": False})[HASURA_CLAIMS]
-        row = self.letters.get(str(document_id))
-        if row is None or row["_tenant_id"] != ns["x-hasura-tenant-id"]:
-            return None
-        if row["_readers"] is not None and ns["x-hasura-user-id"] not in row["_readers"]:
-            return None
-        return self._public(row)
+    def add_main(self, store: FakeStore, doc_id: str, data: bytes, *, version: int = 1,
+                 file_id: uuid.UUID | None = None, stored: bytes | None = None, wrapped_dek: str | None = None) -> str:
+        """Văn bản chính (role main) của văn bản đi `doc_id`: bản rõ `data`; kho giữ `stored` (bản mã của văn bản hạn
+        chế, khóa bọc `wrapped_dek`) hoặc chính `data`. Trả băm hex của bản rõ."""
+        file_id = file_id or uuid.uuid4()
+        sha = hashlib.sha256(data).hexdigest()
+        blob = data if stored is None else stored
+        key = f"tenant/{TENANT_A}/2026/10/{file_id}"
+        store.objects[key] = {"data": blob, "size": len(blob), "content_type": "application/pdf",
+                              "sha256": hashlib.sha256(blob).hexdigest()}
+        tenant = uuid.UUID(self.letters[doc_id]["_tenant_id"])
+        self.files[file_id] = {"tenant_id": tenant, "created_by": "u-chuyen-vien", "object_key": key,
+                               "filename": "du-thao.pdf", "mime_type": "application/pdf", "size_bytes": len(data),
+                               "sha256_hex": sha, "wrapped_dek": wrapped_dek}
+        self.letters[doc_id]["files"] = [{"file_id": str(file_id), "version": version}]
+        return sha
 
     async def verify(self, *, code: str | None = None, sha256_hex: str | None = None) -> dict | None:
         self._check()

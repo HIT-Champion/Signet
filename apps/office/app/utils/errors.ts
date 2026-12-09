@@ -24,10 +24,15 @@ import { ApiError } from '~/composables/useApi'
 // maturity_rate: tự chẩn đoán H-P-D-I (F4.7) — chặn lưu dồn theo đơn vị, như feedback_rate.
 const CONSTRAINTS = ['documents_in_dedup', 'documents_due_after_registered', 'documents_body_length',
   'document_files_sealed', 'documents_restricted_sealed', 'documents_restricted_local', 'documents_recipient_units',
+  'documents_out_due', 'document_files_out_main',
   'feedback_rate', 'feedback_rating', 'feedback_comment', 'feedback_screen', 'maturity_rate']
 
 export function errorText(t: Composer['t'], e: unknown): string {
   if (e instanceof ApiError) {
+    if (e.code === 'no_main' || e.code === 'main_changed') return t(`error.${e.code}`)
+    if (e.code === 'main_unreadable' || e.code === 'main_signed') return t(`error.${e.code}`)
+    if (e.fields?.main_file) return t(e.fields.main_file === 'required' ? 'error.no_main'
+      : e.fields.main_file === 'signed' ? 'error.main_signed' : 'error.main_unreadable')
     if (e.code === 'network') return t('error.network')
     if (e.code === 'session') return t('error.session')
     // tường lửa ở cổng chặn (F3.15): kèm X-Request-Id để người quản trị tra nhật ký chặn

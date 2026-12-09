@@ -81,7 +81,6 @@ GROUPS = {
     "/api/workflow/sinh/so-do/{bang}/{dong}": ("loi", "Ứng dụng sinh từ bảng"),
     "/api/status": ("loi", "Trạng thái và mốc neo (không cần token)"),
     "/api/verify/anchor-key.pem": ("loi", "Trạng thái và mốc neo (không cần token)"),
-    "/api/documents/{document_id}/preview": ("van-phong", "Văn bản"),
     "/api/files/{file_id}/read": ("van-phong", "Văn bản"),
     "/api/registers/{direction}/{year}": ("van-phong", "Sổ đăng ký"),
     "/api/registers/{direction}/{year}/pdf": ("van-phong", "Sổ đăng ký"),

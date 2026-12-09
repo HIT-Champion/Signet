@@ -1137,59 +1137,6 @@
         }
       }
     },
-    "/api/documents/{document_id}/preview": {
-      "get": {
-        "summary": "Xem trước văn bản đi dưới dạng PDF đúng thể thức, chưa có số và mã xác thực",
-        "operationId": "preview_document_api_documents__document_id__preview_get",
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "document_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Document Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Bản PDF in chữ DỰ THẢO",
-            "content": {
-              "application/pdf": {}
-            }
-          },
-          "401": {
-            "description": "Thiếu hoặc sai token"
-          },
-          "404": {
-            "description": "Không có văn bản đi, hoặc người gọi không được đọc — hai trường hợp trả như nhau"
-          },
-          "409": {
-            "description": "Văn bản đã phát hành: tải bản phát hành thay vì xem trước"
-          },
-          "503": {
-            "description": "CSDL không sẵn sàng"
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/registers/{direction}/{year}": {
       "get": {
         "summary": "Sổ đăng ký văn bản đến / đi của một năm, đúng các cột sẽ in",

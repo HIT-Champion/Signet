@@ -24,7 +24,7 @@
     "logout": "Sign out",
     "language": "Tiếng Việt",
     "outgoing": "Outgoing",
-    "compose": "Draft a document",
+    "compose": "Submit a prepared document",
     "register": "Registers",
     "audit": "Audit log",
     "board": "Overview",
@@ -670,7 +670,13 @@
     "feedback_rating": "Choose a satisfaction level from 1 to 5.",
     "feedback_comment": "Feedback is longer than 500 characters.",
     "feedback_screen": "Could not attach the current screen to your feedback. Reload the page and send again.",
-    "maturity_rate": "Your organisation has saved the self-check many times in a short time: at most 5 times an hour and 20 in 24 hours. Try again later."
+    "maturity_rate": "Your organisation has saved the self-check many times in a short time: at most 5 times an hour and 20 in 24 hours. Try again later.",
+    "documents_out_due": "A new deadline must be between today and 31 December 2099.",
+    "document_files_out_main": "The primary document must be a clean PDF you uploaded, attached to your editable draft.",
+    "no_main": "No primary document is available. The author must upload a PDF before submission.",
+    "main_changed": "The primary document has changed since submission. Reload and ask the author to resubmit the correct version.",
+    "main_unreadable": "The primary PDF cannot be read. Check for password protection or corruption and upload it again.",
+    "main_signed": "This PDF already has a digital signature. Upload an unsigned copy so issuance does not invalidate it."
   },
   "validation": {
     "required": "Required",
@@ -696,7 +702,7 @@
   },
   "outgoing": {
     "title": "Outgoing documents",
-    "compose": "Draft a document",
+    "compose": "Submit a prepared document",
     "empty": "No outgoing documents yet.",
     "tab": {
       "drafts": "Drafts",
@@ -712,7 +718,7 @@
     "unnumbered": "Not numbered"
   },
   "compose": {
-    "title": "Draft an outgoing document",
+    "title": "Submit a prepared document",
     "editTitle": "Edit draft",
     "type": "Document type",
     "summary": "Subject",
@@ -720,14 +726,14 @@
     "body": "Body",
     "bodyHint": "Each line is a paragraph",
     "recipients": "Recipients",
-    "recipientsHint": "One recipient per line",
+    "recipientsHint": "One recipient per line.",
     "urgency": "Urgency",
     "language": "Document language",
     "languages": {
       "vi": "Vietnamese",
       "en": "English"
     },
-    "languageHint": "English: the national heading, number, date, recipients and verification block print in English; your text stays as typed",
+    "languageHint": "Language of the uploaded primary document.",
     "replyTo": "In reply to",
     "replyNone": "— None —",
     "attachments": "Attachments",
@@ -738,7 +744,17 @@
     "notEditable": "This draft can no longer be edited: it was submitted, or you are not its author.",
     "units": "Send within the system",
     "unitsHint": "Once issued, the document goes to the clerks of the selected units.",
-    "unitsRestricted": "Restricted documents are not sent to other units: their files can only be opened in your own unit."
+    "unitsRestricted": "Restricted documents are not sent to other units: their files can only be opened in your own unit.",
+    "source": "Primary document for approval",
+    "sourceHint": "Upload the prepared PDF. Reviewers will approve this file; the form does not regenerate its contents.",
+    "sourceRequired": "Upload one PDF as the primary document.",
+    "sourcePdfOnly": "The primary document must be a single PDF file.",
+    "sourceOpen": "Download primary document",
+    "sourceMissing": "No primary document is available. The author must upload a PDF before submission.",
+    "sourceChoose": "Choose PDF",
+    "sourceReplace": "Replace PDF",
+    "sourceHistory": "Previous versions",
+    "sourceVersion": "Version {version}"
   },
   "verify": {
     "title": "Verify a document",

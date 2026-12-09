@@ -17,7 +17,7 @@
 
 import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
-import { PASSWORD, TOTP_SECRET, shot, signIn } from './helpers'
+import { PASSWORD, TOTP_SECRET, SCAN_TIMEOUT, shot, signIn, textPdf } from './helpers'
 
 // Kịch bản demo (docs/dac-ta-san-pham.md §7, màn 3–4) trên giao diện thật: chuyên viên soạn công văn, xem trước
 // → trình → tổ trưởng trả lại → sửa, trình lại → tổ trưởng đồng ý → lãnh đạo khoa ký → văn thư cấp số, phát
@@ -41,21 +41,24 @@ async function openTask(page: Page, screenshot?: string) {
 test('luồng văn bản đi và cổng xác thực trên giao diện', async ({ browser }) => {
   test.skip(!PASSWORD || !TOTP_SECRET, 'đặt MOC_DEMO_PASSWORD, MOC_DEMO_TOTP_SECRET (make e2e tự đọc từ .env)')
 
-  // 1. Chuyên viên soạn công văn, tải bản xem trước, trình lãnh đạo khoa ký
+  // 1. Chuyên viên tải PDF có sẵn, kiểm byte gốc rồi trình lãnh đạo ký
   const staff = await signIn(browser, 'chuyenviendt')
-  await staff.getByRole('link', { name: 'Soạn văn bản đi' }).click()
+  await staff.getByRole('link', { name: 'Trình văn bản có sẵn' }).click()
   await staff.getByLabel('Loại văn bản').selectOption({ label: 'Công văn' })
   await staff.getByLabel('Trích yếu nội dung').fill(summary)
-  await staff.getByLabel('Nội dung', { exact: true }).fill(body)
+  const original = textPdf('Prepared outgoing document', 'First version for approval')
+  await staff.locator('#main-file').setInputFiles({ name: 'ke-hoach-trinh.pdf', mimeType: 'application/pdf', buffer: original })
+  await expect(staff.getByTestId('primary-filename')).toContainText('Đã quét — sạch', { timeout: SCAN_TIMEOUT })
   await staff.getByLabel('Nơi nhận').fill('Phòng Đào tạo')
   await shot(staff, '7-soan-van-ban-di')
   await staff.getByRole('button', { name: 'Lưu dự thảo' }).click()
   await expect(staff.getByRole('heading', { level: 1, name: summary })).toBeVisible()
+  await expect(staff.getByRole('button', { name: 'Tải bản xem trước (PDF)' })).toHaveCount(0)
   const [draft] = await Promise.all([
     staff.waitForEvent('download'),
-    staff.getByRole('button', { name: 'Tải bản xem trước (PDF)' }).click(),
+    staff.getByRole('button', { name: 'Tải văn bản chính', exact: true }).first().click(),
   ])
-  expect(readFileSync(await draft.path()).subarray(0, 5).toString()).toBe('%PDF-')
+  expect(readFileSync(await draft.path())).toEqual(original)
   await staff.getByLabel('Lãnh đạo đơn vị ký').selectOption({ label: 'Phạm Minh Đức' })
   await staff.getByRole('button', { name: 'Trình ký' }).click()
   await expect(staff.getByText('Đang trình').first()).toBeVisible()
@@ -73,17 +76,22 @@ test('luồng văn bản đi và cổng xác thực trên giao diện', async ({
   await staff.getByRole('link', { name: 'Sửa dự thảo' }).click()
   await expect(staff.getByLabel('Trích yếu nội dung')).toHaveValue(summary)
   // đang sửa mà bấm soạn mới ở thanh bên (cùng đường dẫn, bỏ ?id=): form trống, không mang dự thảo đang sửa theo
-  await staff.getByRole('link', { name: 'Soạn văn bản đi' }).click()
+  await staff.getByRole('link', { name: 'Trình văn bản có sẵn' }).click()
   await expect(staff.getByLabel('Trích yếu nội dung')).toHaveValue('')
   await staff.goBack()
   await expect(staff.getByLabel('Trích yếu nội dung')).toHaveValue(summary)
-  await staff.getByLabel('Nội dung', { exact: true }).fill(`${body}\nKhoa đã rà soát 42 học phần của 3 ngành đào tạo.`)
+  const revised = textPdf('Prepared outgoing document', 'Revised version for approval')
+  await staff.locator('#main-file').setInputFiles({ name: 'ke-hoach-sua.pdf', mimeType: 'application/pdf', buffer: revised })
+  await expect(staff.getByTestId('primary-filename')).toContainText('Đã quét — sạch', { timeout: SCAN_TIMEOUT })
   await staff.getByRole('button', { name: 'Lưu dự thảo' }).click()
   await staff.getByRole('button', { name: 'Trình lại' }).click()
   await expect(staff.getByText('Đang trình').first()).toBeVisible()
 
   // 4. Tổ trưởng đồng ý, lãnh đạo khoa ký duyệt
   await openTask(manager)
+  const [reviewed] = await Promise.all([manager.waitForEvent('download'),
+    manager.getByRole('button', { name: 'Tải văn bản chính', exact: true }).first().click()])
+  expect(readFileSync(await reviewed.path())).toEqual(revised)
   await manager.getByRole('button', { name: 'Đồng ý, trình ký' }).click()
   await expect(manager.getByText('Đã chuyển bước tiếp theo.')).toBeVisible()
   const director = await signIn(browser, 'truongkhoa', { otp: true })

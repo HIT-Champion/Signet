@@ -5,7 +5,7 @@ Chuyên viên thấy văn bản được giao cho mình, văn bản mình soạn
 trong đúng phạm vi đó. Văn bản hạn chế thì chỉ thấy khi mình tạo hoặc được cấp quyền xem. Với dữ liệu mẫu, Hộp việc
 của `giamkhao` có sẵn một công văn khẩn chờ xử lý và một dự thảo bị tổ trưởng trả lại chờ sửa.
 
-Menu gồm: Hộp việc, Văn bản đến, Văn bản đi, Soạn văn bản đi, Hồ sơ công việc, Sơ đồ cảm biến, Tìm kiếm, Hỏi đáp, Ứng
+Menu gồm: Hộp việc, Văn bản đến, Văn bản đi, Trình văn bản có sẵn, Hồ sơ công việc, Sơ đồ cảm biến, Tìm kiếm, Hỏi đáp, Ứng
 dụng, Góp ý. Phần dùng chung: [Việc chung](viec-chung.md).
 
 ## Xử lý văn bản được giao
@@ -16,28 +16,24 @@ dụng, Góp ý. Phần dùng chung: [Việc chung](viec-chung.md).
 3. Nếu cần trả lời bằng văn bản, soạn văn bản đi (mục dưới) và chọn văn bản đến này ở ô **Trả lời văn bản đến**.
 4. Ghi **Kết quả xử lý** (bắt buộc), rồi bấm **Báo cáo xong**. Phần việc được giao cho bạn sẽ hoàn thành.
 
-## Soạn và trình văn bản đi
+## Trình văn bản đi có sẵn
 
-1. Bấm **Soạn văn bản đi** trên menu, hoặc **Soạn mới** trên Hộp việc.
-2. Điền **Loại văn bản**, **Trích yếu nội dung** (công văn ghi theo dạng "Về việc …"), **Nội dung** (mỗi dòng là một
-   đoạn), **Nơi nhận** (mỗi dòng một nơi) và **Độ khẩn**. **Ngôn ngữ của văn bản** để Tiếng Việt; chọn Tiếng Anh
-   thì quốc hiệu, số, ngày, nơi nhận, khối xác thực in bằng tiếng Anh, phần bạn gõ giữ nguyên.
-3. Các ô không bắt buộc: **Trả lời văn bản đến**, **Tài liệu kèm theo** (được quét virus trước khi lưu), **Gửi trong
-   hệ thống**. Ở ô cuối, tích những đơn vị cũng dùng Signet: văn bản phát hành xong sẽ tự chuyển tới văn thư của họ.
-4. Bấm **Lưu dự thảo**. Nếu lỡ tải lại trang khi chưa lưu, phần đang soạn dở được khôi phục.
-5. Trên trang dự thảo, bấm **Tải bản xem trước (PDF)**. Bản PDF được dựng đúng thể thức Nghị định 30/2020. Số, ký hiệu
-   và ngày ban hành do văn thư cấp khi phát hành.
-6. Chọn người ký ở ô **Lãnh đạo đơn vị ký**, rồi bấm **Trình ký**. Dự thảo đi qua lãnh đạo phòng duyệt trước, sau đó
-   tới người ký.
-
-![Trang soạn văn bản đi trước khi lưu dự thảo](../anh/huong-dan/soan-van-ban-di.png)
+1. Chuẩn bị bản PDF hoàn chỉnh, không có mật khẩu hoặc chữ ký số có sẵn. Bấm **Trình văn bản có sẵn** trên menu.
+2. Điền **Loại văn bản**, **Trích yếu nội dung**, **Nơi nhận**, **Độ khẩn** và **Hạn giải quyết** nếu cần.
+3. Tại **Văn bản chính để trình duyệt**, chọn đúng một PDF. Chờ tệp được quét sạch. Các cấp duyệt chính tệp này;
+   hệ thống không dựng lại nội dung từ biểu mẫu. **Tài liệu kèm theo** là phụ lục riêng, không thay văn bản chính.
+4. Bấm **Lưu dự thảo**. Trên trang văn bản, bấm **Tải văn bản chính** để kiểm tra đúng tệp đã tải lên.
+5. Chọn **Lãnh đạo đơn vị ký**, bấm **Trình ký**. Lãnh đạo phòng duyệt trước, rồi đến người ký.
+   Sau khi trình, không được thay văn bản chính.
+6. Khi phát hành, hệ thống giữ bản gốc đã duyệt và tạo bản phát hành từ các trang của nó, bổ sung trang xác thực
+   có số, ngày, mã tra cứu và QR. Đây là bản dẫn xuất có liên kết nguồn, không phải nội dung dựng lại từ form.
 
 Theo dõi dự thảo ở mục **Văn bản đi**, qua các tab Dự thảo, Đang trình, Đã phát hành, Tất cả.
 
 ## Sửa dự thảo bị trả lại
 
 1. Trong Hộp việc, mở việc **Sửa dự thảo theo ý kiến**. Trang văn bản ghi lý do bị trả lại.
-2. Bấm **Sửa dự thảo**, sửa theo ý kiến rồi bấm **Lưu dự thảo**.
+2. Bấm **Sửa dự thảo**, tải PDF đã sửa vào ô văn bản chính rồi **Lưu dự thảo**. Bản trước được giữ trong lịch sử, không bị xóa.
 3. Bấm **Trình lại**. Dự thảo lại đi qua lãnh đạo phòng, rồi tới người ký.
 
 ## Hồ sơ công việc

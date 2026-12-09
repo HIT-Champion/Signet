@@ -18,8 +18,9 @@
 
 Mười một route trước đây khai thẳng trong ``create_app`` (app.py), chia ba ``APIRouter`` theo nhóm:
 
-- ``documents``: ``POST /internal/issue`` (dựng, ký, lưu bản phát hành — F2.4, F4.5), ``POST /internal/dispatch-file``
-  (liên thông — F3.12, dispatch.py), ``GET /api/documents/{id}/preview``, sổ đăng ký
+- ``documents``: ``POST /internal/issue`` (bản phát hành dẫn xuất từ văn bản chính đã duyệt, ký, lưu — F2.4, F4.5),
+  ``POST /internal/main-pdf`` (kiểm PDF văn bản chính lúc trình), ``POST /internal/dispatch-file``
+  (liên thông — F3.12, dispatch.py), sổ đăng ký
   ``GET /api/registers/{in|out}/{năm}`` và ``…/pdf`` (F2.8, registers.py), chứng thư CA ký văn bản đi
   ``GET /api/verify/ca.pem``;
 - ``verify``: cổng xác thực ``GET /api/verify/{code}``, ``GET /api/verify?sha256=`` (F2.13);
@@ -64,8 +65,8 @@ from ..docread.summarize import make_summarizer
 from ..hasura import HasuraAuthError, HasuraError
 from ..lineage import Lineage
 from ..registers import Register, build_register, render_register_pdf
-from ..render import letter_from, render_pdf
-from ..sealed import SealError, VaultError, run_watermark
+from ..render import MainUnreadable, issued_pdf, open_main, signed
+from ..sealed import SealError, VaultError, run_watermark, unseal
 from ..signing import SigningError, SigningOff, SigningUnavailable
 from ..storage import ObjectMissing, StorageError, object_key, s3_client
 from ..web import (CHUNK_SIZE, DOWNLOAD_HEADERS, NO_STORE, PEM_RESPONSES, RETRY_AFTER, SEALING_QUEUE_S,
@@ -76,6 +77,26 @@ class IssueIn(BaseModel):
     tenant_id: uuid.UUID
     document_id: uuid.UUID
     actor_id: str = Field(min_length=1, max_length=64)
+    # băm văn bản chính ghi lúc trình, đã được duyệt: tệp main hiện tại khác thì không phát hành
+    main_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
+class MainPdfIn(BaseModel):
+    tenant_id: uuid.UUID
+    file_id: uuid.UUID
+    actor_id: str = Field(min_length=1, max_length=64)
+
+
+class MainPdfOut(BaseModel):
+    file_id: uuid.UUID
+    pages: int
+    sha256: str
+
+
+class MainPdfSource(BaseModel):
+    file_id: uuid.UUID
+    version: int
+    sha256: str
 
 
 class DispatchFileIn(BaseModel):
@@ -88,6 +109,10 @@ class IssueOut(BaseModel):
     file_id: uuid.UUID
     sha256: str
     size_bytes: int
+
+
+class IssuedOut(IssueOut):
+    source: MainPdfSource = Field(description="Văn bản chính đã duyệt mà bản phát hành dẫn xuất từ đó")
 
 
 class VerifiedSignature(BaseModel):
@@ -330,13 +355,63 @@ def routers(
                 yield data[i:i + CHUNK_SIZE]
         return (await scanner.scan(chunks())).clean
 
+    async def _main_pdf(rid: str, tenant_id: uuid.UUID, actor_id: str, file_id: uuid.UUID) -> tuple[str, bytes] | None:
+        """Băm và byte bản rõ đọc thật từ kho của tệp văn bản chính trong đúng thuê ước; None khi không có tệp. Tệp của
+        văn bản hạn chế mở khóa trong bộ nhớ như khi xem."""
+        try:
+            found = await hasura.app_file(tenant_id=tenant_id, actor_id=actor_id, request_id=rid, file_id=file_id)
+        except HasuraError as exc:
+            raise error(503, "database_unavailable", "CSDL chưa sẵn sàng") from exc
+        if found is None:
+            return None
+        meta, loc = found
+        try:
+            data = b"".join(await asyncio.to_thread(lambda: list(store.read_stream(loc.object_key, CHUNK_SIZE))))
+        except StorageError as exc:
+            raise error(503, "storage_unavailable", "Kho lưu tệp chưa sẵn sàng") from exc
+        if loc.wrapped_dek is not None:
+            if vault is None:
+                raise error(503, "vault_unavailable", "Chưa cấu hình két khóa, chưa mở được tệp của văn bản hạn chế")
+            try:
+                dek = await vault.unwrap(loc.wrapped_dek)
+            except VaultError as exc:
+                raise error(503, "vault_unavailable", "Két khóa chưa sẵn sàng, chưa mở được tệp") from exc
+            try:
+                data = await asyncio.to_thread(unseal, data, dek, tenant_id, meta.id)
+            except SealError as exc:
+                raise error(422, "main_unreadable", "Không giải mã được văn bản chính") from exc
+        # băm byte vừa đọc, không tin core.files.sha256: phát hành đúng thứ đã duyệt kể cả khi kho bị thay
+        return hashlib.sha256(data).hexdigest(), data
+
     # API nội bộ: APISIX không có route tới đây; chỉ client trong MOC_SERVICE_CLIENTS (svc-workflow) gọi được.
-    @documents.post("/internal/issue", status_code=201, response_model=IssueOut, include_in_schema=False)
+    # svc-workflow kiểm lúc trình: PDF văn bản chính mở được (không mã hóa, có trang), chưa ký thì mới vào luồng duyệt
+    @documents.post("/internal/main-pdf", response_model=MainPdfOut, include_in_schema=False)
+    async def check_main_pdf(
+        body: MainPdfIn,
+        request: Request,
+        caller: Annotated[str, Depends(service_caller)],
+    ) -> MainPdfOut:
+        found = await _main_pdf(request.state.request_id, body.tenant_id, body.actor_id, body.file_id)
+        if found is None:
+            raise error(404, "not_found", "Không có tệp này trong đơn vị")
+        sha, data = found
+        try:
+            reader = await asyncio.to_thread(open_main, data)
+            pages, has_sig = len(reader.pages), await asyncio.to_thread(signed, reader)
+        except MainUnreadable as exc:
+            log_event("office.document.main_unreadable", request, tenant_id=body.tenant_id, file_id=body.file_id,
+                      error=str(exc), caller=caller)
+            raise error(422, "main_unreadable", f"Không mở được PDF văn bản chính: {exc}") from exc
+        if has_sig:     # trang xác thực ghép thêm lúc phát hành sẽ làm chữ ký sẵn có mất hiệu lực
+            raise error(422, "main_signed", "Văn bản chính đã có chữ ký số, hãy tải bản chưa ký")
+        return MainPdfOut(file_id=body.file_id, pages=pages, sha256=sha)
+
+    @documents.post("/internal/issue", status_code=201, response_model=IssuedOut, include_in_schema=False)
     async def issue_document(
         body: IssueIn,
         request: Request,
         caller: Annotated[str, Depends(service_caller)],
-    ) -> IssueOut:
+    ) -> IssuedOut:
         rid = request.state.request_id
         try:
             row = await hasura.letter(tenant_id=body.tenant_id, actor_id=body.actor_id, request_id=rid,
@@ -348,6 +423,14 @@ def routers(
             raise error(404, "not_found", "Không có văn bản đi này trong đơn vị")
         if row["status"] != "approved" or not row["symbol"] or not row["verify_code"]:
             raise error(409, "not_numbered", "Văn bản chưa được duyệt và cấp số")
+        # Nguồn là đúng tệp văn bản chính đã duyệt; không có đường dựng PDF từ dữ liệu form
+        main = (row.get("files") or [None])[0]
+        found = main and await _main_pdf(rid, body.tenant_id, body.actor_id, uuid.UUID(main["file_id"]))
+        if not found:
+            raise error(409, "no_main", "Văn bản chưa có văn bản chính (PDF)")
+        source_sha, source = found
+        if source_sha != body.main_sha256:
+            raise error(409, "main_changed", "Văn bản chính khác bản đã duyệt")
 
         # Ký số (F4.5): ký trước khi băm — băm, sự kiện issued, sổ kiểm toán, bản liên thông, cổng xác thực đều theo
         # bản đã ký. Văn bản hạn chế không ký (mỗi lần xem bị viết lại để đóng dấu tên người xem). Két chưa có PKI,
@@ -361,10 +444,20 @@ def routers(
                           error=str(exc))
                 raise error(503, "signing_unavailable", "Két ký số chưa sẵn sàng, thử lại sau") from exc
         verify_base = f"{settings.public_url}/xac-thuc"
-        pdf = await asyncio.to_thread(render_pdf, letter_from(row, verify_base=verify_base))
+        tenant = row["tenant"]
+        try:
+            pdf = await asyncio.to_thread(
+                issued_pdf, source, symbol=row["symbol"], issued_on=row.get("issued_on"),
+                verify_code=row["verify_code"], verify_url=f"{verify_base}/{row['verify_code']}",
+                org_name=tenant["name"], parent_name=tenant.get("parent_name"),
+                signer_name=(row.get("signer") or {}).get("full_name"), source_sha256=source_sha)
+        except MainUnreadable as exc:
+            log_event("office.document.main_unreadable", request, document_id=body.document_id, error=str(exc))
+            raise error(422, "main_unreadable", f"Không mở được PDF văn bản chính: {exc}") from exc
+        del source
         record, sign_ms = None, 0
         if will_sign:
-            tenant, started = row["tenant"], time.monotonic()
+            started = time.monotonic()
             try:
                 pdf, record = await signer.sign(
                     pdf, tenant_id=body.tenant_id, org_name=tenant["name"], parent_name=tenant.get("parent_name"),
@@ -411,12 +504,13 @@ def routers(
             raise error(503, "database_unavailable", "CSDL chưa sẵn sàng, chưa lưu bản phát hành") from exc
         log_event("office.document.rendered", request, tenant_id=body.tenant_id, actor_id=body.actor_id,
                   document_id=body.document_id, file_id=file_id, size_bytes=len(pdf), encrypted=wrapped is not None,
-                  signed=record is not None, caller=caller)
+                  signed=record is not None, source_file_id=main["file_id"], caller=caller)
         if record is not None:
             log_event("office.document.signed", request, tenant_id=body.tenant_id, document_id=body.document_id,
                       file_id=file_id, key_name=record.key_name, key_version=record.key_version, serial=record.serial,
                       duration_ms=sign_ms)
-        return IssueOut(file_id=file_id, sha256=digest, size_bytes=len(pdf))
+        return IssuedOut(file_id=file_id, sha256=digest, size_bytes=len(pdf),
+                         source=MainPdfSource(file_id=main["file_id"], version=main["version"], sha256=source_sha))
 
     # Mỗi lúc một lượt chép liên thông: svc-workflow gọi lại khi lần trước quá hạn chờ thì lần sau đợi lần trước xong
     # rồi thấy bản sao đã có (200), không chép song song trong cùng tiến trình
@@ -448,44 +542,6 @@ def routers(
              size_bytes=copied.size_bytes, caller=caller)
         out = IssueOut(file_id=copied.file_id, sha256=copied.sha256, size_bytes=copied.size_bytes)
         return JSONResponse(out.model_dump(mode="json"), status_code=201 if copied.created else 200)
-
-    @documents.get(
-        "/api/documents/{document_id}/preview",
-        response_class=Response,
-        summary="Xem trước văn bản đi dưới dạng PDF đúng thể thức, chưa có số và mã xác thực",
-        responses={
-            200: {"content": {"application/pdf": {}}, "description": "Bản PDF in chữ DỰ THẢO"},
-            401: {"description": "Thiếu hoặc sai token"},
-            404: {"description": "Không có văn bản đi, hoặc người gọi không được đọc — hai trường hợp trả như nhau"},
-            409: {"description": "Văn bản đã phát hành: tải bản phát hành thay vì xem trước"},
-            503: {"description": "CSDL không sẵn sàng"},
-        },
-    )
-    async def preview_document(
-        document_id: uuid.UUID,
-        request: Request,
-        principal: Annotated[Principal, Depends(current_principal)],
-    ) -> Response:
-        try:
-            row = await hasura.visible_letter(principal.token, principal.tenant_id, document_id)
-        except HasuraAuthError as exc:
-            raise HTTPException(
-                401, {"code": "invalid_token", "message": "Token không hợp lệ hoặc đã hết hạn"},
-                {"WWW-Authenticate": "Bearer"},
-            ) from exc
-        except HasuraError as exc:
-            raise error(503, "database_unavailable", "CSDL chưa sẵn sàng") from exc
-        if row is None:
-            raise error(404, "not_found", "Không có văn bản này, hoặc bạn không có quyền xem")
-        if row["status"] in ("issued", "archived"):
-            raise error(409, "issued", "Văn bản đã phát hành, hãy tải bản phát hành")
-        pdf = await asyncio.to_thread(render_pdf, letter_from(row, draft=True))
-        log_event("office.document.previewed", request, tenant_id=principal.tenant_id, actor_id=principal.user_id,
-                  document_id=document_id)
-        return Response(pdf, media_type="application/pdf", headers={
-            **DOWNLOAD_HEADERS, **NO_STORE,
-            "Content-Disposition": content_disposition(f"du-thao-{document_id}.pdf"),
-        })
 
     # --- sổ đăng ký văn bản đến / đi (F2.8) ----------------------------------------------------------------
 

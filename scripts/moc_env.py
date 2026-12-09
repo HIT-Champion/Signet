@@ -232,6 +232,14 @@ class Session:
                             headers={**self.auth, "Content-Type": f"multipart/form-data; boundary={boundary}"})
         return json.loads(raw)
 
+    def attach_main(self, doc_id: str, pdf: bytes, *, restricted: bool = False) -> dict:
+        """Văn bản chính của dự thảo đi (#688): người soạn tải PDF lên, gắn vai trò main như giao diện (CSDL đánh
+        phiên bản) — trình dự thảo chưa có văn bản chính thì svc-workflow từ chối."""
+        file = self.upload(f"van-ban-di-{doc_id[:8]}.pdf", pdf, restricted=restricted)
+        return self.gql("mutation ($o: office_document_files_insert_input!) { insert_office_document_files_one("
+                        "object: $o) { role version } }", {"o": {"document_id": doc_id, "file_id": file["id"],
+                                                                "role": "main"}})["insert_office_document_files_one"]
+
 
 def text_pdf(*lines: str) -> bytes:
     """PDF một trang có lớp chữ (Helvetica, chỉ ASCII) — để kiểm tìm theo nội dung tệp (F2.7)."""

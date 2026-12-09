@@ -1041,6 +1041,7 @@ def it_ot() -> None:
     signer = staff.gql('{ core_users(where: {username: {_eq: "truongkhoa"}}) { id } }')["core_users"][0]["id"]
     for old in ot_drafts(staff, sensor):
         if old["status"] == "draft":
+            staff.attach_main(old["id"], text_pdf("Bao cao su co nhiet do phong may", f"Ma {old['id'][:8]}"))
             staff.gql(SUBMIT, {"d": old["id"], "s": signer})
             print(f"       (dự thảo còn mở từ lần chạy trước {old['id'][:8]}… đã trình nốt)")
     before = {d["id"] for d in ot_drafts(staff, sensor)}
@@ -1092,7 +1093,9 @@ def it_ot() -> None:
     ok(f"broker giữ lịch sử: đủ {len(want)} lần vừa đo (cả các lần dưới ngưỡng) trong {len(points)} lần gần nhất — dữ liệu"
        " OT ở broker, Signet chỉ nhận sự kiện cần xử lý")
 
-    say(5, "Chuyên viên kiểm tra, trình → dự thảo vào luồng văn bản đi: tổ trưởng có việc duyệt")
+    say(5, "Chuyên viên kiểm tra, tải văn bản chính (PDF) lên, trình → dự thảo vào luồng văn bản đi: tổ trưởng có"
+           " việc duyệt")
+    staff.attach_main(doc["id"], text_pdf("Bao cao su co nhiet do phong may", f"Ma {doc['id'][:8]}"))
     staff.gql(SUBMIT, {"d": doc["id"], "s": signer})
     manager.wait_task(doc["id"], "vbdi.duyetPhong")
     ok("trình lên lãnh đạo khoa; tổ trưởng phòng nhận việc duyệt như mọi văn bản đi — hệ thống không tự trình")
@@ -1206,14 +1209,12 @@ def lien_thong() -> None:
     sent = staff.gql(DRAFT, {"o": {
         "type_code": "CV", "recipients": [kt["name"]], "recipient_tenant_ids": [kt["id"]],
         "summary": f"Về việc phối hợp tổ chức hội thảo khoa học liên khoa (demo {tag})",
-        "body": "Trường Công nghệ thông tin và Truyền thông đề nghị Trường Kinh tế cử cán bộ tham gia ban tổ chức "
-                "hội thảo.\n"
-                "Danh sách gửi về Văn phòng khoa trước ngày 15 tháng sau.",
     }})["insert_office_documents_one"]["id"]
     ok(f"danh sách chọn được: {', '.join(u['name'] for u in units)} (không có đơn vị mình); dự thảo gửi {kt['name']}")
 
     say(2, "Trình → tổ trưởng duyệt → lãnh đạo khoa ký → văn thư CNTT phát hành")
     signer = staff.gql('{ core_users(where: {username: {_eq: "truongkhoa"}}) { id } }')["core_users"][0]["id"]
+    staff.attach_main(sent, text_pdf("De nghi Truong Kinh te cu can bo tham gia ban to chuc hoi thao", f"Ma thu {tag}"))
     staff.gql(SUBMIT, {"d": sent, "s": signer})
     manager.complete(manager.wait_task(sent, "vbdi.duyetPhong"), "approve", {})
     director.complete(director.wait_task(sent, "vbdi.duyetDonVi"), "approve", {})
@@ -1299,7 +1300,7 @@ def lien_thong() -> None:
     try:
         staff.gql(DRAFT, {"o": {
             "type_code": "CV", "recipients": [kt["name"]], "recipient_tenant_ids": [kt["id"]], "restricted": True,
-            "summary": f"Về việc danh sách nâng lương trước hạn (demo {tag})", "body": "Danh sách kèm theo.",
+            "summary": f"Về việc danh sách nâng lương trước hạn (demo {tag})",
         }})
         raise DemoFailed("văn bản hạn chế vẫn chọn được đơn vị nhận trong hệ thống")
     except RuntimeError as exc:
@@ -2836,6 +2837,8 @@ def issue_outgoing(staff: Session, manager: Session, director: Session, clerk: S
     tự đặt (màn log tập trung), APISIX phải trả lại đúng mã đó."""
     doc_id = staff.gql(DRAFT, {"o": draft})["insert_office_documents_one"]["id"]
     signer = staff.gql('{ core_users(where: {username: {_eq: "truongkhoa"}}) { id } }')["core_users"][0]["id"]
+    staff.attach_main(doc_id, text_pdf("Van ban chinh cua du thao", f"Ma {doc_id[:8]}"),
+                      restricted=draft.get("restricted", False))
     staff.gql(SUBMIT, {"d": doc_id, "s": signer})
     manager.complete(manager.wait_task(doc_id, "vbdi.duyetPhong"), "approve", {})
     director.complete(director.wait_task(doc_id, "vbdi.duyetDonVi"), "approve", {})
@@ -2890,9 +2893,6 @@ def ky_so() -> None:
     doc_id, took = issue_outgoing(staff, manager, director, clerk, {
         "type_code": "CV", "recipients": ["Phòng Đào tạo"],
         "summary": f"Về việc báo cáo kết quả tự đánh giá chương trình đào tạo ngành Kỹ thuật phần mềm (demo {tag})",
-        "body": "Trường Công nghệ thông tin và Truyền thông báo cáo kết quả tự đánh giá chương trình đào tạo ngành "
-                "Kỹ thuật phần mềm.\n"
-                "Đề nghị Phòng Đào tạo tổng hợp, báo cáo Ban Giám hiệu.",
     }, public=True)
     doc = clerk.gql(SIGNED_DOC, {"id": doc_id})["office_documents_by_pk"]
     if doc["status"] != "issued" or not doc["files"]:
@@ -2967,8 +2967,6 @@ def ky_so() -> None:
     secret_id, _ = issue_outgoing(staff, manager, director, clerk, {
         "type_code": "CV", "recipients": ["Phòng Tổ chức cán bộ"], "restricted": True,
         "summary": f"Về việc danh sách đề nghị nâng lương trước hạn năm 2026 (demo {tag})",
-        "body": "Trường Công nghệ thông tin và Truyền thông gửi danh sách đề nghị nâng lương trước hạn năm 2026 "
-                "(kèm theo).",
     }, public=False)
     secret = clerk.gql(SIGNED_DOC, {"id": secret_id})["office_documents_by_pk"]
     if secret["status"] != "issued" or not secret["files"]:
@@ -3866,7 +3864,6 @@ def log_tap_trung() -> None:
     doc_id, took = issue_outgoing(staff, manager, director, clerk, {
         "type_code": "CV", "recipients": ["Phòng Đào tạo"],
         "summary": f"Về việc tổng hợp nhật ký hệ thống theo mã yêu cầu (demo {tag})",
-        "body": "Trường Công nghệ thông tin và Truyền thông gửi Phòng Đào tạo kết quả thử log tập trung.",
     }, public=False, request_id=rid)
     sent = time.monotonic()
     ok(f"X-Request-Id {rid}: APISIX giữ mã client gửi và trả lại ở header; phát hành xong trong {took:.1f} giây")

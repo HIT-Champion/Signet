@@ -24,7 +24,7 @@
     "logout": "Đăng xuất",
     "language": "English",
     "outgoing": "Văn bản đi",
-    "compose": "Soạn văn bản đi",
+    "compose": "Trình văn bản có sẵn",
     "register": "Sổ đăng ký",
     "audit": "Sổ kiểm toán",
     "board": "Điều hành",
@@ -670,7 +670,13 @@
     "feedback_rating": "Chọn mức hài lòng từ 1 đến 5.",
     "feedback_comment": "Nội dung góp ý dài quá 500 ký tự.",
     "feedback_screen": "Không gắn được màn hình đang dùng vào góp ý. Tải lại trang rồi gửi lại.",
-    "maturity_rate": "Đơn vị đã lưu tự chẩn đoán nhiều lần trong thời gian ngắn: tối đa 5 lần mỗi giờ, 20 lần mỗi 24 giờ. Thử lại sau."
+    "maturity_rate": "Đơn vị đã lưu tự chẩn đoán nhiều lần trong thời gian ngắn: tối đa 5 lần mỗi giờ, 20 lần mỗi 24 giờ. Thử lại sau.",
+    "documents_out_due": "Hạn giải quyết mới phải từ hôm nay đến ngày 31/12/2099.",
+    "document_files_out_main": "Không gắn được văn bản chính. Cần PDF đã quét sạch, do anh/chị tải lên và dự thảo vẫn được phép sửa.",
+    "no_main": "Chưa có văn bản chính. Người soạn cần tải bản PDF lên trước khi trình.",
+    "main_changed": "Văn bản chính đã thay đổi sau khi trình. Hãy tải lại trang và yêu cầu người soạn trình lại đúng phiên bản.",
+    "main_unreadable": "Không đọc được PDF văn bản chính. Hãy kiểm tra tệp có mật khẩu hoặc bị hỏng rồi tải lại.",
+    "main_signed": "PDF đã có chữ ký số. Hãy tải bản chưa ký để tránh làm hỏng chữ ký khi phát hành."
   },
   "validation": {
     "required": "Không được để trống",
@@ -696,7 +702,7 @@
   },
   "outgoing": {
     "title": "Văn bản đi",
-    "compose": "Soạn văn bản đi",
+    "compose": "Trình văn bản có sẵn",
     "empty": "Chưa có văn bản đi nào.",
     "tab": {
       "drafts": "Dự thảo",
@@ -712,7 +718,7 @@
     "unnumbered": "Chưa cấp số"
   },
   "compose": {
-    "title": "Soạn văn bản đi",
+    "title": "Trình văn bản có sẵn",
     "editTitle": "Sửa dự thảo",
     "type": "Loại văn bản",
     "summary": "Trích yếu nội dung",
@@ -720,14 +726,14 @@
     "body": "Nội dung",
     "bodyHint": "Mỗi dòng là một đoạn, tự thụt đầu dòng khi in",
     "recipients": "Nơi nhận",
-    "recipientsHint": "Mỗi dòng một nơi nhận; công văn in thành \"Kính gửi\"",
+    "recipientsHint": "Mỗi dòng một nơi nhận.",
     "urgency": "Độ khẩn",
     "language": "Ngôn ngữ của văn bản",
     "languages": {
       "vi": "Tiếng Việt",
       "en": "Tiếng Anh"
     },
-    "languageHint": "Tiếng Anh: quốc hiệu, số, ngày, nơi nhận, khối xác thực in bằng tiếng Anh; nội dung bạn gõ giữ nguyên",
+    "languageHint": "Ngôn ngữ của tệp văn bản chính đã tải lên.",
     "replyTo": "Trả lời văn bản đến",
     "replyNone": "— Không —",
     "attachments": "Tài liệu kèm theo",
@@ -738,7 +744,17 @@
     "notEditable": "Dự thảo này không sửa được nữa: đã trình, hoặc không phải bạn soạn.",
     "units": "Gửi trong hệ thống",
     "unitsHint": "Phát hành xong, văn bản tự chuyển tới văn thư các đơn vị được chọn.",
-    "unitsRestricted": "Văn bản hạn chế không gửi liên thông trong hệ thống: tệp chỉ mở được ở đơn vị mình."
+    "unitsRestricted": "Văn bản hạn chế không gửi liên thông trong hệ thống: tệp chỉ mở được ở đơn vị mình.",
+    "source": "Văn bản chính để trình duyệt",
+    "sourceHint": "Tải lên đúng bản PDF đã soạn. Các cấp sẽ duyệt tệp này; hệ thống không dựng lại nội dung từ biểu mẫu.",
+    "sourceRequired": "Cần tải lên một bản PDF làm văn bản chính.",
+    "sourcePdfOnly": "Văn bản chính phải là một tệp PDF.",
+    "sourceOpen": "Tải văn bản chính",
+    "sourceMissing": "Chưa có văn bản chính. Người soạn cần tải bản PDF lên trước khi trình.",
+    "sourceChoose": "Chọn bản PDF",
+    "sourceReplace": "Thay bản PDF",
+    "sourceHistory": "Các bản trước",
+    "sourceVersion": "Phiên bản {version}"
   },
   "verify": {
     "title": "Xác thực văn bản",

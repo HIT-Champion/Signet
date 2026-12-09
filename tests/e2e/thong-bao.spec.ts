@@ -15,7 +15,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { expect, test } from '@playwright/test'
-import { PASSWORD, TOTP_SECRET, shot, signIn } from './helpers'
+import { PASSWORD, TOTP_SECRET, shot, signIn, textPdf, SCAN_TIMEOUT } from './helpers'
 
 // Thông báo realtime (F2.5) trên hai trình duyệt cùng lúc: tổ trưởng mở sẵn hộp việc, chuyên viên trình dự thảo
 // → bên tổ trưởng hiện tin "Việc mới" và hộp việc có dự thảo đó mà không phải tải lại trang; bấm tin thì mở văn
@@ -39,10 +39,11 @@ test('thông báo realtime giữa hai người dùng', async ({ browser }) => {
 
   // 2. Chuyên viên (trình duyệt khác) soạn và trình dự thảo
   const staff = await signIn(browser, 'chuyenviendt')
-  await staff.getByRole('link', { name: 'Soạn văn bản đi' }).click()
+  await staff.getByRole('link', { name: 'Trình văn bản có sẵn' }).click()
   await staff.getByLabel('Loại văn bản').selectOption({ label: 'Thông báo' })
   await staff.getByLabel('Trích yếu nội dung').fill(summary)
-  await staff.getByLabel('Nội dung', { exact: true }).fill('Khoa thông báo lịch họp giao ban tháng 11 tại phòng họp tầng 3.')
+  await staff.locator('#main-file').setInputFiles({ name: 'van-ban-trinh.pdf', mimeType: 'application/pdf', buffer: textPdf('Prepared outgoing document') })
+  await expect(staff.getByTestId('primary-filename')).toContainText('Đã quét — sạch', { timeout: SCAN_TIMEOUT })
   await staff.getByLabel('Nơi nhận').fill('Các bộ môn')
   await staff.getByRole('button', { name: 'Lưu dự thảo' }).click()
   await expect(staff.getByRole('heading', { level: 1, name: summary })).toBeVisible()

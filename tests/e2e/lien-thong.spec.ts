@@ -15,7 +15,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { expect, test, type Page } from '@playwright/test'
-import { PASSWORD, TOTP_SECRET, shot, signIn } from './helpers'
+import { PASSWORD, TOTP_SECRET, shot, signIn, textPdf, SCAN_TIMEOUT } from './helpers'
 
 // Liên thông văn bản trong hệ thống (F3.12) trên giao diện: chuyên viên Trường CNTT & TT soạn công văn, tích "Trường
 // Kinh tế" trong danh sách đơn vị cùng dùng Signet (tên tự vào ô nơi nhận) → trình → tổ trưởng đồng ý → lãnh đạo đơn vị
@@ -42,10 +42,11 @@ test('liên thông văn bản giữa hai khoa trên giao diện', async ({ brows
 
   // 1. Chuyên viên soạn, tích Trường Kinh tế: tên vào ô nơi nhận; bỏ tích thì gỡ, tích lại thì thêm lại
   const staff = await signIn(browser, 'chuyenviendt')
-  await staff.getByRole('link', { name: 'Soạn văn bản đi' }).click()
+  await staff.getByRole('link', { name: 'Trình văn bản có sẵn' }).click()
   await staff.getByLabel('Loại văn bản').selectOption({ label: 'Công văn' })
   await staff.getByLabel('Trích yếu nội dung').fill(summary)
-  await staff.getByLabel('Nội dung', { exact: true }).fill(body)
+  await staff.locator('#main-file').setInputFiles({ name: 'van-ban-trinh.pdf', mimeType: 'application/pdf', buffer: textPdf('Prepared outgoing document') })
+  await expect(staff.getByTestId('primary-filename')).toContainText('Đã quét — sạch', { timeout: SCAN_TIMEOUT })
   await staff.getByLabel('Nơi nhận').fill('Phòng Đào tạo')
   const unit = staff.getByTestId('units').getByRole('checkbox', { name: new RegExp(RECEIVER) })
   await unit.check()

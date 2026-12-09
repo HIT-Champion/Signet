@@ -98,12 +98,12 @@ const { ApiError, useApi, viewerType } = await import('../app/composables/useApi
 const { errorText } = await import('../app/utils/errors.ts')
 const api = useApi()
 
-// mọi hàm của useApi đọc thân lỗi; preview đi qua savePdf, printRegister cũng vậy
+// mọi hàm của useApi đọc thân lỗi; printRegister đi qua savePdf
 const calls: Record<string, () => Promise<unknown>> = {
   gql: () => api.gql('mutation ($o: office_documents_insert_input!) { insert_office_documents_one(object: $o) { id } }',
     { o: { recipients: ['http://192.168.1.10:8080/van-ban/12'] } }),
   upload: () => api.upload(new File(['%PDF-1.4'], 'thu.pdf', { type: 'application/pdf' })),
-  preview: () => api.preview('00000000-0000-0000-0000-000000000001'),
+  printRegister: () => api.printRegister('in', 2026),
   register: () => api.register('in', 2026),
   search: () => api.search({ q: '${jndi:ldap://x/a}' }),
   readFile: () => api.readFile('00000000-0000-0000-0000-000000000001'),
@@ -153,7 +153,7 @@ test('403 JSON của Hasura, svc-files giữ mã cũ, không thành blocked', as
   assert.equal(gqlError.message, 'field "x" not found')
 
   reply = jsonReply(403, { detail: { code: 'forbidden', message: 'Không có quyền với tệp này' } })
-  for (const name of ['upload', 'preview', 'register', 'search', 'readFile', 'ask', 'archiveCaseFile', 'readingRoom',
+  for (const name of ['upload', 'printRegister', 'register', 'search', 'readFile', 'ask', 'archiveCaseFile', 'readingRoom',
     'viewArchivedFile', 'archiveStats']) {
     const e = await failure(calls[name])
     assert.equal(e.code, 'forbidden', name)

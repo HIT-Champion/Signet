@@ -32,6 +32,7 @@ const props = defineProps<{
   formKey: string
   documentId: string
   documentDue: string | null
+  primaryFile?: { id: string; filename: string } | null
   restricted?: boolean
   users: PanelUser[]
   departments: PanelDepartment[]
@@ -43,7 +44,7 @@ const props = defineProps<{
 const emit = defineEmits<{ done: [] }>()
 
 const { t } = useI18n()
-const { gql, preview } = useApi()
+const { gql, download } = useApi()
 const notice = useNotice()
 const busy = ref(false)
 const tried = ref(false)
@@ -305,9 +306,11 @@ function submitDone() {
 
     <!-- Lãnh đạo phòng, người ký duyệt dự thảo văn bản đi -->
     <form v-else-if="formKey === 'vbdi.duyetPhong' || formKey === 'vbdi.duyetDonVi'" class="space-y-4 p-5" novalidate @submit.prevent="approve">
-      <button type="button" class="btn-secondary" @click="preview(documentId).catch((e) => notice.error(errorText(t, e)))">
-        {{ t('form.duyet.preview') }}
+      <button v-if="primaryFile" type="button" class="btn-secondary"
+              @click="download(primaryFile.id, primaryFile.filename).catch((e) => notice.error(errorText(t, e)))">
+        {{ t('compose.sourceOpen') }}
       </button>
+      <p v-else role="alert" class="field-error">{{ t('compose.sourceMissing') }}</p>
       <div>
         <label class="label" for="review-note">{{ t('form.duyet.note') }}</label>
         <textarea id="review-note" v-model="reviewNote" rows="3" class="input" maxlength="2000"
@@ -319,7 +322,7 @@ function submitDone() {
       </div>
       <div class="flex flex-wrap justify-end gap-2 border-t border-stone-100 pt-4">
         <button type="button" class="btn-secondary" :disabled="busy" @click="sendBack">{{ t('form.duyet.return') }}</button>
-        <button type="submit" class="btn-primary" :disabled="busy">
+        <button type="submit" class="btn-primary" :disabled="busy || !primaryFile">
           {{ formKey === 'vbdi.duyetDonVi' ? t('form.duyet.sign') : t('form.duyet.approve') }}
         </button>
       </div>
@@ -333,10 +336,11 @@ function submitDone() {
         <span>{{ t('form.phatHanh.public') }}<span class="block text-xs text-stone-500">{{ t('form.phatHanh.publicHint') }}</span></span>
       </label>
       <div class="flex flex-wrap justify-end gap-2 border-t border-stone-100 pt-4">
-        <button type="button" class="btn-secondary" @click="preview(documentId).catch((e) => notice.error(errorText(t, e)))">
-          {{ t('form.duyet.preview') }}
+        <button v-if="primaryFile" type="button" class="btn-secondary"
+                @click="download(primaryFile.id, primaryFile.filename).catch((e) => notice.error(errorText(t, e)))">
+          {{ t('compose.sourceOpen') }}
         </button>
-        <button type="submit" class="btn-primary" :disabled="busy">{{ t('form.phatHanh.issue') }}</button>
+        <button type="submit" class="btn-primary" :disabled="busy || !primaryFile">{{ t('form.phatHanh.issue') }}</button>
       </div>
     </form>
   </section>
