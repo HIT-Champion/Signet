@@ -421,7 +421,7 @@ def check_waf(clerk: Session, director: Session, staff: Session, tag: str) -> No
         try:
             staff.gql("mutation ($id: uuid!, $set: office_documents_set_input!) { update_office_documents_by_pk("
                       "pk_columns: {id: $id}, _set: $set) { id } }",
-                      {"id": draft["id"], "set": {"body": text, "summary": text.splitlines()[0]}})
+                      {"id": draft["id"], "set": {"summary": f"Kiểm tra WAF: {text}"}})
         except HTTPError as exc:
             fail(f"WAF chặn nhầm nội dung dự thảo ({label}): HTTP {exc.status}")
         if "\n" not in text:
