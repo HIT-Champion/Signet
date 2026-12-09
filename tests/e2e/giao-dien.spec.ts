@@ -170,7 +170,7 @@ test('giao diện: màn hẹp 390×844 bằng bàn phím: không cuộn ngang, n
   await expect(page.locator('tbody tr').first()).toBeVisible()
   expect(await fits(), 'văn bản đến cuộn ngang ở 390px').toBe(true)
   await menu.click()
-  await drawer.getByRole('link', { name: 'Soạn văn bản đi', exact: true }).click()
+  await drawer.getByRole('link', { name: 'Trình văn bản có sẵn', exact: true }).click()
   await expect(page.getByLabel('Loại văn bản', { exact: true })).toBeVisible()
   expect(await fits(), 'soạn thảo cuộn ngang ở 390px').toBe(true)
 

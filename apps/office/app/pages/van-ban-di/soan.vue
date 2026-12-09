@@ -30,7 +30,7 @@ import type { UploadedFile } from '~/composables/useApi'
 // dựng trang mới — không thì form còn nội dung, tệp, cờ hạn chế của dự thảo trước và Lưu tạo văn bản mới chép từ nó
 definePageMeta({ key: (r) => r.fullPath })
 
-interface Attachment { key: number; name: string; state: 'uploading' | 'clean' | 'error'; message?: string; uploaded?: UploadedFile; existing?: boolean }
+interface Attachment { key: number; name: string; role?: 'main' | 'attachment'; state: 'uploading' | 'clean' | 'error'; message?: string; uploaded?: UploadedFile; existing?: boolean }
 interface Unit { id: string; code: string; name: string; parent_name: string | null }
 
 const { t } = useI18n()
@@ -51,22 +51,26 @@ const locked = ref(false)
 const restricted = ref(false)   // văn bản hạn chế: không giữ bản dở trong trình duyệt
 const saving = ref(false)
 const tried = ref(false)
+const originalDue = ref('')
 let nextKey = 1
 
 const form = reactive({
-  type_code: 'CV', summary: '', body: '', recipients: '', urgency: 'normal', reply_to_id: '', recipient_tenant_ids: [] as string[],
+  type_code: 'CV', summary: '', recipients: '', urgency: 'normal', reply_to_id: '', recipient_tenant_ids: [] as string[],
   // ngôn ngữ của văn bản in ra (F2.9): phần cố định của PDF theo ngôn ngữ này, chữ người soạn gõ giữ nguyên
-  language: 'vi',
+  language: 'vi', due_on: '',
 })
 
+const primary = computed(() => attachments.value.find((a) => a.role === 'main'))
+const supplementary = computed(() => attachments.value.filter((a) => a.role !== 'main'))
 const recipientList = computed(() => form.recipients.split('\n').map((r) => r.trim()).filter(Boolean))
 const errors = computed(() => {
   const e: Record<string, string> = {}
   const len = form.summary.trim().length
   if (len < 10 || len > 500) e.summary = t('validation.summaryLength')
-  if (!form.body.trim()) e.body = t('validation.required')
-  else if (form.body.length > 20000) e.body = t('error.documents_body_length')
+  if (!primary.value || primary.value.state !== 'clean') e.main_file = t('compose.sourceRequired')
   if (!recipientList.value.length) e.recipients = t('validation.required')
+  const dueError = outgoingDueError(form.due_on, today(), originalDue.value)
+  if (dueError) e.due_on = t(`validation.${dueError}`)
   return e
 })
 const uploading = computed(() => attachments.value.some((a) => a.state === 'uploading'))
@@ -79,18 +83,18 @@ function toggleUnit(unit: Unit, on: boolean) {
 }
 
 // Hết phiên giữa chừng: quay lại sau khi đăng nhập vẫn còn bản đang soạn (tệp đã tải lên giữ theo id)
-interface Kept { form: typeof form; files: { name: string; uploaded: UploadedFile; existing?: boolean }[]; removed: string[] }
+interface Kept { form: typeof form; files: { name: string; uploaded: UploadedFile; existing?: boolean; role?: 'main' | 'attachment' }[]; removed: string[] }
 const draft = useFormDraft<Kept>(
   () => (claims.value ? `${claims.value.userId}:van-ban-di:${editId.value ?? 'moi'}` : null),
   () => (restricted.value ? null : {
     form: { ...form, recipient_tenant_ids: [...form.recipient_tenant_ids] }, removed: [...removed.value],
     files: attachments.value.filter((a) => a.state === 'clean' && a.uploaded)
-      .map((a) => ({ name: a.name, uploaded: a.uploaded!, existing: a.existing })),
+      .map((a) => ({ name: a.name, uploaded: a.uploaded!, existing: a.existing, role: a.role ?? 'attachment' })),
   }),
   (kept) => {
     Object.assign(form, kept.form)
     removed.value = kept.removed
-    attachments.value = kept.files.map((f) => ({ key: nextKey++, name: f.name, state: 'clean' as const, uploaded: f.uploaded, existing: f.existing }))
+    attachments.value = kept.files.map((f) => ({ key: nextKey++, name: f.name, state: 'clean' as const, uploaded: f.uploaded, existing: f.existing, role: f.role ?? 'attachment' }))
   },
 )
 
@@ -132,35 +136,47 @@ onMounted(loadInitial)
 
 async function loadDraft(id: string) {
   const data = await gql<{ office_documents_by_pk: {
-    status: string; created_by: string; restricted: boolean; type_code: string; summary: string; body: string | null
+    status: string; created_by: string; restricted: boolean; type_code: string; summary: string
     recipients: string[]; recipient_tenant_ids: string[]
-    urgency: string; reply_to_id: string | null; language: string
+    urgency: string; reply_to_id: string | null; language: string; due_on: string | null
     files: { role: string; file: { id: string; filename: string } | null }[]
   } | null }>(`
     query ($id: uuid!) { office_documents_by_pk(id: $id) {
-      status created_by restricted type_code summary body recipients recipient_tenant_ids urgency reply_to_id language
-      files(where: {role: {_eq: "attachment"}}) { role file { id filename } }
+      status created_by restricted type_code summary recipients recipient_tenant_ids urgency reply_to_id language due_on
+      files(where: {role: {_in: ["main", "attachment"]}}) { role file { id filename } }
     } }`, { id })
   const doc = data.office_documents_by_pk
   if (!doc || doc.created_by !== claims.value?.userId || !['draft', 'returned'].includes(doc.status)) {
     locked.value = true
     return
   }
+  originalDue.value = doc.due_on ?? ''
   restricted.value = doc.restricted
   Object.assign(form, {
-    type_code: doc.type_code, summary: doc.summary, body: doc.body ?? '', recipients: doc.recipients.join('\n'),
+    type_code: doc.type_code, summary: doc.summary, recipients: doc.recipients.join('\n'),
     urgency: doc.urgency, reply_to_id: doc.reply_to_id ?? '', recipient_tenant_ids: [...doc.recipient_tenant_ids],
-    language: doc.language,
+    language: doc.language, due_on: doc.due_on ?? '',
   })
   attachments.value = doc.files.filter((f) => f.file).map((f) => ({
     key: nextKey++, name: f.file!.filename, state: 'clean' as const, existing: true,
+    role: f.role === 'main' ? 'main' : 'attachment',
     uploaded: { id: f.file!.id, filename: f.file!.filename } as UploadedFile,
   }))
 }
 
-function addFiles(list: FileList | null) {
+function addFiles(list: FileList | null, role: 'main' | 'attachment' = 'attachment') {
+  if (uploading.value || saving.value) return
+  if (role === 'main') {
+    if (!list?.length) return
+    if (list.length !== 1 || list[0]!.type !== 'application/pdf') {
+      notice.error(t('compose.sourcePdfOnly'))
+      return
+    }
+    // Không xóa liên kết main cũ: BE chuyển nó thành lịch sử khi gắn main mới.
+    attachments.value = attachments.value.filter((a) => a.role !== 'main')
+  }
   for (const file of Array.from(list ?? [])) {
-    const item = reactive<Attachment>({ key: nextKey++, name: file.name, state: 'uploading' })
+    const item = reactive<Attachment>({ key: nextKey++, name: file.name, role, state: 'uploading' })
     attachments.value.push(item)
     // dự thảo hạn chế: tệp phải lưu mã hóa như văn bản (CSDL chặn gắn tệp thường), và chỉ nhận PDF như màn tiếp nhận
     if (restricted.value && file.type !== 'application/pdf') {
@@ -175,6 +191,7 @@ function addFiles(list: FileList | null) {
 }
 
 function removeAttachment(a: Attachment) {
+  if (a.role === 'main') return
   if (a.existing && a.uploaded) removed.value.push(a.uploaded.id)
   attachments.value = attachments.value.filter((x) => x.key !== a.key)
 }
@@ -188,8 +205,9 @@ async function save() {
   if (uploading.value) return
   saving.value = true
   const fields = {
-    type_code: form.type_code, summary: form.summary.trim(), body: form.body.trim(), recipients: recipientList.value,
+    type_code: form.type_code, summary: form.summary.trim(), recipients: recipientList.value,
     urgency: form.urgency, reply_to_id: form.reply_to_id || null, language: form.language,
+    due_on: form.due_on || null,
     // bản dở cũ có thể còn đơn vị đã bỏ khỏi hệ thống: chỉ gửi đơn vị còn trong danh sách
     recipient_tenant_ids: restricted.value ? [] : form.recipient_tenant_ids.filter((x) => units.value.some((u) => u.id === x)),
   }
@@ -204,7 +222,7 @@ async function save() {
           delete_office_document_files(where: {document_id: {_eq: $id}, file_id: {_in: $removed}}) { affected_rows }
         }`, {
         id, set: fields, removed: removed.value,
-        files: fresh.map((a) => ({ document_id: id, file_id: a.uploaded!.id, role: 'attachment' })),
+        files: fresh.map((a) => ({ document_id: id, file_id: a.uploaded!.id, role: a.role ?? 'attachment' })),
       })
       // Hasura trả null khi dòng không còn khớp quyền sửa (vừa trình ở thẻ khác…): không có gì được lưu — quyền gắn,
       // gỡ tệp cùng điều kiện — nên không báo "Đã lưu"
@@ -215,7 +233,7 @@ async function save() {
     } else {
       const data = await gql<{ insert_office_documents_one: { id: string } }>(
         'mutation ($o: office_documents_insert_input!) { insert_office_documents_one(object: $o) { id } }',
-        { o: { ...fields, files: { data: fresh.map((a) => ({ file_id: a.uploaded!.id, role: 'attachment' })) } } },
+        { o: { ...fields, files: { data: fresh.map((a) => ({ file_id: a.uploaded!.id, role: a.role ?? 'attachment' })) } } },
       )
       id = data.insert_office_documents_one.id
     }
@@ -275,6 +293,14 @@ async function save() {
       </div>
 
       <div>
+        <label class="label" for="due_on">{{ t('receive.dueOn') }} <span class="font-normal text-stone-400">({{ t('app.optional') }})</span></label>
+        <input id="due_on" v-model="form.due_on" type="date" class="input" :min="originalDue && originalDue < today() ? originalDue : today()" max="2099-12-31"
+               :aria-invalid="tried && !!errors.due_on"
+               :aria-describedby="tried && errors.due_on ? 'due_on-error' : undefined" />
+        <p v-if="tried && errors.due_on" id="due_on-error" class="field-error">{{ errors.due_on }}</p>
+      </div>
+
+      <div>
         <label class="label" for="summary">{{ t('compose.summary') }}</label>
         <input
           id="summary" v-model="form.summary" class="input" maxlength="500" required
@@ -285,16 +311,21 @@ async function save() {
         <p v-else class="mt-1 text-[13px] text-stone-500">{{ t('compose.summaryHint') }}</p>
       </div>
 
-      <div>
-        <label class="label" for="body">{{ t('compose.body') }}</label>
-        <textarea
-          id="body" v-model="form.body" rows="12" class="input font-sans leading-relaxed"
-          required :aria-invalid="tried && !!errors.body"
-          :aria-describedby="tried && errors.body ? 'body-error' : undefined"
-        />
-        <p v-if="tried && errors.body" id="body-error" class="field-error">{{ errors.body }}</p>
-        <p v-else class="mt-1 text-[13px] text-stone-500">{{ t('compose.bodyHint') }}</p>
-      </div>
+      <section class="rounded-lg border border-stone-200 p-4" data-testid="compose-primary">
+        <label class="label" for="main-file">{{ t('compose.source') }}</label>
+        <p id="main-file-hint" class="mb-3 text-sm text-stone-600">{{ t('compose.sourceHint') }}</p>
+        <div v-if="primary" class="mb-3 break-words text-sm" data-testid="primary-filename">
+          <span>{{ primary.name }}</span>
+          <span v-if="primary.state === 'uploading'"> — {{ t('receive.scanning') }}</span>
+          <span v-else-if="primary.state === 'error'" class="field-error"> — {{ primary.message }}</span>
+          <span v-else> — {{ t('receive.clean') }}</span>
+        </div>
+        <input id="main-file" type="file" accept="application/pdf,.pdf" class="input"
+               :disabled="uploading || saving" :aria-invalid="tried && !!errors.main_file"
+               :aria-describedby="tried && errors.main_file ? 'main-file-hint main-file-error' : 'main-file-hint'"
+               @change="addFiles(($event.target as HTMLInputElement).files, 'main')" />
+        <p v-if="tried && errors.main_file" id="main-file-error" class="field-error">{{ errors.main_file }}</p>
+      </section>
 
       <div class="grid gap-4 sm:grid-cols-2">
         <div>
@@ -338,8 +369,8 @@ async function save() {
 
       <div>
         <span class="label">{{ t('compose.attachments') }} <span class="font-normal text-stone-400">({{ t('app.optional') }})</span></span>
-        <ul v-if="attachments.length" class="mb-2 divide-y divide-stone-100 rounded-md border border-stone-200 text-sm">
-          <li v-for="a in attachments" :key="a.key" class="flex items-center gap-3 px-3 py-2">
+        <ul v-if="supplementary.length" class="mb-2 divide-y divide-stone-100 rounded-md border border-stone-200 text-sm">
+          <li v-for="a in supplementary" :key="a.key" class="flex items-center gap-3 px-3 py-2">
             <span class="min-w-0 flex-1 truncate">{{ a.name }}</span>
             <span v-if="a.state === 'uploading'" class="text-xs text-stone-500">{{ t('receive.scanning') }}</span>
             <span v-else-if="a.state === 'error'" class="text-xs text-red-600">{{ a.message }}</span>
