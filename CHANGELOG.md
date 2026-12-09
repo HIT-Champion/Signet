@@ -53,6 +53,8 @@ Mỗi thay đổi một dòng, kèm số issue hoặc PR trên GitHub; chi tiế
   alertmanager ghi được silences, nflog trên tmpfs (trước đó báo `permission denied` mỗi 15 phút) (#658).
 - Văn bản đi có hạn giải quyết: người soạn đặt, đổi, bỏ tới lúc trình (không trước hôm nay); Hộp việc hiện hạn ở
   mọi bước; dự thảo quá hạn vẫn cấp số, phát hành được (#687).
+- Văn bản đi dùng PDF người soạn tải lên làm văn bản chính: trình, duyệt, phát hành đúng tệp đó (khóa theo SHA-256),
+  giữ lịch sử khi thay; bản phát hành thêm trang xác thực có mã QR rồi ký số; bỏ bản xem trước dựng từ form (#688).
 
 ## [1.6.0] - 2026-12-07
 
