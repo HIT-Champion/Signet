@@ -27,7 +27,7 @@ import re
 import sys
 import time
 import uuid
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 import httpx2
 import pytest
@@ -44,7 +44,7 @@ from svc_files import signing
 from svc_files.app import create_app
 from svc_files.config import Settings
 from svc_files.hasura import HasuraClient
-from svc_files.render import Letter, render_pdf
+from svc_files.render import issued_pdf
 from svc_files.sealed import Vault, VaultError
 from svc_files.signing import (
     DocumentSigner, SignatureRecord, SigningError, SigningUnavailable, key_name, signer_cn, verify_pdf,
@@ -280,21 +280,21 @@ def events(records: list[tuple[int, dict]], name: str) -> list[dict]:
 # --- /internal/issue ký trước khi băm ------------------------------------------------------------------------------
 
 
-@pytest.fixture
-def rendered(monkeypatch):
-    """Thay WeasyPrint bằng PDF một trang (pypdf), ghi lại văn bản được dựng."""
-    seen: list[Letter] = []
-
-    def fake(letter: Letter) -> bytes:
-        seen.append(letter)
-        return one_page_pdf()
-
-    monkeypatch.setattr("svc_files.office.api.render_pdf", fake)
-    return seen
+SOURCE = one_page_pdf()      # văn bản chính đã duyệt của mọi văn bản phát hành ở đây
 
 
 @pytest.fixture
-def sclient(settings, scanner, store, verifier, hasura, meili, vault, signer, rendered):
+def letter(hasura, store):
+    """Văn bản đi đã duyệt, cấp số, có văn bản chính SOURCE."""
+    def make(**cols) -> str:
+        doc = hasura.add_letter(TENANT_A, **cols)
+        hasura.add_main(store, doc, SOURCE)
+        return doc
+    return make
+
+
+@pytest.fixture
+def sclient(settings, scanner, store, verifier, hasura, meili, vault, signer):
     app = create_app(settings, scanner=scanner, store=store, verifier=verifier, hasura=hasura, meili=meili,
                      vault=vault, signer=signer)
     with TestClient(app) as c:
@@ -303,15 +303,16 @@ def sclient(settings, scanner, store, verifier, hasura, meili, vault, signer, re
 
 def issue(client, make_token, doc_id, tenant=TENANT_A):
     token = make_token(azp="svc-workflow", tenant=None)
-    return client.post("/internal/issue", headers={"Authorization": f"Bearer {token}"},
-                       json={"tenant_id": str(tenant), "document_id": doc_id, "actor_id": "u-van-thu"})
+    return client.post("/internal/issue", headers={"Authorization": f"Bearer {token}"}, json={
+        "tenant_id": str(tenant), "document_id": doc_id, "actor_id": "u-van-thu",
+        "main_sha256": hashlib.sha256(SOURCE).hexdigest()})
 
 
-def test_issue_signs_before_hashing(sclient, hasura, store, scanner, bao, pki, make_token, levels):
-    r = issue(sclient, make_token, hasura.add_letter(TENANT_A))
+def test_issue_signs_before_hashing(sclient, hasura, store, scanner, bao, pki, letter, make_token, levels):
+    r = issue(sclient, make_token, letter())
     assert r.status_code == 201
     out = r.json()
-    (stored,) = store.objects.values()
+    *_, stored = store.objects.values()   # sau văn bản chính
     pdf = stored["data"]
     row = hasura.files[uuid.UUID(out["file_id"])]
     # băm trả svc-workflow = băm byte đã lưu = băm ghi CSDL = băm tệp trạm quét nhận — đều là bản đã ký
@@ -339,9 +340,9 @@ def test_issue_signs_before_hashing(sclient, hasura, store, scanner, bao, pki, m
     assert "họp giao ban" not in json.dumps([e for _, e in levels], ensure_ascii=False)
 
 
-def test_pdf_signature_metadata(sclient, hasura, store, make_token):
-    issue(sclient, make_token, hasura.add_letter(TENANT_A))
-    (stored,) = store.objects.values()
+def test_pdf_signature_metadata(sclient, hasura, store, letter, make_token):
+    issue(sclient, make_token, letter())
+    *_, stored = store.objects.values()   # sau văn bản chính
     sig = PdfReader(io.BytesIO(stored["data"])).trailer["/Root"]["/AcroForm"]["/Fields"][0]
     value = sig["/V"]
     assert sig["/T"] == signing.FIELD and value["/SubFilter"] == "/ETSI.CAdES.detached"
@@ -352,8 +353,8 @@ def test_pdf_signature_metadata(sclient, hasura, store, make_token):
     assert sig.get("/Rect") in (None, [0, 0, 0, 0])     # ô ký ẩn
 
 
-def test_restricted_documents_are_not_signed(sclient, hasura, store, vault, bao, make_token):
-    r = issue(sclient, make_token, hasura.add_letter(TENANT_A, restricted=True))
+def test_restricted_documents_are_not_signed(sclient, hasura, store, vault, bao, letter, make_token):
+    r = issue(sclient, make_token, letter(restricted=True))
     assert r.status_code == 201
     row = hasura.files[uuid.UUID(r.json()["file_id"])]
     assert row["signature"] is None and row["wrapped_dek"] in vault.keys
@@ -361,35 +362,36 @@ def test_restricted_documents_are_not_signed(sclient, hasura, store, vault, bao,
 
 
 def test_vault_without_pki_issues_unsigned_then_retries_after_five_minutes(
-        settings, scanner, store, verifier, hasura, meili, vault, signer, bao, clock, rendered, make_token, levels):
+        settings, scanner, store, verifier, hasura, meili, vault, signer, bao, clock, letter, make_token, levels):
     bao.pki_missing = True
     app = create_app(settings, scanner=scanner, store=store, verifier=verifier, hasura=hasura, meili=meili,
                      vault=vault, signer=signer)
     with TestClient(app) as client:
-        first = issue(client, make_token, hasura.add_letter(TENANT_A))
+        first = issue(client, make_token, letter())
         assert first.status_code == 201 and hasura.files[uuid.UUID(first.json()["file_id"])]["signature"] is None
         assert signer.state == "off:no_pki"
         (disabled,) = events(levels, "office.signing.disabled")     # một lần cho một lượt dò
         assert disabled["reason"] == "no_pki"
         bao.pki_missing = False
         clock.t += 299
-        assert issue(client, make_token, hasura.add_letter(TENANT_A)).status_code == 201
+        assert issue(client, make_token, letter()).status_code == 201
         assert bao.count("GET", "/v1/pki/ca/pem") == 1             # chưa tới hạn dò lại
         clock.t += 2
-        third = issue(client, make_token, hasura.add_letter(TENANT_A))
+        third = issue(client, make_token, letter())
         assert third.status_code == 201 and signer.state == "ready"
         assert hasura.files[uuid.UUID(third.json()["file_id"])]["signature"] is not None
-    assert [f["signature"] is not None for f in hasura.files.values()] == [False, False, True]
+    issued = [f for f in hasura.files.values() if f["created_by"] == "u-van-thu"]      # bỏ văn bản chính
+    assert [f["signature"] is not None for f in issued] == [False, False, True]
     assert not [c for c in bao.calls[:2] if "/transit/" in c[1]]
 
 
-def test_policy_without_signing_rights_issues_unsigned(sclient, hasura, store, bao, pki, make_token, levels):
+def test_policy_without_signing_rights_issues_unsigned(sclient, hasura, store, bao, pki, letter, make_token, levels):
     bao.forbidden = True
-    r = issue(sclient, make_token, hasura.add_letter(TENANT_A))
+    r = issue(sclient, make_token, letter())
     assert r.status_code == 201
-    (stored,) = store.objects.values()
+    *_, stored = store.objects.values()   # sau văn bản chính
     assert hasura.files[uuid.UUID(r.json()["file_id"])]["signature"] is None
-    assert stored["data"] == one_page_pdf()        # đúng bản dựng, không có lớp ký dở
+    assert len(PdfReader(io.BytesIO(stored["data"])).pages) == 2      # bản dẫn xuất, không có lớp ký dở
     assert asyncio.run(verify_pdf(stored["data"], pki.pem)).status == "unsigned"
     assert [e["reason"] for e in events(levels, "office.signing.disabled")] == ["forbidden"]
     assert events(levels, "office.document.sign_failed")
@@ -397,7 +399,7 @@ def test_policy_without_signing_rights_issues_unsigned(sclient, hasura, store, b
 
 @pytest.mark.parametrize("when", ["probe", "sign"])
 def test_vault_not_answering_is_503_and_stores_nothing(
-        settings, scanner, store, verifier, hasura, meili, vault, signer, bao, rendered, make_token, levels, when):
+        settings, scanner, store, verifier, hasura, meili, vault, signer, bao, letter, make_token, levels, when):
     if when == "probe":
         bao.down = True             # cả pki/ca/pem cũng không trả lời
     else:
@@ -405,13 +407,14 @@ def test_vault_not_answering_is_503_and_stores_nothing(
     app = create_app(settings, scanner=scanner, store=store, verifier=verifier, hasura=hasura, meili=meili,
                      vault=vault, signer=signer)
     with TestClient(app) as client:
-        r = issue(client, make_token, hasura.add_letter(TENANT_A))
+        r = issue(client, make_token, letter())
     assert r.status_code == 503 and r.json()["detail"]["code"] == "signing_unavailable"
-    assert not store.objects and not hasura.files and not scanner.scanned
+    assert len(store.objects) == 1 and len(hasura.files) == 1 and not scanner.scanned      # chỉ văn bản chính
     assert any(level == logging.ERROR for level, e in levels if e["event"] == "office.document.sign_failed")
 
 
-def test_pyhanko_failure_issues_unsigned_and_logs_an_error(sclient, hasura, store, monkeypatch, levels, make_token):
+def test_pyhanko_failure_issues_unsigned_and_logs_an_error(sclient, hasura, store, monkeypatch, levels, letter,
+                                                           make_token):
     class Boom:
         def __init__(self, *a, **kw) -> None:
             pass
@@ -420,30 +423,31 @@ def test_pyhanko_failure_issues_unsigned_and_logs_an_error(sclient, hasura, stor
             raise ValueError("PDF lạ")
 
     monkeypatch.setattr("pyhanko.sign.signers.PdfSigner", Boom)
-    r = issue(sclient, make_token, hasura.add_letter(TENANT_A))
+    r = issue(sclient, make_token, letter())
     assert r.status_code == 201 and hasura.files[uuid.UUID(r.json()["file_id"])]["signature"] is None
     (failed,) = [(level, e) for level, e in levels if e["event"] == "office.document.sign_failed"]
     assert failed[0] == logging.ERROR and "PDF lạ" in failed[1]["error"]
     assert events(levels, "office.document.rendered")[0]["signed"] is False
 
 
-def test_unexpected_error_while_signing_issues_unsigned(sclient, hasura, store, monkeypatch, levels, make_token):
+def test_unexpected_error_while_signing_issues_unsigned(sclient, hasura, store, monkeypatch, levels, letter,
+                                                       make_token):
     async def boom(*a, **kw):
         raise RuntimeError("lỗi lạ")
 
     monkeypatch.setattr(signing, "verify_pdf", boom)    # vd két trả dữ liệu lạ, nạp thư viện lỗi: không được 500
-    r = issue(sclient, make_token, hasura.add_letter(TENANT_A))
+    r = issue(sclient, make_token, letter())
     assert r.status_code == 201 and hasura.files[uuid.UUID(r.json()["file_id"])]["signature"] is None
-    (stored,) = store.objects.values()
-    assert stored["data"] == one_page_pdf()
+    *_, stored = store.objects.values()   # sau văn bản chính
+    assert b"/ByteRange" not in stored["data"]         # bản dẫn xuất chưa ký
     assert "RuntimeError: lỗi lạ" in events(levels, "office.document.sign_failed")[0]["error"]
 
 
-def test_half_built_pki_turns_signing_off_instead_of_failing_every_issue(sclient, hasura, bao, signer, make_token,
-                                                                         levels):
+def test_half_built_pki_turns_signing_off_instead_of_failing_every_issue(sclient, hasura, bao, signer, letter,
+                                                                         make_token, levels):
     bao.no_role = True              # setup_pki tạo được CA rồi lỗi khi ghi role: pki/ca/pem có, pki/sign trả 400
     for _ in range(2):
-        r = issue(sclient, make_token, hasura.add_letter(TENANT_A))
+        r = issue(sclient, make_token, letter())
         assert r.status_code == 201 and hasura.files[uuid.UUID(r.json()["file_id"])]["signature"] is None
     assert signer.state == "off:no_pki"
     assert bao.count("POST", r"/v1/pki/sign/.*") == 1      # lần hai không gọi két, đợi RETRY_OFF_S
@@ -451,26 +455,27 @@ def test_half_built_pki_turns_signing_off_instead_of_failing_every_issue(sclient
 
 
 @pytest.mark.parametrize("switch", ["bad_request", "wrong_key", "bad_signature"])
-def test_vault_errors_and_wrong_certificates_issue_unsigned(sclient, hasura, store, bao, make_token, levels, switch):
+def test_vault_errors_and_wrong_certificates_issue_unsigned(sclient, hasura, store, bao, letter, make_token, levels,
+                                                            switch):
     setattr(bao, switch, True)
-    r = issue(sclient, make_token, hasura.add_letter(TENANT_A))
+    r = issue(sclient, make_token, letter())
     assert r.status_code == 201 and hasura.files[uuid.UUID(r.json()["file_id"])]["signature"] is None
-    (stored,) = store.objects.values()
-    assert stored["data"] == one_page_pdf()       # không lưu bản ký hỏng
+    *_, stored = store.objects.values()   # sau văn bản chính
+    assert b"/ByteRange" not in stored["data"]       # không lưu bản ký hỏng
     if switch == "wrong_key":       # chứng thư không mang khóa của transit: không gắn vào khóa
         assert bao.count("POST", r"/v1/transit/keys/.*/set-certificate") == 0
     if switch == "bad_signature":   # tự kiểm sau khi ký bắt được
         assert "tự kiểm chữ ký không đạt: broken" in events(levels, "office.document.sign_failed")[0]["error"]
 
 
-def test_signing_disabled_by_config(settings, scanner, store, verifier, hasura, meili, vault, signer, bao, rendered,
+def test_signing_disabled_by_config(settings, scanner, store, verifier, hasura, meili, vault, signer, bao, letter,
                                     make_token):
     off = Settings.from_env({**_env(settings), "MOC_SIGN_ENABLED": "false"})
     app = create_app(off, scanner=scanner, store=store, verifier=verifier, hasura=hasura, meili=meili, vault=vault,
                      signer=signer)
     assert app.state.signer is None
     with TestClient(app) as client:
-        r = issue(client, make_token, hasura.add_letter(TENANT_A))
+        r = issue(client, make_token, letter())
     assert r.status_code == 201 and hasura.files[uuid.UUID(r.json()["file_id"])]["signature"] is None
     assert not bao.calls
 
@@ -544,16 +549,15 @@ def test_rename_rotates_the_key_and_old_signatures_still_verify(signer, bao, clo
 
 
 def test_signing_with_weasyprint_pdf(signer, pki):
-    """pyHanko ký được đúng PDF WeasyPrint dựng (xref stream, đối tượng nén); đo thời gian ký + tự kiểm."""
+    """pyHanko ký được đúng bản phát hành (pypdf ghép trang WeasyPrint); đo thời gian ký + tự kiểm."""
     try:
         import weasyprint  # noqa: F401
     except OSError:
         pytest.skip("máy này thiếu thư viện Pango của WeasyPrint (image svc-files có sẵn)")
-    pdf = render_pdf(Letter(
-        org_name="Khoa Công nghệ thông tin", org_code="CNTT", type_code="TB", type_name="Thông báo", in_symbol=True,
-        summary="Về việc họp giao ban", body="Đoạn một.\nĐoạn hai.", recipients=["Các bộ môn"], dept_code="ĐT",
-        parent_name="Trường Đại học Thử", place_name="Hà Nội", symbol="05/TB-CNTT", issued_on=date(2026, 10, 19),
-        verify_code="ABCDE23456", verify_url="https://moc.example/xac-thuc/ABCDE23456"))
+    pdf = issued_pdf(SOURCE, symbol="05/TB-CNTT", issued_on="2026-10-19", verify_code="ABCDE23456",
+                     verify_url="https://moc.example/xac-thuc/ABCDE23456", org_name="Khoa Công nghệ thông tin",
+                     parent_name="Trường Đại học Thử", signer_name="Phạm Minh Đức",
+                     source_sha256=hashlib.sha256(SOURCE).hexdigest())
     runs = 5
 
     async def scenario() -> list[float]:

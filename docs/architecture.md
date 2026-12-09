@@ -358,7 +358,7 @@ F4.7 (#121) — tự chẩn đoán mức trưởng thành H-P-D-I cho lãnh đ�
 | [H] Quản trị tri thức (wiki) | Tùy chọn (profile `wiki`, tắt mặc định) | DokuWiki ở `/wiki/`: mỗi đơn vị một không gian riêng, đăng nhập Keycloak (#367); trợ lý hỏi đáp trên kho văn bản của Văn phòng điện tử (F4.2). Chưa có không gian chung cả trường, trang wiki không vào tìm kiếm của Văn phòng | `docs/van-hanh.md` mục Wiki nội bộ; `ROADMAP.md` giai đoạn 1, 4 |
 | [H] Chat nội bộ | **Chưa có** | Chuông thông báo (Centrifugo, F2.5), email, webhook tới Mattermost, Slack, ntfy, SMS, Zalo — một chiều, tắt mặc định. Chat Matrix đăng nhập Keycloak (#368) để sau khi nộp | `ROADMAP.md` giai đoạn 1; `muc-hoan-thien.md` §3, cụm ⑦ |
 | [H] Cổng nội bộ | Một phần | Các ứng dụng chung một phiên SSO, cùng tên miền sau APISIX; trang Ứng dụng (`/ung-dung`) của Văn phòng mở các ứng dụng khác, các ứng dụng kia có liên kết về Văn phòng; chưa có trang cổng riêng | `ROADMAP.md` giai đoạn 1 |
-| [P] Biểu mẫu low-code | Một phần | Tạo bảng trong Studio là có form: trang `/sinh` dựng ô theo kiểu cột, nhãn hai thứ tiếng lấy từ chú thích của bảng, cột (F1.11, #303); form của ứng dụng cắm bằng manifest khai bằng JSON Schema, trang tự dựng form (Đơn nghỉ phép, #312); form của Văn phòng viết trong mã theo JSON Schema dùng chung, dựng từ schema để sau khi nộp cùng việc tách Văn phòng khỏi lõi (#324); khuôn văn bản đi viết trong `svc_files/render.py`; trang Dựng form (`/ung-dung/dung-form`, #403) cho quản trị đơn vị khai trường, xem trước, tải tệp JSON Schema cho ứng dụng cắm | `ROADMAP.md` giai đoạn 2 |
+| [P] Biểu mẫu low-code | Một phần | Tạo bảng trong Studio là có form: trang `/sinh` dựng ô theo kiểu cột, nhãn hai thứ tiếng lấy từ chú thích của bảng, cột (F1.11, #303); form của ứng dụng cắm bằng manifest khai bằng JSON Schema, trang tự dựng form (Đơn nghỉ phép, #312); form của Văn phòng viết trong mã theo JSON Schema dùng chung, dựng từ schema để sau khi nộp cùng việc tách Văn phòng khỏi lõi (#324); trang Dựng form (`/ung-dung/dung-form`, #403) cho quản trị đơn vị khai trường, xem trước, tải tệp JSON Schema cho ứng dụng cắm | `ROADMAP.md` giai đoạn 2 |
 | [P] Tự động hóa, kịch bản serverless (⑤) | Một phần (profile `tu-dong`, tắt mặc định) | Node-RED ở `/tu-dong/` cho người vận hành nền tảng: đăng nhập Keycloak, chỉ vai trò `operator`, flow tới lõi qua APISIX bằng robot của đơn vị, hai flow mẫu (#366); chưa có webhook, bước BPMN gọi flow; vòng nền của lõi vẫn viết cứng trong `svc-files`, `svc-workflow` | `muc-hoan-thien.md` §3; `van-hanh.md` mục Tự động hóa bằng Node-RED |
 | [P] Trục streaming sự kiện (⑥) | Một phần | Luồng `core.app_events` (đến, vào sổ, phát hành; không văn bản hạn chế) qua Hasura Event Triggers tới ứng dụng cài bằng `moc app install`; chưa phải broker: không phát lại, không bảo đảm thứ tự. Bảng sự kiện, hộp thư đi trong PostgreSQL (QĐ-008); Centrifugo chỉ đẩy tới trình duyệt | `muc-hoan-thien.md` §3, [`them-ung-dung.md`](them-ung-dung.md) mục 1 |
 | [D] Thu thập, làm sạch, đồng bộ sang kho phân tích | **Chưa có** | Chặn dữ liệu bẩn ngay ở điểm nhập (Poka-yoke ba lớp); dashboard đọc thẳng view trên CSDL nghiệp vụ | `ROADMAP.md` giai đoạn 3 |
@@ -424,7 +424,7 @@ flowchart TB
   CN -->|"/v1/graphql"| PERS
   OFF -->|"/api/status"| SFL
   OFF -->|"/api/files, /api/search,<br/>/api/documents/ask"| SFN
-  OFF -->|"/api/registers/*, /api/verify,<br/>xem trước, đọc văn bản đến"| SFV
+  OFF -->|"/api/registers/*, /api/verify,<br/>đọc văn bản đến"| SFV
   OFF -->|"6 Actions qua Hasura"| WFV
   OFF -->|"myChannels, setMyChannel qua Hasura"| WFN
   OFF -->|"/v1/graphql"| OFFICE
@@ -471,7 +471,7 @@ hiện tại. Nhóm của mọi mô-đun theo mã hiện tại nằm ở `NHOM` 
 |---|---|---|---|---|
 | Lõi | 14 mô-đun và khung của `imports/runner.py`, khoảng 3 430 dòng | 3 mô-đun, khoảng 840 dòng | 1: `/api/status` | 6 bảng `core`, chuỗi băm sổ kiểm toán |
 | Dáng nghiệp vụ | 19 mô-đun, khoảng 5 760 dòng | 5 mô-đun, khoảng 1 290 dòng | 8: `/api/files` (2), `/api/search`, `/api/documents/ask`, `/api/imports*` (4) | 6 bảng và một hàm của `core`; metadata `core_*.yaml` |
-| Văn phòng | 10 mô-đun và `IncomingHandler`, khoảng 3 320 dòng | 8 mô-đun và 2 tệp BPMN, khoảng 2 760 dòng | 7: `/api/verify` (2), `/api/registers/*` (2), nộp lưu, xem trước, đọc văn bản đến; cả 3 route nội bộ | schema `office`, `actions.*` |
+| Văn phòng | 10 mô-đun và `IncomingHandler`, khoảng 3 320 dòng | 8 mô-đun và 2 tệp BPMN, khoảng 2 760 dòng | 6: `/api/verify` (2), `/api/registers/*` (2), nộp lưu, đọc văn bản đến; cả 3 route nội bộ | schema `office`, `actions.*` |
 | Trộn | `app.py`, `config.py`, khoảng 1 800 dòng | `app.py`, `config.py`, khoảng 580 dòng | — | — |
 
 Đếm bằng `wc -l` (gồm header giấy phép và chú thích) trên `9147e0f`, để thấy độ lớn: `svc-files` 14 403 dòng Python,
@@ -507,7 +507,7 @@ hiện tại. Nhóm của mọi mô-đun theo mã hiện tại nằm ở `NHOM` 
 | `signing.py` | Dáng nghiệp vụ | Ký PAdES bằng khóa của đơn vị trong két; sự kiện nhật ký `office.signing.*`; chỉ `/internal/issue` gọi |
 | `sinh_print.py`, route `GET /api/sinh/{bang}/{id}/pdf` | Dáng nghiệp vụ | In một dòng của bảng sinh theo mẫu văn bản thuần ở `sinh.mau_in` (#586); dòng và mẫu lấy qua PostgREST bằng token người gọi nên RLS lọc đơn vị. Khung A4 theo NĐ 30 (quốc hiệu, tiêu ngữ, ngày) là phần dáng văn thư |
 | `lineage.py` | Dáng nghiệp vụ | Dựng sự kiện OpenLineage, ghi `core.lineage_events`; tên job `moc.case_file.archive` và cột các bảng Parquet của Văn phòng viết trong mã |
-| `render.py`, route `POST /internal/issue`, `GET /api/documents/{document_id}/preview` | Văn phòng | PDF văn bản đi theo thể thức NĐ 30/2020 (WeasyPrint), mã QR, mã tra cứu |
+| `render.py`, route `POST /internal/issue` | Văn phòng | Bản phát hành dẫn xuất từ PDF văn bản chính người soạn tải lên: giữ nguyên các trang, nối trang xác thực có số, ngày, mã QR, SHA-256 (WeasyPrint) |
 | route `GET /api/verify`, `GET /api/verify/{code}` (router `verify` của `office/api.py`) | Văn phòng | Chỉ đọc `office.issued_documents`; mã tra cứu do `/internal/issue` và `office_number_outgoing` sinh. README gọi đây là con dấu "kiểm chứng được từ bên ngoài" của lõi, nhưng gỡ Văn phòng thì route không còn gì để trả |
 | `registers.py`, route `/api/registers/*` | Văn phòng | Sổ đăng ký văn bản đến, đi theo Phụ lục IV NĐ 30/2020; `office.registers`, `office.documents` |
 | `dispatch.py`, route `POST /internal/dispatch-file` | Văn phòng | Chép bản phát hành sang kho của đơn vị nhận; `office.dispatches`, hàm `office.deliver_dispatch` |

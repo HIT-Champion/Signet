@@ -46,6 +46,7 @@ NEW = "33333333-3333-4333-8333-333333333333"
 RECEIVED_BY_HAND = "44444444-4444-4444-8444-444444444444"  # văn bản đến bên nhận đã tiếp nhận tay trước liên thông
 LONG_AGO = datetime(2000, 1, 1, tzinfo=UTC)  # next_attempt_at = now() lúc trigger tạo dòng: đến hạn ngay
 SCHEMAS = Path(__file__).resolve().parents[3] / "schemas"   # schemas/ ở gốc repo, dùng chung với giao diện
+MAIN = {"file_id": "f-main", "version": 1, "sha256": "cd" * 32}   # văn bản chính (PDF) của văn bản đi OUT
 
 
 def actor(role: str, user: str = "u-1", tenant: uuid.UUID = TENANT, dept: uuid.UUID | None = None) -> Actor:
@@ -200,9 +201,13 @@ class FakeHasura:
     outgoing: dict[str, Any] = field(default_factory=lambda: {
         "id": OUT, "direction": "out", "status": "draft", "created_by": "u-staff-dt", "department_id": str(DEPT_DT),
         "signer_id": None, "process_id": None, "urgency": "normal", "summary": "Thông báo lịch họp giao ban",
-        "body": "Khoa thông báo lịch họp.", "recipients": ["Các bộ môn"], "register_number": None, "symbol": None,
-        "verify_code": None,
+        "recipients": ["Các bộ môn"], "register_number": None, "symbol": None, "verify_code": None,
     })
+    # văn bản chính của OUT như Hasura trả (bytea "\x<hex>"); sự kiện có từ trước (lần trình, lần ký duyệt) ghi đúng nó
+    main: dict[str, Any] | None = field(default_factory=lambda: {
+        "version": MAIN["version"], "file": {"id": MAIN["file_id"], "sha256": "\\x" + MAIN["sha256"]}})
+    past_events: list[dict[str, Any]] = field(default_factory=lambda: [
+        {"kind": f"office.document.{kind}", "data": {"main": dict(MAIN)}} for kind in ("submitted", "approved")])
     numbered: list[dict[str, Any]] = field(default_factory=list)
     writes: list[tuple[str, dict[str, Any], Actor]] = field(default_factory=list)
     notifications: list[dict[str, Any]] = field(default_factory=list)
@@ -452,6 +457,11 @@ class FakeHasura:
             return {"office_register_incoming": [{**self.document, "register_number": 7}]}
         if op == "Outgoing":
             return {"office_documents_by_pk": self.outgoing if actor.tenant_id == TENANT else None}
+        if op == "MainFile":    # sự kiện gần nhất trong kinds: có từ trước, rồi các lần đã ghi
+            events = self.past_events + [w[1]["event"] for w in self.writes if w[1].get("event")]
+            last = [e for e in events if e["kind"] in variables["kinds"]][-1:]
+            return {"office_document_files": [self.main] if self.main else [],
+                    "office_document_events": [{"data": e["data"]} for e in last]}
         if op == "NumberOutgoing":
             self.numbered.append(variables)
             code = self.outgoing["verify_code"] or variables["code"]
@@ -626,10 +636,13 @@ class FakeHasura:
 
 @dataclass
 class FakeFiles:
-    """svc-files giả: dựng PDF phát hành, chép bản phát hành sang đơn vị nhận (liên thông)."""
+    """svc-files giả: kiểm văn bản chính lúc trình, dựng PDF phát hành, chép bản phát hành sang đơn vị nhận."""
 
-    calls: list[tuple[str, str]] = field(default_factory=list)
+    calls: list[tuple[str, str, str]] = field(default_factory=list)  # phát hành: người gọi, văn bản, main_sha256
     down: bool = False
+    issue_error: FilesError | None = None   # svc-files từ chối dựng bản phát hành (no_main, main_changed…)
+    main_checks: list[str] = field(default_factory=list)  # tệp văn bản chính đã kiểm lúc trình
+    main_error: FilesError | None = None
     copied: set[str] = field(default_factory=set)   # dùng chung với FakeHasura.copied (core.files bên nhận)
     dispatched: list[str] = field(default_factory=list)  # lần chép thành công
     dispatch_tries: int = 0
@@ -675,11 +688,20 @@ class FakeFiles:
         self.dispatched.append(dispatch_id)
         return {"file_id": f"copy-{dispatch_id}", "sha256": "ab" * 32, "size_bytes": 4321}
 
-    async def issue(self, actor: Actor, document_id: str) -> dict[str, Any]:
+    async def main_pdf(self, actor: Actor, file_id: str) -> dict[str, Any]:
+        self.main_checks.append(file_id)
+        if self.main_error is not None:
+            raise self.main_error
+        return {"file_id": file_id, "pages": 2, "sha256": MAIN["sha256"]}
+
+    async def issue(self, actor: Actor, document_id: str, main_sha256: str) -> dict[str, Any]:
         if self.down:
             raise FilesError("svc-files trả 503", 503)
-        self.calls.append((actor.user_id, document_id))
-        return {"file_id": f"f-{len(self.calls)}", "sha256": "ab" * 32, "size_bytes": 4321}
+        if self.issue_error is not None:
+            raise self.issue_error
+        self.calls.append((actor.user_id, document_id, main_sha256))
+        return {"file_id": f"f-{len(self.calls)}", "sha256": "ab" * 32, "size_bytes": 4321,
+                "source": {**MAIN, "sha256": main_sha256}}
 
     async def aclose(self) -> None: ...
 

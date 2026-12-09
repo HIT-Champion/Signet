@@ -14,11 +14,13 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-"""Văn bản đi: nội dung dự thảo, cấp số đi (office.number_outgoing), phát hành và khung nhìn của cổng xác thực."""
+"""Văn bản đi: nội dung dự thảo, văn bản chính (PDF), cấp số đi (office.number_outgoing), phát hành và khung nhìn
+của cổng xác thực."""
 
 from __future__ import annotations
 
 import hashlib
+import pathlib
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta
@@ -26,7 +28,8 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from conftest import ADMIN_SECRET, INSERT_DOC, GraphQLError, Service, SQLError, gql_raw, outgoing, received, sql
+from conftest import (ADMIN_SECRET, INSERT_DOC, GraphQLError, Service, SQLError, gql_raw, insert_file, outgoing,
+                      received, sql)
 
 NUMBER = """
 mutation ($id: uuid!, $code: String!) {
@@ -48,6 +51,11 @@ query ($where: office_issued_documents_bool_exp!) {
   office_issued_documents(where: $where) {
     verify_code content_sha256 symbol issued_on type_code type_name issuer_name parent_name summary status
   }
+}"""
+
+ATTACH = """
+mutation ($o: office_document_files_insert_input!) {
+  insert_office_document_files_one(object: $o) { file_id role version }
 }"""
 
 BODY = "Khoa thông báo lịch họp giao ban tháng 11.\n\nĐề nghị các bộ môn cử đại diện tham dự đầy đủ."
@@ -203,6 +211,90 @@ def test_incoming_documents_have_no_body(world):
         sql(f"insert into office.documents (tenant_id, direction, status, type_code, symbol, issuer_name, issued_on, "
             f"summary, body, created_by) values ('{world.tenant_a}', 'in', 'received', 'CV', '1/Y', 'UBND', "
             f"'2026-10-15', 'Văn bản đến có nội dung', 'x', 'thu')")
+
+
+def put_main(user, doc_id: str, file_id: str) -> dict:
+    """Lưu, thay văn bản chính như giao diện: chỉ chèn `main`, không gỡ bản cũ."""
+    return user.gql(ATTACH, {"o": {"document_id": doc_id, "file_id": file_id, "role": "main"}})[
+        "insert_office_document_files_one"]
+
+
+def files_of(doc_id: str) -> list[list[str]]:
+    return sql(f"select file_id, role, version from office.document_files where document_id = '{doc_id}' "
+               f"order by version, role")
+
+
+def set_status(world, doc_id: str, status: str) -> None:
+    world.service_a.gql("mutation ($id: uuid!, $s: String!) { update_office_documents_by_pk(pk_columns: {id: $id}, "
+                        "_set: {status: $s}) { id } }", {"id": doc_id, "s": status})
+
+
+def test_replacing_the_main_pdf_keeps_the_old_one_as_draft(world):
+    doc = draft(world, 9331)
+    first, second, third = (insert_file(world.service_a, world.staff_a1, f"du-thao-{i}.pdf") for i in range(3))
+    assert put_main(world.staff_a1, doc, first) == {"file_id": first, "role": "main", "version": 1}
+    assert put_main(world.staff_a1, doc, second) == {"file_id": second, "role": "main", "version": 2}
+    assert files_of(doc) == [[first, "draft", "1"], [second, "main", "2"]]
+    set_status(world, doc, "returned")                   # bị trả lại: thay tiếp được, phiên bản nối tiếp
+    assert put_main(world.staff_a1, doc, third)["version"] == 3
+    assert files_of(doc) == [[first, "draft", "1"], [second, "draft", "2"], [third, "main", "3"]]
+
+
+def test_main_must_be_a_pdf(world):
+    doc = draft(world, 9332)
+    pdf = insert_file(world.service_a, world.staff_a1)
+    put_main(world.staff_a1, doc, pdf)
+    word = insert_file(world.service_a, world.staff_a1, "du-thao.docx",
+                       mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document")
+    with pytest.raises(GraphQLError, match="document_files_out_main"):
+        put_main(world.staff_a1, doc, word)
+    assert files_of(doc) == [[pdf, "main", "1"]]         # bản cũ không bị đổi thành draft
+    world.staff_a1.gql(ATTACH, {"o": {"document_id": doc, "file_id": word, "role": "attachment"}})   # tệp kèm thì được
+
+
+def test_main_is_fixed_once_submitted(world):
+    doc = draft(world, 9333)
+    pdf, late = insert_file(world.service_a, world.staff_a1), insert_file(world.service_a, world.staff_a1)
+    put_main(world.staff_a1, doc, pdf)
+    set_status(world, doc, "in_review")
+    with pytest.raises(GraphQLError):
+        put_main(world.staff_a1, doc, late)
+    with pytest.raises(GraphQLError, match="document_files_out_main"):     # cả vai trò service: trigger chặn
+        world.service_a.gql(ATTACH, {"o": {"document_id": doc, "file_id": late, "role": "main",
+                                           "added_by": world.staff_a1.sub}})
+    assert files_of(doc) == [[pdf, "main", "1"]]
+
+
+def test_staff_cannot_delete_main_or_attach_a_draft(world):
+    doc = draft(world, 9334)
+    pdf, extra = insert_file(world.service_a, world.staff_a1), insert_file(world.service_a, world.staff_a1)
+    put_main(world.staff_a1, doc, pdf)
+    world.staff_a1.gql(ATTACH, {"o": {"document_id": doc, "file_id": extra, "role": "attachment"}})
+    gone = world.staff_a1.gql("mutation ($d: uuid!) { delete_office_document_files(where: {document_id: {_eq: $d}}) "
+                              "{ affected_rows } }", {"d": doc})
+    assert gone["delete_office_document_files"]["affected_rows"] == 1        # chỉ tệp kèm
+    assert files_of(doc) == [[pdf, "main", "1"]]
+    with pytest.raises(GraphQLError, match="check constraint|permission"):
+        world.staff_a1.gql(ATTACH, {"o": {"document_id": doc, "file_id": extra, "role": "draft"}})
+
+
+MAIN_PDF_MIGRATION = (pathlib.Path(__file__).resolve().parents[2]
+                      / "db/migrations/default/1792281605900_outgoing_main_pdf/up.sql")
+
+
+def test_migration_turns_old_drafts_of_editable_documents_into_attachments(world):
+    """Trước đây `draft` là tệp người soạn tự gắn: migration đổi thành `attachment`, trừ văn bản đã trình."""
+    editable, submitted = draft(world, 9335), draft(world, 9336)
+    set_status(world, submitted, "in_review")
+    old = {doc: insert_file(world.service_a, world.staff_a1, "du-thao.pdf") for doc in (editable, submitted)}
+    for doc, file_id in old.items():
+        sql(f"insert into office.document_files (tenant_id, document_id, file_id, role, added_by) "
+            f"select tenant_id, id, '{file_id}', 'draft', 'kiem-thu' from office.documents where id = '{doc}'")
+    # chạy đúng câu UPDATE của migration, giới hạn vào hai văn bản của test để không đụng dữ liệu test khác
+    update = MAIN_PDF_MIGRATION.read_text().split("update office.document_files f", 1)[1].split(";", 1)[0]
+    sql(f"update office.document_files f{update} and f.document_id in ('{editable}', '{submitted}')")
+    assert files_of(editable) == [[old[editable], "attachment", "1"]]
+    assert files_of(submitted) == [[old[submitted], "draft", "1"]]
 
 
 def test_numbers_are_consecutive_and_symbols_follow_decree_30(world):

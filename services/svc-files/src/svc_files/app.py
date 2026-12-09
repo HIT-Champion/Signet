@@ -23,9 +23,9 @@ token người dùng xem họ có được xem tệp không, rồi mới đọc 
 Hasura lọc theo quyền — chi tiết ở search.py.
 
 Văn bản đi (F2.4): svc-workflow gọi /internal/issue bằng token tài khoản dịch vụ khi văn thư phát hành —
-dựng PDF có số, mã QR từ dữ liệu trong CSDL, ký số PAdES bằng khóa của đơn vị trong két (F4.5, chỉ minh họa —
-signing.py; văn bản hạn chế không ký), quét, lưu như mọi tệp. Người được đọc dự thảo xem trước bản PDF
-ở /api/documents/{id}/preview. Cổng xác thực (F2.13): /api/verify trả thông tin công khai của đúng một văn
+dẫn xuất từ PDF văn bản chính đã duyệt (nguyên các trang, thêm trang xác thực có mã QR), ký số PAdES bằng khóa của đơn
+vị trong két (F4.5, chỉ minh họa — signing.py; văn bản hạn chế không ký), quét, lưu như mọi tệp. Cổng xác thực
+(F2.13): /api/verify trả thông tin công khai của đúng một văn
 bản đã phát hành theo mã tra cứu hoặc băm SHA-256, không cần đăng nhập; /api/verify/ca.pem, /api/verify/anchor-key.pem
 trả chứng thư CA nội bộ và khóa công khai ký mốc neo sổ kiểm toán (anchors.py). Sổ đăng ký văn bản đến / đi (F2.8):
 văn thư, lãnh đạo xem sổ một năm ở /api/registers/{in|out}/{năm} và in ra PDF để ký nhận, đóng sổ — registers.py.

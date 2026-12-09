@@ -6,7 +6,7 @@
 Tải tệp lên qua trạm kiểm dịch ClamAV, tải xuống theo quyền, tìm văn bản. Gọi qua cổng APISIX với token Bearer do
 Keycloak cấp (docs/api/README.md).
 
-OpenAPI 3.1.0, 28 thao tác:
+OpenAPI 3.1.0, 27 thao tác:
 
 | Thao tác | Tóm tắt |
 |---|---|
@@ -26,7 +26,6 @@ OpenAPI 3.1.0, 28 thao tác:
 | `GET /api/imports` | Các lô nạp của chính người gọi, mới trước |
 | `GET /api/files/{file_id}` | Tải tệp xuống, nếu người gọi được xem tệp |
 | `GET /api/search` | Tìm văn bản theo số ký hiệu, trích yếu, cơ quan ban hành, nội dung |
-| `GET /api/documents/{document_id}/preview` | Xem trước văn bản đi dưới dạng PDF đúng thể thức, chưa có số và mã xác thực |
 | `GET /api/registers/{direction}/{year}` | Sổ đăng ký văn bản đến / đi của một năm, đúng các cột sẽ in |
 | `GET /api/registers/{direction}/{year}/pdf` | In sổ đăng ký văn bản đến / đi của một năm ra PDF để ký nhận, đóng sổ (NĐ 30/2020, Điều 16, 22) |
 | `GET /api/verify/ca.pem` | Chứng thư CA nội bộ ký văn bản đi (PEM, chỉ minh họa; không cần đăng nhập) |
@@ -388,27 +387,6 @@ Trả về:
 | 400 | Câu tìm trống, hoặc `cursor` sai, không phải của câu tìm này |  |
 | 401 | Thiếu hoặc sai token |  |
 | 503 | Meilisearch hoặc CSDL không sẵn sàng |  |
-| 422 | Dữ liệu gửi lên sai kiểu, thiếu trường | `application/json` `HTTPValidationError` |
-
-## `GET /api/documents/{document_id}/preview`
-
-Xem trước văn bản đi dưới dạng PDF đúng thể thức, chưa có số và mã xác thực
-
-Tham số:
-
-| Tên | Ở | Bắt buộc | Kiểu | Mô tả |
-|---|---|:-:|---|---|
-| `document_id` | đường dẫn | ✓ | `string (uuid)` |  |
-
-Trả về:
-
-| Mã | Nghĩa | Nội dung |
-|---|---|---|
-| 200 | Bản PDF in chữ DỰ THẢO | `application/pdf` |
-| 401 | Thiếu hoặc sai token |  |
-| 404 | Không có văn bản đi, hoặc người gọi không được đọc — hai trường hợp trả như nhau |  |
-| 409 | Văn bản đã phát hành: tải bản phát hành thay vì xem trước |  |
-| 503 | CSDL không sẵn sàng |  |
 | 422 | Dữ liệu gửi lên sai kiểu, thiếu trường | `application/json` `HTTPValidationError` |
 
 ## `GET /api/registers/{direction}/{year}`

@@ -389,17 +389,23 @@ def test_busy_sealing_slots_answer_503_with_retry_after(client, make_token, stor
 
 # --- phát hành văn bản đi hạn chế ------------------------------------------------------------------------------------
 
-def test_issued_pdf_of_a_restricted_letter_is_sealed(client, hasura, store, make_token, monkeypatch):
-    monkeypatch.setattr("svc_files.office.api.render_pdf", lambda letter: SECRET)
+def test_issued_pdf_of_a_restricted_letter_is_sealed(client, hasura, store, vault, make_token):
     doc = hasura.add_letter(TENANT_A, restricted=True)
+    main_id = uuid.uuid4()
+    key, wrapped = asyncio.run(vault.datakey())
+    sha = hasura.add_main(store, doc, SECRET, file_id=main_id, stored=sealed.seal(SECRET, key, TENANT_A, main_id),
+                          wrapped_dek=wrapped)
     r = client.post("/internal/issue", headers=auth(make_token(azp="svc-workflow", tenant=None)),
-                    json={"tenant_id": str(TENANT_A), "document_id": doc, "actor_id": "u-van-thu"})
+                    json={"tenant_id": str(TENANT_A), "document_id": doc, "actor_id": "u-van-thu", "main_sha256": sha})
     assert r.status_code == 201, r.text
     out = r.json()
-    assert out["sha256"] == hashlib.sha256(SECRET).hexdigest() and out["size_bytes"] == len(SECRET)
-    (obj,) = store.objects.values()
-    assert obj["data"].startswith(b"MOC1") and b"NOI DUNG" not in obj["data"]
-    assert hasura.files[uuid.UUID(out["file_id"])]["wrapped_dek"]
+    assert out["source"]["sha256"] == sha and wrapped in vault.unwrapped      # bản chính mở khóa trong bộ nhớ
+    row = hasura.files[uuid.UUID(out["file_id"])]
+    obj = store.objects[row["object_key"]]
+    assert obj["data"].startswith(b"MOC1") and b"NOI DUNG" not in obj["data"] and row["wrapped_dek"]
+    plain = sealed.unseal(obj["data"], vault.keys[row["wrapped_dek"]], TENANT_A, uuid.UUID(out["file_id"]))
+    assert hashlib.sha256(plain).hexdigest() == out["sha256"] and out["size_bytes"] == len(plain)
+    assert len(PdfReader(io.BytesIO(plain)).pages) == 3 and row["signature"] is None
 
 
 # --- client két ------------------------------------------------------------------------------------------------------

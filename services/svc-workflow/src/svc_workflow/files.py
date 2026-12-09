@@ -14,9 +14,9 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-"""Gọi svc-files để dựng bản phát hành của văn bản đi (PDF có số, mã QR, SHA-256), để chép bản phát hành sang
-đơn vị nhận khi liên thông văn bản trong hệ thống (F3.12), và để tìm văn bản đến tương tự cho tác tử gợi ý giao việc
-(F4.3).
+"""Gọi svc-files để kiểm văn bản chính (PDF tải lên) của văn bản đi lúc trình, dựng bản phát hành từ nó (trang xác
+thực có mã QR, SHA-256), để chép bản phát hành sang đơn vị nhận khi liên thông văn bản trong hệ thống (F3.12), và
+để tìm văn bản đến tương tự cho tác tử gợi ý giao việc (F4.3).
 
 svc-files không tin mạng nội bộ (zero-trust): mỗi yêu cầu mang token của tài khoản dịch vụ svc-workflow, lấy
 từ Keycloak bằng client credentials — cùng client dùng để đọc danh bạ, không thêm bí mật nào.
@@ -89,19 +89,38 @@ class FilesClient:
             self._token.forget(token)
         return r
 
-    async def issue(self, actor: Actor, document_id: str) -> dict[str, Any]:
-        """Dựng PDF phát hành từ dữ liệu trong CSDL, quét, lưu → {file_id, sha256, size_bytes}."""
+    async def main_pdf(self, actor: Actor, file_id: str) -> dict[str, Any]:
+        """Lúc trình: văn bản chính (PDF) mở được — không mã hóa, có ít nhất một trang → {file_id, pages, sha256}.
+        Lỗi: ``FilesError`` có ``status`` và ``code`` (422 ``main_unreadable``/``main_signed``, 404 không có tệp)."""
+        headers = {"X-Request-Id": actor.request_id} if actor.request_id else {}
+        try:
+            r = await self._post("/internal/main-pdf", {
+                "tenant_id": str(actor.tenant_id),
+                "file_id": str(file_id),
+                "actor_id": actor.user_id,
+            }, headers)
+        except httpx2.HTTPError as exc:
+            raise FilesError(f"Không gọi được svc-files: {exc}") from exc
+        if r.status_code != 200:
+            raise FilesError(f"svc-files trả {r.status_code}: {r.text[:300]}", r.status_code, _detail_code(r))
+        return r.json()
+
+    async def issue(self, actor: Actor, document_id: str, main_sha256: str) -> dict[str, Any]:
+        """Dựng bản phát hành từ đúng văn bản chính đã duyệt (``main_sha256``): thêm trang xác thực, ký số, quét,
+        lưu → {file_id, sha256, size_bytes, source: {file_id, version, sha256}}. Lỗi: ``FilesError`` có ``status`` và
+        ``code`` (409 ``no_main``/``main_changed``, 422 ``main_unreadable``…)."""
         headers = {"X-Request-Id": actor.request_id} if actor.request_id else {}
         try:
             r = await self._post("/internal/issue", {
                 "tenant_id": str(actor.tenant_id),
                 "document_id": str(uuid.UUID(document_id)),
                 "actor_id": actor.user_id,
+                "main_sha256": main_sha256,
             }, headers)
         except httpx2.HTTPError as exc:
             raise FilesError(f"Không gọi được svc-files: {exc}") from exc
         if r.status_code != 201:
-            raise FilesError(f"svc-files trả {r.status_code}: {r.text[:300]}", r.status_code)
+            raise FilesError(f"svc-files trả {r.status_code}: {r.text[:300]}", r.status_code, _detail_code(r))
         return r.json()
 
     async def similar(self, tenant_id: uuid.UUID, document_id: str, *, limit: int = 15,

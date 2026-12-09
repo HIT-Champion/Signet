@@ -61,9 +61,18 @@ query User($id: String!) {
 OUTGOING = """
 query Outgoing($id: uuid!) {
   office_documents_by_pk(id: $id) {
-    id direction status created_by department_id signer_id process_id urgency summary body recipients
+    id direction status created_by department_id signer_id process_id urgency summary recipients
     register_number symbol verify_code restricted recipient_tenant_ids due_on
   }
+}"""
+
+# Văn bản chính (PDF) hiện tại của văn bản đi, và sự kiện gần nhất trong $kinds (lần trình, lần ký duyệt) mang
+# data.main của lúc đó: duyệt, phát hành đúng tệp đã trình
+MAIN_FILE = """
+query MainFile($id: uuid!, $kinds: [String!]!) {
+  office_document_files(where: {document_id: {_eq: $id}, role: {_eq: "main"}}) { version file { id sha256 } }
+  office_document_events(where: {document_id: {_eq: $id}, kind: {_in: $kinds}}, order_by: {created_at: desc},
+                         limit: 1) { data }
 }"""
 
 NUMBER_OUTGOING = """

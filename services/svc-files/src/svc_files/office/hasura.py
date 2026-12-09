@@ -16,7 +16,7 @@
 
 """Câu GraphQL chỉ Văn phòng điện tử dùng, trên máy khách Hasura chung của svc-files (``svc_files.hasura``).
 
-``OfficeHasura`` thêm vào ``HasuraClient`` các lời gọi của route Văn phòng (dựng văn bản đi, sổ đăng ký, cổng xác
+``OfficeHasura`` thêm vào ``HasuraClient`` các lời gọi của route Văn phòng (phát hành văn bản đi, sổ đăng ký, cổng xác
 thực, phòng đọc), của liên thông (dispatch.py) và văn bản đích của gợi ý giao việc (assist/similar.py). Cách gọi như
 máy khách chung: thay mặt người dùng bằng token của họ, vai trò ``service`` của đúng thuê ước, hoặc khóa quản trị.
 Tách khỏi ``hasura.py`` để lõi không mang câu nào của Văn phòng (docs/architecture.md §4.4, §4.7 bước 1).
@@ -43,18 +43,15 @@ query ArchivedCaseFiles {
   }
 }"""
 
-# Văn bản đi để dựng PDF: dùng chung cho bản phát hành (vai trò service) và bản xem trước (token người dùng —
-# Hasura áp quyền đọc, người không được đọc văn bản nhận null)
+# Văn bản đi để phát hành (vai trò service): số, mã, văn bản chính hiện tại (tệp người soạn tải lên, đã duyệt)
 LETTER = """
 query Letter($id: uuid!, $tenant: uuid!) {
   office_documents_by_pk(id: $id) {
-    id direction status type_code summary body recipients symbol issued_on verify_code restricted language
-    document_type { name in_symbol }
-    department { code }
+    id direction status symbol issued_on verify_code restricted
     signer { full_name }
-    events(where: {kind: {_eq: "office.document.approved"}}, order_by: {created_at: desc}, limit: 1) { created_at }
+    files(where: {role: {_eq: "main"}}, order_by: {version: desc}, limit: 1) { file_id version }
   }
-  core_tenants_by_pk(id: $tenant) { code name parent_name place_name head_title }
+  core_tenants_by_pk(id: $tenant) { name parent_name place_name }
 }"""
 
 # Cổng xác thực: đúng một văn bản đã phát hành, theo mã tra cứu hoặc theo băm (vai trò verifier, chỉ đọc
@@ -127,19 +124,6 @@ class OfficeHasura(HasuraClient):
         """Dữ liệu dựng bản phát hành, đọc bằng vai trò service của đúng thuê ước trong yêu cầu."""
         data = await self._call(LETTER, {"id": str(document_id), "tenant": str(tenant_id)},
                                 self._as_service(tenant_id, actor_id, request_id))
-        return _letter(data)
-
-    async def visible_letter(self, token: str, tenant_id: uuid.UUID, document_id: uuid.UUID) -> dict[str, Any] | None:
-        """Dữ liệu dựng bản xem trước nếu người giữ token được đọc văn bản, ngược lại None."""
-        try:
-            data = await self._call(LETTER, {"id": str(document_id), "tenant": str(tenant_id)},
-                                    {"Authorization": f"Bearer {token}"})
-        except HasuraAuthError:
-            raise
-        except HasuraError as exc:
-            if exc.code == "validation-failed":  # vai trò không đọc văn bản (vd tenant_admin)
-                return None
-            raise
         return _letter(data)
 
     async def register(self, *, tenant_id: uuid.UUID, actor_id: str, request_id: str, direction: str,

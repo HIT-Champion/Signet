@@ -56,6 +56,7 @@ from .office.queries import (
     DISPATCH_UNITS,
     DOCUMENT,
     DOCUMENT_PROCESS,
+    MAIN_FILE,
     NUMBER_OUTGOING,
     OPEN_ASSIGNMENTS,
     OUTGOING,
@@ -129,6 +130,19 @@ SEALED_NOT_RESTRICTED = "Tệp đã mã hóa chỉ gắn được vào văn bả
 RESTRICTED_PUBLIC = CONSTRAINT_MESSAGES["documents_restricted_private"]
 RESTRICTED_LOCAL = CONSTRAINT_MESSAGES["documents_restricted_local"]
 
+# Văn bản chính (PDF tải lên) của văn bản đi: trình, duyệt, phát hành theo đúng tệp này
+SUBMITTED = ("office.document.submitted", "office.document.resubmitted")
+NO_MAIN_DRAFT = "Dự thảo chưa có văn bản chính (PDF)"
+# mã lỗi (svc-files cũng trả đúng các mã này khi dựng bản phát hành) → câu cho người dùng
+MAIN_REFUSALS = {
+    "no_main": "Văn bản chưa có văn bản chính",
+    "main_changed": "Văn bản chính đã đổi sau lần trình gần nhất, cần trình lại",
+    "main_unreadable": "Không mở được văn bản chính (PDF): tệp hỏng, có mã hóa (kể cả chỉ khóa quyền in, sửa) "
+                       "hoặc không có trang nào",
+    "main_signed": "Văn bản chính đã có chữ ký số: đóng dấu phát hành sẽ làm hỏng chữ ký, hãy tải bản chưa ký",
+}
+# lỗi 422 lúc trình → giá trị ``fields.main_file`` cho giao diện
+MAIN_FIELDS = {"main_unreadable": "unreadable", "main_signed": "signed"}
 
 
 class _Turns:
@@ -454,8 +468,7 @@ class Workflow:
             return {"document_id": doc["id"], "status": "in_review"}
         if doc["status"] not in ("draft", "returned"):
             raise WorkflowError("wrong_status", "Văn bản đã trình, không trình lại được", 409)
-        if not (doc["body"] or "").strip():
-            raise WorkflowError("invalid_data", "Dự thảo chưa có nội dung", 400)
+        main = await self._readable_main(actor, doc["id"])
         if not doc["recipients"]:
             raise WorkflowError("invalid_data", "Dự thảo chưa ghi nơi nhận", 400)
         if doc.get("recipient_tenant_ids"):
@@ -488,7 +501,7 @@ class Workflow:
             "kind": "office.document.submitted" if first else "office.document.resubmitted",
             "actor_id": actor.user_id,
             "actor_kind": "user",
-            "data": {"signer_id": signer_id},
+            "data": {"signer_id": signer_id, "main": main},
         }
         await self.hasura.as_service(actor, SUBMIT, {"doc": doc["id"], "set": changes, "event": event})
         if revision is not None:   # hạn có thể đã sửa lúc trả lại: các bước sau thấy hạn mới, bỏ hạn thì không còn hạn
@@ -567,6 +580,50 @@ class Workflow:
         if doc is None or doc["direction"] != "out":
             raise WorkflowError("document_not_found", "Không tìm thấy văn bản đi", 404)
         return doc
+
+    async def _main(self, actor: Actor, doc_id: str,
+                    kinds: tuple[str, ...] = ()) -> tuple[dict[str, Any] | None, str | None]:
+        """Văn bản chính hiện tại ``{file_id, version, sha256}`` (None — chưa có), và sha256 của văn bản chính ghi ở
+        sự kiện gần nhất trong ``kinds``."""
+        found = await self.hasura.as_service(actor, MAIN_FILE, {"id": doc_id, "kinds": list(kinds)})
+        row = next(iter(found["office_document_files"]), None)
+        main = None
+        if row and row.get("file"):
+            # Hasura trả bytea dạng "\x<hex>"
+            main = {"file_id": row["file"]["id"], "version": row["version"],
+                    "sha256": row["file"]["sha256"].removeprefix("\\x")}
+        last = next(iter(found["office_document_events"]), None)
+        return main, (((last or {}).get("data") or {}).get("main") or {}).get("sha256")
+
+    async def _readable_main(self, actor: Actor, doc_id: str) -> dict[str, Any]:
+        """Lúc trình: dự thảo có văn bản chính và svc-files mở được nó (không mã hóa, có trang, chưa ký số)."""
+        main, _ = await self._main(actor, doc_id)
+        required = WorkflowError("invalid_data", NO_MAIN_DRAFT, 400, fields={"main_file": "required"})
+        if main is None:
+            raise required
+        if self.files is None:
+            raise WorkflowError("files_unavailable", "Chưa nối được dịch vụ tệp để kiểm văn bản chính", 503)
+        try:
+            await self.files.main_pdf(actor, main["file_id"])
+        except FilesError as exc:
+            if exc.status == 404:
+                raise required from exc
+            if exc.status == 422 and exc.code in MAIN_FIELDS:
+                raise WorkflowError("invalid_data", MAIN_REFUSALS[exc.code], 400,
+                                    fields={"main_file": MAIN_FIELDS[exc.code]}) from exc
+            log.warning(json.dumps({"event": "office.document.main_check_failed", "document_id": doc_id,
+                                    "error": str(exc), "request_id": actor.request_id}, ensure_ascii=False))
+            raise WorkflowError("files_unavailable", "Chưa kiểm được văn bản chính, thử lại sau", 503) from exc
+        return main
+
+    async def _same_main(self, actor: Actor, doc_id: str, kinds: tuple[str, ...]) -> dict[str, Any]:
+        """Duyệt, phát hành đúng văn bản chính của lần trình (hay ký duyệt) gần nhất — sự kiện loại ``kinds``."""
+        main, recorded = await self._main(actor, doc_id, kinds)
+        if main is None:
+            raise WorkflowError("no_main", MAIN_REFUSALS["no_main"], 409)
+        if main["sha256"] != recorded:
+            raise WorkflowError("main_changed", MAIN_REFUSALS["main_changed"], 409)
+        return main
 
     # --- thông báo ------------------------------------------------------------------------------------
 
@@ -979,14 +1036,16 @@ class Workflow:
             event = self._event(actor, doc_id, "office.document.returned", task.id, form.note, level=level)
             return Plan(SET_STATUS, {"doc": doc_id, "status": "returned", "event": event}, {"outcome": "return"},
                         note=form.note)
+        main = await self._same_main(actor, doc_id, SUBMITTED)
         if level == "department":
-            event = self._event(actor, doc_id, "office.document.reviewed", task.id, form.note, level=level)
+            event = self._event(actor, doc_id, "office.document.reviewed", task.id, form.note, level=level, main=main)
             return Plan(EVENT_ONLY, {"event": event}, {"outcome": "approve"})
-        event = self._event(actor, doc_id, "office.document.approved", task.id, form.note)
+        event = self._event(actor, doc_id, "office.document.approved", task.id, form.note, main=main)
         return Plan(SET_STATUS, {"doc": doc_id, "status": "approved", "event": event}, {"outcome": "approve"})
 
     async def _plan_issue(self, actor: Actor, task: Task, doc_id: str, form: PhatHanh) -> Plan:
-        """Văn thư phát hành: cấp số đi → svc-files dựng PDF có số, mã QR, rồi lưu → ghi băm, chuyển issued.
+        """Văn thư phát hành: cấp số đi → svc-files dựng bản phát hành từ đúng văn bản chính đã ký duyệt (giữ nguyên các
+        trang, thêm trang xác thực có mã QR), rồi lưu → ghi băm, chuyển issued.
 
         Gọi lại sau lỗi: cấp số trả về số đã cấp; PDF được dựng lại (tệp cũ chưa gắn vào văn bản thì bỏ).
         Có đơn vị nhận trong hệ thống: CSDL tạo dòng liên thông cùng giao dịch phát hành (trigger), sau khi chuyển
@@ -1000,18 +1059,23 @@ class Workflow:
         files = self.files
         if files is None:
             raise WorkflowError("files_unavailable", "Chưa nối được dịch vụ tệp để dựng bản phát hành", 503)
+        # kiểm trước khi cấp số: thiếu văn bản chính thì không phát hành được, đừng để văn bản giữ số
+        main = await self._same_main(actor, doc_id, ("office.document.approved",))
 
         async def prepare() -> dict[str, Any]:
             numbered = (await self.hasura.as_service(
                 actor, NUMBER_OUTGOING, {"id": doc_id, "code": new_verify_code()}))["office_number_outgoing"][0]
             try:
-                pdf = await files.issue(actor, doc_id)
+                pdf = await files.issue(actor, doc_id, main["sha256"])
             except FilesError as exc:
+                if exc.status in (409, 422) and exc.code in MAIN_REFUSALS:
+                    raise WorkflowError(exc.code, MAIN_REFUSALS[exc.code], exc.status) from exc
                 log.warning(json.dumps({"event": "office.document.render_failed", "document_id": doc_id,
                                         "error": str(exc), "request_id": actor.request_id}, ensure_ascii=False))
                 raise WorkflowError("files_unavailable", "Chưa dựng được bản phát hành, thử lại sau", 503) from exc
             event = self._event(actor, doc_id, "office.document.issued", task.id, None, symbol=numbered["symbol"],
-                                verify_code=numbered["verify_code"], sha256=pdf["sha256"], is_public=form.is_public)
+                                verify_code=numbered["verify_code"], sha256=pdf["sha256"], is_public=form.is_public,
+                                source=pdf.get("source") or main)
             return {
                 "sha": "\\x" + pdf["sha256"],
                 "file": {"document_id": doc_id, "file_id": pdf["file_id"], "role": "issued", "added_by": actor.user_id},
