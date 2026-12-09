@@ -394,18 +394,17 @@ def check_waf(clerk: Session, director: Session, staff: Session, tag: str) -> No
         fail(f"WAF chặn nhầm tệp tên {name!r}: HTTP {exc.status}")
     stored.get("filename") == name or fail(f"svc-files lưu tên tệp khác đi: {stored.get('filename')!r}")
     ok(f"tải lên tệp tên có ' ; = : qua WAF, svc-files giữ đúng tên ({name})")
-    # Nội dung văn bản đi có đề mục La Mã I./II./III. (CRS 932125 — loại trừ 5), như ô Nội dung của trang soạn
+    # Nội dung văn bản đi có đề mục La Mã I./II./III. (CRS 932125 — loại trừ 5), đặt ở trích yếu (o.summary)
     content = ("I. MỤC ĐÍCH, YÊU CẦU\nĐánh giá kết quả học tập học kỳ I năm học 2026-2027.\nII. LỊCH THI\nTừ ngày "
                "04/01/2027 đến ngày 16/01/2027.\nIII. TỔ CHỨC THỰC HIỆN\nPhòng Đào tạo chủ trì; các Khoa phối hợp./.")
     try:
         draft = staff.gql(
-            "mutation ($o: office_documents_insert_input!) { insert_office_documents_one(object: $o) { id body } }",
-            {"o": {"type_code": "CV", "recipients": ["Như trên;", "Lưu: VT, P.ĐT."], "body": content,
-                   "summary": f"Về việc tổ chức thi kết thúc học phần (kiểm tra WAF {tag})"}},
+            "mutation ($o: office_documents_insert_input!) { insert_office_documents_one(object: $o) { id summary } }",
+            {"o": {"type_code": "CV", "recipients": ["Như trên;", "Lưu: VT, P.ĐT."], "summary": content}},
         )["insert_office_documents_one"]
     except HTTPError as exc:
         fail(f"WAF chặn nhầm dự thảo có đề mục I./II./III.: HTTP {exc.status}")
-    draft["body"] == content or fail("dự thảo lưu nội dung khác đi")
+    draft["summary"] == content or fail("dự thảo lưu trích yếu khác đi")
     ok("dự thảo có nội dung đề mục I./II./III. qua WAF và được lưu nguyên văn")
     # Phần đại diện của lượt dò chặn nhầm trên dữ liệu mẫu (README của platform/apisix, mục "Dò chặn nhầm trên dữ liệu
     # thật"): chữ thật từng bị 403 khi chưa có loại trừ 5, 7 — gửi như trang soạn (sửa dự thảo, $set) và ô Tìm kiếm
