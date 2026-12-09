@@ -702,7 +702,7 @@
   },
   "outgoing": {
     "title": "Outgoing documents",
-    "compose": "Draft a document",
+    "compose": "Submit a prepared document",
     "empty": "No outgoing documents yet.",
     "tab": {
       "drafts": "Drafts",

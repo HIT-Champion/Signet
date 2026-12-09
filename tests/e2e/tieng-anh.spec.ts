@@ -16,7 +16,7 @@
 
 import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
-import { PASSWORD, shot, signIn } from './helpers'
+import { PASSWORD, shot, signIn, textPdf, SCAN_TIMEOUT } from './helpers'
 
 // Giao diện tiếng Anh (F2.9) trên trình duyệt thật: chuyên viên vào ứng dụng bằng tiếng Việt (mặc định), bấm nút
 // "English" ở thanh trên → menu, hộp việc, chuông thông báo, danh sách văn bản đến đổi sang tiếng Anh; soạn dự thảo hết
@@ -46,7 +46,7 @@ test('giao diện tiếng Anh: đổi ngôn ngữ, danh sách, soạn dự thả
   await expect(staff.getByRole('heading', { level: 1, name: 'My tasks' })).toBeVisible()
   // câu mở đầu hộp việc (#291): số việc và hạn gần nhất, hoặc câu báo hộp trống
   await expect(staff.getByText(/^\d+ tasks? waiting|^Nothing is waiting for you/)).toBeVisible()
-  for (const name of ['My tasks', 'Incoming documents', 'Outgoing', 'Draft a document', 'Search', 'Ask']) {
+  for (const name of ['My tasks', 'Incoming documents', 'Outgoing', 'Submit a prepared document', 'Search', 'Ask']) {
     await expect(staff.getByRole('link', { name, exact: true })).toBeVisible()
   }
   await expect(staff.getByRole('link', { name: 'Hộp việc' })).toHaveCount(0)
@@ -81,20 +81,22 @@ test('giao diện tiếng Anh: đổi ngôn ngữ, danh sách, soạn dự thả
   await expect(staff.getByRole('cell', { name: new RegExp(`^(${statuses.join('|')})$`) }).first()).toBeVisible()
 
   // 4. Soạn dự thảo bằng tiếng Anh. Form trống bị chặn ngay trên trình duyệt, lời báo tiếng Anh, chưa gửi gì đi
-  await staff.getByRole('link', { name: 'Draft a document', exact: true }).click()
-  await expect(staff.getByRole('heading', { level: 1, name: 'Draft an outgoing document' })).toBeVisible()
+  await staff.getByRole('link', { name: 'Submit a prepared document', exact: true }).click()
+  await expect(staff.getByRole('heading', { level: 1, name: 'Submit a prepared document' })).toBeVisible()
   const sent: string[] = []
   staff.on('request', (r) => { if (r.postData()?.includes('insert_office_documents_one')) sent.push(r.url()) })
   await staff.getByRole('button', { name: 'Save draft' }).click()
-  await expect(staff.getByText('Required', { exact: true })).toHaveCount(2)
+  await expect(staff.getByText('Required', { exact: true })).toHaveCount(1)
+  await expect(staff.locator('#main-file-error')).toHaveText('Upload one PDF as the primary document.')
   await expect(staff.getByLabel('Subject', { exact: true })).toHaveAttribute('aria-invalid', 'true')
   expect(sent).toEqual([])
 
   await expect(staff.getByLabel('Document type', { exact: true })).toBeVisible()
   await staff.getByLabel('Urgency', { exact: true }).selectOption({ label: 'Urgent' })
   await staff.getByLabel('Subject', { exact: true }).fill(summary)
-  await staff.getByLabel('Body', { exact: true }).fill(
-    'The Faculty of Information Technology invites partner universities to a joint seminar in November.')
+  const original = textPdf('Prepared outgoing document in English')
+  await staff.locator('#main-file').setInputFiles({ name: 'prepared.pdf', mimeType: 'application/pdf', buffer: original })
+  await expect(staff.getByTestId('primary-filename')).toContainText('Scanned — clean', { timeout: SCAN_TIMEOUT })
   await staff.getByLabel('Recipients', { exact: true }).fill('International Cooperation Office')
   await staff.getByLabel('Document language', { exact: true }).selectOption({ label: 'English' })
   await staff.getByRole('button', { name: 'Save draft' }).click()
@@ -105,16 +107,17 @@ test('giao diện tiếng Anh: đổi ngôn ngữ, danh sách, soạn dự thả
   // chip trạng thái trong trang; thanh trên cũng ghi "Draft" (dự thảo chưa có số) nên chỉ tìm trong nội dung chính
   await expect(staff.locator('#main-content').getByText('Draft', { exact: true })).toBeVisible()
   await expect(staff.getByText('Urgent', { exact: true }).first()).toBeVisible()
-  for (const name of ['Submit draft', 'Body', 'Document details', 'Files']) {
+  for (const name of ['Submit draft', 'Primary document for approval', 'Document details', 'Files']) {
     await expect(staff.getByRole('heading', { level: 2, name, exact: true })).toBeVisible()
   }
   await expect(staff.getByLabel('Signing director')).toBeVisible()
   await expect(staff.getByRole('button', { name: 'Submit for signing' })).toBeVisible()
   const [preview] = await Promise.all([
     staff.waitForEvent('download'),
-    staff.getByRole('button', { name: 'Download preview (PDF)' }).click(),
+    staff.getByRole('button', { name: 'Download primary document', exact: true }).first().click(),
   ])
-  expect(readFileSync(await preview.path()).subarray(0, 5).toString()).toBe('%PDF-')
+  expect(readFileSync(await preview.path())).toEqual(original)
+  await expect(staff.getByRole('button', { name: 'Download preview (PDF)' })).toHaveCount(0)
   await expect(staff.getByTestId('timeline').getByText('Draft created', { exact: true })).toBeVisible()
   await staff.getByRole('tab', { name: 'History', exact: true }).click()
   await expect(staff.getByTestId('history').getByText('Created · Document', { exact: true })).toBeVisible()

@@ -359,11 +359,6 @@ export function useApi() {
     setTimeout(() => URL.revokeObjectURL(url), 10_000)
   }
 
-  /** Bản PDF xem trước của dự thảo văn bản đi (svc-files dựng đúng thể thức, in chữ DỰ THẢO), tải về máy. */
-  function preview(documentId: string): Promise<void> {
-    return savePdf(`/api/documents/${documentId}/preview`, `du-thao-${documentId.slice(0, 8)}.pdf`)
-  }
-
   /** Sổ đăng ký một năm để xem trên màn hình; tên cột, ghi chú theo ngôn ngữ giao diện (F2.9). */
   async function register(direction: 'in' | 'out', year: number, lang = 'vi'): Promise<RegisterBook> {
     const res = await authFetch(`/api/registers/${direction}/${year}?lang=${lang === 'en' ? 'en' : 'vi'}`)
@@ -523,6 +518,6 @@ export function useApi() {
     return await res.json() as T
   }
 
-  return { gql, upload, download, preview, register, printRegister, search, readFile, ask, archiveCaseFile, readingRoom,
+  return { gql, upload, download, register, printRegister, search, readFile, ask, archiveCaseFile, readingRoom,
     viewArchivedFile, viewFile, archiveStats, unitAi }
 }
