@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import asyncio
 import dataclasses
+import json
 import uuid
 
 import httpx2
@@ -204,12 +205,16 @@ def test_switch_off_refuses_changes(unit_app):
     assert r.status_code == 409 and r.json()["detail"]["code"] == "unit_api_off"
 
 
-def test_internal_endpoint_is_refused_before_any_request(unit_app):
+def test_internal_endpoint_is_refused_before_any_request(unit_app, caplog):
     make, token = unit_app
     auth = {"Authorization": f"Bearer {token(role='tenant_admin')}"}
     with TestClient(make(True)) as c:
         r = c.post("/api/ai/don-vi/mo-hinh", json={"endpoint": "https://127.0.0.1/v1", "khoa": "k"}, headers=auth)
     assert r.status_code == 400 and r.json()["detail"]["code"] == "endpoint_blocked"
+    logged = [json.loads(m) for m in caplog.messages if "ai.unit_endpoint_failed" in m]
+    assert logged == [{"event": "ai.unit_endpoint_failed", "host": "127.0.0.1", "code": "endpoint_blocked",
+                       "message": "Endpoint trỏ vào địa chỉ nội bộ: không được phép"}]
+    assert "k" not in logged[0].values()
 
 
 class SavingHasura(FakeHasura):
