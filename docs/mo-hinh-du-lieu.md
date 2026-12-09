@@ -533,7 +533,7 @@ create table office.documents (
   register_id      uuid references office.registers,
   register_number  int  check (register_number > 0),
   registered_at    timestamptz,
-  due_on           date,                     -- hạn giải quyết chung của văn bản đến
+  due_on           date,                     -- hạn giải quyết: văn bản đến (vào sổ, chỉ đạo), văn bản đi (người soạn)
 
   -- văn bản đi
   department_id    uuid references office.departments,  -- đơn vị soạn thảo
@@ -566,7 +566,9 @@ create table office.documents (
   check (direction <> 'out' or status not in ('issued', 'archived')
          or (symbol is not null and register_number is not null and issued_on is not null
              and content_sha256 is not null and verify_code is not null and signer_id is not null)),
-  check (due_on is null or registered_at is null or due_on >= registered_at::date),
+  -- văn bản đến: hạn từ ngày vào sổ trở đi. Văn bản đi vào sổ lúc cấp số nên cấp số sau hạn vẫn được; người soạn đặt,
+  -- đổi hạn không trước hôm nay, không quá 2099 (trigger documents_out_due, migration 1792281605800)
+  check (direction <> 'in' or due_on is null or registered_at is null or due_on >= registered_at::date),
   -- poka-yoke lớp 3 (F2.2), cùng quy tắc với schemas/van-ban-den.json: số ký hiệu 1–50 ký tự, cơ quan ban hành
   -- 1–200 ký tự, một dòng; không khoảng trắng ở đầu hoặc cuối, không ký tự ẩn, dạng Unicode NFC; ngày ban hành
   -- từ 1900, không sau ngày tiếp nhận; hạn không trước ngày ban hành (migration 1792281600800)

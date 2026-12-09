@@ -2482,6 +2482,7 @@ enum office_documents_constraint {
 "input type for inserting data into table \"office.documents\""
 input office_documents_insert_input {
   body: String
+  due_on: date
   files: office_document_files_arr_rel_insert_input
   language: String
   recipient_tenant_ids: [uuid!]
@@ -2696,6 +2697,7 @@ enum office_documents_select_column {
 "input type for updating data in table \"office.documents\""
 input office_documents_set_input {
   body: String
+  due_on: date
   language: String
   recipient_tenant_ids: [uuid!]
   recipients: [String!]
@@ -2772,6 +2774,8 @@ type office_documents_sum_fields {
 enum office_documents_update_column {
   "column name"
   body
+  "column name"
+  due_on
   "column name"
   language
   "column name"

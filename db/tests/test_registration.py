@@ -23,7 +23,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
-from conftest import INSERT_DOC, GraphQLError, Service, incoming, received, sql
+from conftest import INSERT_DOC, GraphQLError, Service, SQLError, incoming, received, sql
 
 REGISTER = """
 mutation ($id: uuid!) {
@@ -54,6 +54,13 @@ def test_numbers_are_consecutive_and_recorded(world):
     events = sql(f"select kind, actor_id, data->>'register_number' from office.document_events "
                  f"where document_id = '{first['id']}' and kind = 'office.document.registered'")
     assert events == [["office.document.registered", world.clerk_a.sub, str(first["register_number"])]]
+
+
+def test_incoming_due_date_cannot_precede_registration(world):
+    """Văn bản đi được cấp số sau hạn (migration 1792281605800); văn bản đến vẫn phải có hạn từ ngày vào sổ trở đi."""
+    doc = register(as_clerk(world.service_a, world.clerk_a), receive(world, 9191))["id"]
+    with pytest.raises(SQLError, match="documents_due_after_registered"):
+        sql(f"update office.documents set due_on = registered_at::date - 1 where id = '{doc}'")
 
 
 def test_registering_twice_does_not_take_a_second_number(world):

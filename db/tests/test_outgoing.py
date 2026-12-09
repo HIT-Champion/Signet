@@ -21,7 +21,7 @@ from __future__ import annotations
 import hashlib
 import uuid
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -131,6 +131,68 @@ def test_staff_picks_the_letter_language_only_while_draft(world):
     read = "query ($id: uuid!) { office_documents_by_pk(id: $id) { language } }"
     assert world.director_a.gql(read, {"id": en})["office_documents_by_pk"] == {"language": "en"}
     assert as_clerk(world).gql(read, {"id": vi})["office_documents_by_pk"] == {"language": "en"}
+
+
+SET_DUE = ("mutation ($id: uuid!, $d: date) { update_office_documents(where: {id: {_eq: $id}}, _set: {due_on: $d}) "
+           "{ affected_rows } }")
+
+
+def vn_today() -> date:
+    return datetime.now(ZoneInfo("Asia/Ho_Chi_Minh")).date()
+
+
+def due_of(doc_id: str) -> list[list[str]]:
+    return sql(f"select coalesce(due_on::text, '-') from office.documents where id = '{doc_id}'")
+
+
+def make_overdue(doc_id: str) -> None:
+    """Dự thảo cũ có hạn đã qua: CSDL chỉ chặn lúc đặt hạn, nên ghi thẳng hạn quá khứ khi tắt trigger."""
+    sql("alter table office.documents disable trigger documents_out_due; "
+        "update office.documents set due_on = (now() at time zone 'Asia/Ho_Chi_Minh')::date - 3 "
+        f"where id = '{doc_id}'; alter table office.documents enable trigger documents_out_due")
+
+
+def test_drafter_sets_moves_and_clears_the_due_date_until_submission(world):
+    today = vn_today()
+    later = (today + timedelta(days=5)).isoformat()
+    doc = draft(world, 9331, due_on=later)
+    assert due_of(doc) == [[later]]
+    moved = world.staff_a1.gql(SET_DUE, {"id": doc, "d": today.isoformat()})
+    assert moved["update_office_documents"]["affected_rows"] == 1
+    assert world.staff_a1.gql(SET_DUE, {"id": doc, "d": None})["update_office_documents"]["affected_rows"] == 1
+    assert due_of(doc) == [["-"]]
+    # dự thảo của người khác, hoặc đã trình: không đổi được hạn
+    assert world.staff_a2.gql(SET_DUE, {"id": doc, "d": later})["update_office_documents"]["affected_rows"] == 0
+    approve(world, doc)
+    assert world.staff_a1.gql(SET_DUE, {"id": doc, "d": later})["update_office_documents"]["affected_rows"] == 0
+    assert due_of(doc) == [["-"]]
+
+
+@pytest.mark.parametrize("when", ["past", "far"])
+def test_due_date_is_not_in_the_past_nor_after_2099(world, when):
+    bad = (vn_today() - timedelta(days=1) if when == "past" else date(2100, 1, 1)).isoformat()
+    with pytest.raises(GraphQLError, match="documents_out_due"):
+        draft(world, 9332, due_on=bad)
+    doc = draft(world, 9333)
+    with pytest.raises(GraphQLError, match="documents_out_due"):
+        world.staff_a1.gql(SET_DUE, {"id": doc, "d": bad})
+    with pytest.raises(GraphQLError):                       # ngày không có thật: Hasura chặn ở kiểu date
+        world.staff_a1.gql(SET_DUE, {"id": doc, "d": "2026-02-30"})
+    assert due_of(doc) == [["-"]]
+
+
+def test_overdue_draft_still_saves_and_gets_a_number(world):
+    """Hạn đã qua không chặn lưu phần khác (giao diện gửi lại đúng hạn cũ), không chặn cấp số: văn bản đi vào sổ lúc
+    cấp số, có thể sau hạn."""
+    doc = draft(world, 9334)
+    make_overdue(doc)
+    (past,), = due_of(doc)
+    world.staff_a1.gql("mutation ($id: uuid!, $b: String!, $d: date) { update_office_documents_by_pk("
+                       "pk_columns: {id: $id}, _set: {body: $b, due_on: $d}) { id } }",
+                       {"id": doc, "b": BODY + "\n\nTrân trọng.", "d": past})
+    approve(world, doc)
+    assert number(world, doc, 9334)["register_number"] > 0
+    assert sql(f"select due_on < registered_at::date from office.documents where id = '{doc}'") == [["t"]]
 
 
 def test_incoming_documents_have_no_body(world):

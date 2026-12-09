@@ -56,6 +56,30 @@ def test_first_submission_starts_the_process_and_moves_to_review(workflow, hasur
     assert hasura.outgoing["process_id"] == f"proc-{OUT}"   # gắn khi còn trống, trước lúc chuyển trạng thái
 
 
+def test_first_submission_puts_the_due_date_in_the_process(workflow, hasura, flowable):
+    hasura.outgoing["due_on"] = "2026-12-20"
+    run(workflow.submit_outgoing(DRAFTER, OUT, "u-director"))
+    assert flowable.started[0]["dueOn"] == "2026-12-20"     # mọi bước (Hộp việc) đọc hạn từ biến này
+
+
+@pytest.mark.parametrize("due", ["2026-12-31", None])
+def test_resubmission_moves_the_due_date_or_clears_it(workflow, hasura, flowable, due):
+    """Người soạn đổi hoặc bỏ hạn lúc sửa theo ý kiến trả lại: các bước sau không còn thấy hạn cũ."""
+    hasura.outgoing.update(status="returned", process_id="p-out", signer_id="u-director", due_on=due)
+    flowable.add_task("t-sua", "vbdi.chinhSua", assignee="u-staff-dt", doc=OUT, process="p-out")
+    run(workflow.submit_outgoing(DRAFTER, OUT, "u-director"))
+    assert flowable.completed == [("t-sua", {"signerId": "u-director", "dueOn": due or ""})]
+
+
+def test_found_process_takes_the_due_date_of_this_submission(workflow, hasura, flowable):
+    hasura.outgoing["due_on"] = "2026-12-24"
+    flowable.processes[OUT] = "p-old"
+    flowable.variables["p-old"] = {"signerId": "u-director", "dueOn": ""}
+    flowable.add_task("t-phong", "vbdi.duyetPhong", groups=[MANAGER_GROUP], doc=OUT, process="p-old")
+    run(workflow.submit_outgoing(DRAFTER, OUT, "u-director"))
+    assert flowable.variables["p-old"]["dueOn"] == "2026-12-24"
+
+
 def test_double_submission_submits_once(workflow, hasura, flowable):
     hasura.slow = flowable.slow = True
 
@@ -147,14 +171,14 @@ def test_resubmission_after_return_finishes_revision_with_new_signer(workflow, h
     (_, variables, _), = writes(hasura, "Trinh")
     assert variables["set"] == {"status": "in_review", "signer_id": "u-director-2"}
     assert variables["event"]["kind"] == "office.document.resubmitted"
-    assert flowable.completed == [("t-sua", {"signerId": "u-director-2"})] and not flowable.started
+    assert flowable.completed == [("t-sua", {"signerId": "u-director-2", "dueOn": ""})] and not flowable.started
 
 
 def test_retrying_a_submission_does_not_write_twice(workflow, hasura, flowable):
     hasura.outgoing.update(status="in_review", process_id="p-out", signer_id="u-director")
     flowable.add_task("t-sua", "vbdi.chinhSua", assignee="u-staff-dt", doc=OUT, process="p-out")
     run(workflow.submit_outgoing(DRAFTER, OUT, "u-director"))
-    assert not hasura.writes and flowable.completed == [("t-sua", {"signerId": "u-director"})]
+    assert not hasura.writes and flowable.completed == [("t-sua", {"signerId": "u-director", "dueOn": ""})]
 
 
 def test_first_submission_retried_with_another_signer_moves_the_signer_in_the_process(workflow, hasura, flowable):
@@ -233,7 +257,8 @@ def test_resubmission_waits_until_the_return_reaches_the_process(workflow, hasur
     run(workflow.complete_task(MANAGER, "t-phong", "return", {"note": "Sửa lại nơi nhận"}))
     run(workflow.submit_outgoing(DRAFTER, OUT, "u-director"))
     assert len(writes(hasura, "Trinh")) == 1 and hasura.outgoing["status"] == "in_review"
-    assert flowable.completed == [("t-phong", {"outcome": "return"}), ("t-sua", {"signerId": "u-director"})]
+    assert flowable.completed == [("t-phong", {"outcome": "return"}),
+                                  ("t-sua", {"signerId": "u-director", "dueOn": ""})]
 
 
 def test_department_approval_records_event_and_moves_to_signer(workflow, hasura, flowable):
