@@ -62,6 +62,7 @@ def test_incoming_due_date_cannot_precede_registration(world):
     with pytest.raises(SQLError, match="documents_due_after_registered"):
         sql(f"update office.documents set due_on = registered_at::date - 1 where id = '{doc}'")
 
+
 def test_registering_twice_does_not_take_a_second_number(world):
     svc = as_clerk(world.service_a, world.clerk_a)
     doc = receive(world, 9103)

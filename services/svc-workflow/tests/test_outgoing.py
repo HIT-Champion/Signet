@@ -79,6 +79,7 @@ def test_found_process_takes_the_due_date_of_this_submission(workflow, hasura, f
     run(workflow.submit_outgoing(DRAFTER, OUT, "u-director"))
     assert flowable.variables["p-old"]["dueOn"] == "2026-12-24"
 
+
 def test_double_submission_submits_once(workflow, hasura, flowable):
     hasura.slow = flowable.slow = True
 
@@ -256,7 +257,8 @@ def test_resubmission_waits_until_the_return_reaches_the_process(workflow, hasur
     run(workflow.complete_task(MANAGER, "t-phong", "return", {"note": "Sửa lại nơi nhận"}))
     run(workflow.submit_outgoing(DRAFTER, OUT, "u-director"))
     assert len(writes(hasura, "Trinh")) == 1 and hasura.outgoing["status"] == "in_review"
-    assert flowable.completed == [("t-phong", {"outcome": "return"}), ("t-sua", {"signerId": "u-director", "dueOn": ""})]
+    assert flowable.completed == [("t-phong", {"outcome": "return"}),
+                                  ("t-sua", {"signerId": "u-director", "dueOn": ""})]
 
 
 def test_department_approval_records_event_and_moves_to_signer(workflow, hasura, flowable):

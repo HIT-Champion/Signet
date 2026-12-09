@@ -157,7 +157,8 @@ def test_drafter_sets_moves_and_clears_the_due_date_until_submission(world):
     later = (today + timedelta(days=5)).isoformat()
     doc = draft(world, 9331, due_on=later)
     assert due_of(doc) == [[later]]
-    assert world.staff_a1.gql(SET_DUE, {"id": doc, "d": today.isoformat()})["update_office_documents"]["affected_rows"] == 1
+    moved = world.staff_a1.gql(SET_DUE, {"id": doc, "d": today.isoformat()})
+    assert moved["update_office_documents"]["affected_rows"] == 1
     assert world.staff_a1.gql(SET_DUE, {"id": doc, "d": None})["update_office_documents"]["affected_rows"] == 1
     assert due_of(doc) == [["-"]]
     # dự thảo của người khác, hoặc đã trình: không đổi được hạn
@@ -192,6 +193,7 @@ def test_overdue_draft_still_saves_and_gets_a_number(world):
     approve(world, doc)
     assert number(world, doc, 9334)["register_number"] > 0
     assert sql(f"select due_on < registered_at::date from office.documents where id = '{doc}'") == [["t"]]
+
 
 def test_incoming_documents_have_no_body(world):
     with pytest.raises(GraphQLError, match="documents_body_only_out"):

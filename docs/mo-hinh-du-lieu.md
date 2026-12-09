@@ -533,7 +533,7 @@ create table office.documents (
   register_id      uuid references office.registers,
   register_number  int  check (register_number > 0),
   registered_at    timestamptz,
-  due_on           date,                     -- hạn giải quyết: văn bản đến (lúc vào sổ, chỉ đạo), văn bản đi (người soạn)
+  due_on           date,                     -- hạn giải quyết: văn bản đến (vào sổ, chỉ đạo), văn bản đi (người soạn)
 
   -- văn bản đi
   department_id    uuid references office.departments,  -- đơn vị soạn thảo
