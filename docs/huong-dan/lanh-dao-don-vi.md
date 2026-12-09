@@ -4,7 +4,7 @@ Vai trò `director`: thủ trưởng, cấp phó của đơn vị. Tài khoản 
 (Trường Kinh tế). Đăng nhập cần mã xác thực hai bước. Lãnh đạo đơn vị thấy mọi văn bản của đơn vị mình, trừ văn bản
 hạn chế mà mình không tạo và không được cấp quyền xem.
 
-Menu gồm: Hộp việc, Văn bản đến, Văn bản đi, Sổ đăng ký, Hồ sơ công việc (chỉ xem), Sơ đồ cảm biến, Tìm kiếm, Hỏi đáp,
+Menu gồm: Hộp việc, Văn bản đến, Văn bản đi, Sổ đăng ký, Hồ sơ công việc (chỉ xem), Tìm kiếm, Hỏi đáp,
 Điều hành, Số đo, Phả hệ số liệu, Tự chẩn đoán, Sổ kiểm toán, Ứng dụng, Góp ý. Phần dùng chung:
 [Việc chung](viec-chung.md).
 

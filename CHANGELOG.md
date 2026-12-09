@@ -8,6 +8,11 @@ Mỗi thay đổi một dòng, kèm số issue hoặc PR trên GitHub; chi tiế
 
 ## [Chưa phát hành]
 
+### Đã sửa đổi
+
+- Gỡ mục Sơ đồ cảm biến khỏi menu Văn phòng điện tử; giữ trang `/cam-bien` để truy cập trực tiếp khi quản trị bật
+  dịch vụ cảm biến IoT (#691).
+
 ### Đã thêm
 
 - Đồng bộ tài khoản và đăng xuất giữa các tab cùng hồ sơ trình duyệt; bỏ phiên, bản nháp cũ khi đổi tài khoản trước

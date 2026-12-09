@@ -102,8 +102,9 @@ Cách lãnh đạo phòng duyệt đơn: [Lãnh đạo phòng](lanh-dao-phong.md
 
 ## Sơ đồ cảm biến
 
-Mở **Sơ đồ cảm biến** để xem nhiệt độ mới nhất của từng phòng trong kho lưu trữ, so với ngưỡng cảnh báo. Nếu máy chủ
-chưa bật cảm biến, trang báo **Chưa bật cảm biến**. Trang tự cập nhật 30 giây một lần. Nhiệt độ vượt ngưỡng thì hệ
+Sơ đồ cảm biến không có trên menu. Khi quản trị đã bật dịch vụ cảm biến (IoT), mở thẳng địa chỉ `/cam-bien` để xem
+nhiệt độ mới nhất của từng phòng trong kho lưu trữ, so với ngưỡng cảnh báo. Nếu máy chủ chưa bật cảm biến, trang báo
+**Chưa bật cảm biến**. Trang tự cập nhật 30 giây một lần. Nhiệt độ vượt ngưỡng thì hệ
 thống gửi thông báo và soạn sẵn một dự thảo "Báo cáo sự cố". Cách hoạt động: [`demo-script.md`](../demo-script.md),
 mục "Hội tụ IT/OT".
 

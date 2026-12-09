@@ -4,7 +4,7 @@ Vai trò `clerk`. Tài khoản mẫu: `vanthu` (Trường CNTT & TT), `vanthukt`
 thực hai bước.
 Văn thư thấy mọi văn bản của đơn vị mình, trừ văn bản hạn chế không được cấp quyền xem.
 
-Menu gồm: Hộp việc, Văn bản đến, Tiếp nhận văn bản, Văn bản đi, Sổ đăng ký, Hồ sơ công việc (chỉ xem), Sơ đồ cảm biến,
+Menu gồm: Hộp việc, Văn bản đến, Tiếp nhận văn bản, Văn bản đi, Sổ đăng ký, Hồ sơ công việc (chỉ xem),
 Tìm kiếm, Hỏi đáp, Ứng dụng, Góp ý. Phần dùng chung: [Việc chung](viec-chung.md).
 
 ## Tiếp nhận một văn bản đến
