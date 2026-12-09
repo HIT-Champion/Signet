@@ -17,7 +17,7 @@
 // Sơ đồ cảm biến kho (/cam-bien, F3.10): tô màu theo số đo so với ngưỡng (đúng luật subscription: vượt là > ngưỡng),
 // cờ chất lượng svc-workflow trả về làm phòng "không tin được", phòng nhiều cảm biến lấy mức nặng nhất, cảm biến
 // ngoài sơ đồ; sơ đồ mẫu không chồng phòng; đủ chữ hai thứ tiếng; trang chỉ gọi Action otSensorMap (không gọi thẳng
-// broker, không tải gì ngoài), mục thanh bên đúng các vai trò có quyền Action trong db/metadata/actions.yaml.
+// broker, không tải gì ngoài), trang giữ đúng các vai trò có quyền Action trong db/metadata/actions.yaml.
 
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
@@ -175,16 +175,11 @@ test('trang chỉ đọc qua Action otSensorMap, không gọi broker, không t�
   assert.match(page, /sensors\.offHint\.\$\{data\.status\}/)
 })
 
-test('mục thanh bên đúng các vai trò có quyền Action otSensorMap (db/metadata/actions.yaml)', () => {
-  const layout = read('../app/layouts/default.vue')
-  const item = /^\s*if \((.+?)\) items\.push\(\{ to: '\/cam-bien'/m.exec(layout)
-  assert.ok(item, 'thiếu mục /cam-bien')
-  const opens = new Function('role', `return Boolean(${item[1]})`) as (role: string) => boolean
-  const roles = ['clerk', 'staff', 'manager', 'director', 'tenant_admin'].filter(opens)
+test('trang cảm biến giữ các vai trò có quyền Action otSensorMap (db/metadata/actions.yaml)', () => {
   const meta = read('../../../db/metadata/actions.yaml')
   const block = /^ {2}- name: otSensorMap\n([\s\S]*?)(?=^ {2}- name: |^custom_types:)/m.exec(meta)
   assert.ok(block, 'thiếu Action otSensorMap')
-  assert.deepEqual(roles, [...block[1]!.matchAll(/- role: (\w+)/g)].map((m) => m[1]))
+  const roles = [...block[1]!.matchAll(/- role: (\w+)/g)].map((m) => m[1])
   const page = read('../app/pages/cam-bien.vue')
   assert.match(page, new RegExp(`const ROLES = \\[${roles.map((r) => `'${r}'`).join(', ')}\\]`))
 })

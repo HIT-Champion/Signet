@@ -5,7 +5,7 @@ Vai trò `manager`: trưởng phòng, tổ trưởng, trưởng bộ môn. Tài 
 của phòng mình, kể cả dự thảo của người trong phòng, và văn bản được giao cho phòng. Văn bản hạn chế thì chỉ thấy khi
 mình tạo hoặc được cấp quyền xem.
 
-Menu gồm: Hộp việc, Văn bản đến, Văn bản đi, Hồ sơ công việc, Sơ đồ cảm biến, Tìm kiếm, Hỏi đáp, Tự chẩn đoán, Ứng dụng,
+Menu gồm: Hộp việc, Văn bản đến, Văn bản đi, Hồ sơ công việc, Tìm kiếm, Hỏi đáp, Tự chẩn đoán, Ứng dụng,
 Góp ý. Phần dùng chung: [Việc chung](viec-chung.md).
 
 ## Phân công văn bản đến
