@@ -5,7 +5,7 @@ Mọi ứng dụng gọi lõi qua **một cổng duy nhất**: APISIX ở `MOC_P
 Có ba loại API:
 
 - **GraphQL** (Hasura) cho dữ liệu có cấu trúc và thao tác nghiệp vụ.
-- **REST** (`svc-files`) cho tệp, tìm kiếm, bản xem trước văn bản đi và cổng xác thực.
+- **REST** (`svc-files`) cho tệp, tìm kiếm và cổng xác thực.
 - **REST tự sinh** (PostgREST) cho bảng của ứng dụng sinh từ Supabase Studio (schema `sinh`, §9).
 
 Dù gọi theo cách nào, người gọi cũng phải có token Keycloak, và đơn vị lẫn vai trò luôn lấy từ token. Ngoại lệ
