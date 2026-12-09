@@ -115,6 +115,7 @@ function veMenu() {
 function veBang(draft) {
   const a = apps(view.spec, locale()).find((x) => x.table === view.bang)
   el('tieu-de-bang').textContent = a.title
+  el('ten-trang').textContent = a.title
   el('mo-ta-bang').textContent = a.help
   el('mo-ta-bang').hidden = !a.help
   view.form = formSchema(view.spec, view.bang)
@@ -609,7 +610,10 @@ function moBang(table, { focus = true } = {}) {
   view.yKien = new Map()
   veMenu()
   el('bang').hidden = view.bang === null
-  if (view.bang === null) return
+  if (view.bang === null) {
+    el('ten-trang').textContent = t('page.brand')
+    return
+  }
   veBang()
   veDong()
   if (focus) el('tieu-de-bang').focus()

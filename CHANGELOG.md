@@ -10,6 +10,8 @@ Mỗi thay đổi một dòng, kèm số issue hoặc PR trên GitHub; chi tiế
 
 ### Đã sửa đổi
 
+- Không gian ứng dụng `/sinh` dùng nhận diện xanh–trắng cùng Văn phòng điện tử, thanh điều hướng theo màn hình,
+  biểu mẫu hai cột trên máy tính và một cột trên điện thoại; giữ nguyên dữ liệu, quyền và luồng duyệt (#693).
 - Gỡ mục Sơ đồ cảm biến khỏi menu Văn phòng điện tử; giữ trang `/cam-bien` để truy cập trực tiếp khi quản trị bật
   dịch vụ cảm biến IoT (#691).
 
