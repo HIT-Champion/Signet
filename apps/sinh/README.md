@@ -125,3 +125,7 @@ không chú thích, chú thích nhiều dòng.
 - Sửa giá trị cột mảng không phải enum; gợi ý dưới ô hai thứ tiếng.
 - Báo cáo: lọc theo khoảng ngày hay giá trị, điền tháng trống, xuất tệp; nhiều cột nhóm.
 - In: mở PDF ở tab mới (trình chặn cửa sổ bật lên chặn sau `await`), xem trước mẫu trên trang.
+
+### Tài nguyên trình duyệt sau nâng cấp
+
+Docker build đóng gói CSS, JS, bản dịch và thư viện cục bộ vào `assets/<băm-nội-dung>/`; HTML trỏ tới cùng bộ phiên bản. Import module tương đối giữ nguyên trong thư mục đó. Khi bất kỳ tệp đầu vào đổi, toàn bộ bộ tài nguyên có URL mới, tránh HTML mới dùng CSS/bản dịch cũ trong cache. Không đổi cấu hình SSO hoặc API; URL tĩnh cũ vẫn được giữ để tab đã mở tiếp tục hoạt động.

@@ -132,7 +132,8 @@ class Image(unittest.TestCase):
         for text in (docker, manifest):
             self.assertIn("http://127.0.0.1:8080/sinh/healthz", text)
         copied = [line.split()[1] for line in docker.splitlines() if line.startswith("COPY ") and "--from" not in line]
-        self.assertEqual(copied, ["package.json", "server.py", "public/"])
+        self.assertEqual(copied, ["package.json", "server.py", "public/", "build_assets.py"])
+        self.assertIn("RUN python3 build_assets.py /app/public && rm build_assets.py", docker)
         self.assertEqual(server.BASE, "/sinh/")
         self.assertIn("path: /sinh\n", manifest)
 
