@@ -285,14 +285,6 @@ def wait_notification(session: Session, doc_id: str, kind: str, timeout: float) 
         time.sleep(2)
 
 
-def attach_main(staff: Session, doc_id: str, text: str) -> dict:
-    """Văn bản chính của dự thảo đi: PDF người soạn tải lên, gắn vai trò main như giao diện (CSDL đánh phiên bản)."""
-    pdf = staff.upload(f"van-ban-di-{doc_id[:8]}.pdf", text_pdf(text))
-    return staff.gql("mutation ($o: office_document_files_insert_input!) { insert_office_document_files_one(object: $o)"
-                     " { role version } }", {"o": {"document_id": doc_id, "file_id": pdf["id"], "role": "main"}}
-                     )["insert_office_document_files_one"]
-
-
 def waf_call(method: str, path: str, data: bytes | None = None,
              headers: dict[str, str] | None = None) -> tuple[int, dict[str, str], bytes]:
     """Một yêu cầu qua cổng, không ném lỗi theo mã HTTP: (mã, tiêu đề, thân) — cần tiêu đề của cả phản hồi 403."""
@@ -816,7 +808,7 @@ def main(argv: list[str] | None = None) -> None:
             "summary": f"Về việc báo cáo kết quả rà soát chương trình đào tạo (kiểm tra {tag})",
         }},
     )["insert_office_documents_one"]["id"]
-    main_file = attach_main(staff, out_id, "Khoa bao cao ket qua gui Phong Dao tao, de nghi tong hop")
+    main_file = staff.attach_main(out_id, text_pdf("Khoa bao cao ket qua gui Phong Dao tao, de nghi tong hop"))
     main_file == {"role": "main", "version": 1} or fail(f"văn bản chính của dự thảo chưa đúng: {main_file}")
     ok("chuyên viên soạn công văn trả lời, tải văn bản chính (PDF) lên: phiên bản 1")
 
@@ -937,7 +929,7 @@ def main(argv: list[str] | None = None) -> None:
         {"o": {"type_code": "CV", "recipients": ["Trường Kinh tế"], "recipient_tenant_ids": [TENANT_KT],
                "summary": f"Về việc phối hợp tổ chức hội thảo khoa học liên khoa (kiểm tra {tag})"}},
     )["insert_office_documents_one"]["id"]
-    attach_main(staff, sent, "De nghi Truong Kinh te cu can bo tham gia ban to chuc hoi thao")
+    staff.attach_main(sent, text_pdf("De nghi Truong Kinh te cu can bo tham gia ban to chuc hoi thao"))
     staff.gql("mutation ($d: uuid!, $s: String!) { submitOutgoing(documentId: $d, signerId: $s) { status } }",
               {"d": sent, "s": signer})
     manager.complete(manager.wait_task(sent, "vbdi.duyetPhong"), "approve", {})
@@ -1342,7 +1334,7 @@ def main(argv: list[str] | None = None) -> None:
         {"o": {"type_code": "TB", "recipients": ["Các bộ môn"],
                "summary": f"Thông báo lịch họp giao ban tháng 11 (kiểm tra {tag})"}},
     )["insert_office_documents_one"]["id"]
-    attach_main(staff, waiting, "Khoa thong bao lich hop giao ban thang 11")
+    staff.attach_main(waiting, text_pdf("Khoa thong bao lich hop giao ban thang 11"))
     started = time.time()
     staff.gql("mutation ($d: uuid!, $s: String!) { submitOutgoing(documentId: $d, signerId: $s) { status } }",
               {"d": waiting, "s": signer})

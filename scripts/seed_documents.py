@@ -209,6 +209,15 @@ def render_pdfs(pages: list[str]) -> list[bytes]:
     return [base64.b64decode(p) for p in json.loads(out)]
 
 
+def _draft_html(d: Draft) -> str:
+    """Văn bản chính người soạn tải lên (#688): trích yếu, nội dung trên một trang PDF có lớp chữ — trợ lý hỏi đáp
+    trích nguyên văn nội dung ở trang 1 (seed/hoi-dap/cau-hoi.json)."""
+    e = html.escape
+    return (f'<!doctype html><html lang="vi"><head><meta charset="utf-8"></head><body style="font: 13pt '
+            f'\'Liberation Serif\', serif"><p><b>{e(d.summary)}</b></p>'
+            + "".join(f"<p>{e(line)}</p>" for line in d.body.split("\n")) + "</body></html>")
+
+
 def _receive(clerk: Session, s: Sample, pdf: bytes) -> str:
     file = clerk.upload(f"{s.symbol.replace('/', '-')}.pdf", pdf)
     doc = clerk.gql(
@@ -283,14 +292,13 @@ def _run_outgoing(clerk_name: str, director_name: str, drafts: list[Draft]) -> i
         return people[name]
 
     signer = _user_id(clerk, director_name)
+    todo = [d for d in drafts if not person(d.drafter).gql(
+        "query ($s: String!) { office_documents(where: {direction: {_eq: \"out\"}, summary: {_eq: $s}}, limit: 1) "
+        "{ id } }", {"s": d.summary})["office_documents"]]
     created = 0
-    for d in drafts:
+    for d, pdf in zip(todo, render_pdfs([_draft_html(d) for d in todo]), strict=True):
         drafter = person(d.drafter)
-        found = drafter.gql("query ($s: String!) { office_documents(where: {direction: {_eq: \"out\"}, "
-                            "summary: {_eq: $s}}, limit: 1) { id } }", {"s": d.summary})["office_documents"]
-        if found:
-            continue
-        draft: dict = {"type_code": d.type_code, "summary": d.summary, "body": d.body, "recipients": list(d.recipients)}
+        draft: dict = {"type_code": d.type_code, "summary": d.summary, "recipients": list(d.recipients)}
         if d.reply_to:
             reply = clerk.gql("query ($s: String!) { office_documents(where: {symbol: {_eq: $s}}, limit: 1) { id } }",
                               {"s": d.reply_to})["office_documents"]
@@ -298,6 +306,7 @@ def _run_outgoing(clerk_name: str, director_name: str, drafts: list[Draft]) -> i
                 draft["reply_to_id"] = reply[0]["id"]
         doc_id = drafter.gql("mutation ($o: office_documents_insert_input!) { insert_office_documents_one(object: $o) "
                              "{ id } }", {"o": draft})["insert_office_documents_one"]["id"]
+        drafter.attach_main(doc_id, pdf)
         created += 1
         if d.stop == "draft":
             continue

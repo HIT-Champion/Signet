@@ -325,46 +325,38 @@ global_rules:
                 ctl:ruleRemoveTargetById=932000-932999;ARGS:json.query,
                 ctl:ruleRemoveTargetById=933000-933999;ARGS:json.query,
                 ctl:ruleRemoveTargetById=942290;ARGS:json.query"
-              # Loại trừ 5 — chữ tự do người dùng gõ, gửi trong biến GraphQL: Nội dung, Trích yếu của văn bản đi (soạn,
-              # sửa), Trích yếu văn bản đến, ý kiến chỉ đạo, ghi chú, kết quả xử lý, góp ý. Văn bản hành chính có đề mục
-              # La Mã I./II./III. trùng lệnh PowerShell (932125), khối chữ ký gộp liền trùng PHP (933210), dòng mở đầu
-              # bằng URL nội bộ http://<IP> trùng RFI (931100), câu mở đầu bằng "File"/"http"/"ftp" và kết thúc bằng "?"
-              # ("File đính kèm ở đâu?") trùng RFI (931120). Chữ chỉ được lưu và hiện ra (svc-files escape khi dựng
-              # PDF), không chạy, không include, không tải URL. Gỡ đúng dải id 932…, 933… và hai luật 931100, 931120
-              # trên đúng khóa biến của giao diện — khóa khác vẫn soi đủ; SQLi, XSS, duyệt thư mục, Log4Shell (944…),
-              # Node.js (934…) trong các khóa này vẫn bị chặn
+              # Loại trừ 5 — chữ tự do người dùng gõ, gửi trong biến GraphQL: Trích yếu của văn bản đi (soạn, sửa; nội
+              # dung là PDF tải lên), Trích yếu văn bản đến, ý kiến chỉ đạo, ghi chú, kết quả xử lý, góp ý. Văn bản hành
+              # chính có đề mục La Mã I./II./III. trùng lệnh PowerShell (932125), khối chữ ký gộp liền trùng PHP
+              # (933210), dòng mở đầu bằng URL nội bộ http://<IP> trùng RFI (931100), câu mở đầu bằng
+              # "File"/"http"/"ftp" và kết thúc bằng "?" ("File đính kèm ở đâu?") trùng RFI (931120). Chữ chỉ được lưu
+              # và hiện ra, không chạy, không include, không tải URL. Gỡ đúng dải id 932…, 933… và hai luật 931100,
+              # 931120 trên đúng khóa biến của giao diện — khóa khác vẫn soi đủ; SQLi, XSS, duyệt thư mục, Log4Shell
+              # (944…), Node.js (934…) trong các khóa này vẫn bị chặn
               - >-
                 SecRule REQUEST_FILENAME "@streq /v1/graphql" "id:10031,phase:1,pass,nolog,
-                ctl:ruleRemoveTargetById=932000-932999;ARGS:json.variables.o.body,
                 ctl:ruleRemoveTargetById=932000-932999;ARGS:json.variables.o.summary,
-                ctl:ruleRemoveTargetById=932000-932999;ARGS:json.variables.set.body,
                 ctl:ruleRemoveTargetById=932000-932999;ARGS:json.variables.set.summary,
                 ctl:ruleRemoveTargetById=932000-932999;ARGS:json.variables.d.summary,
                 ctl:ruleRemoveTargetById=932000-932999;ARGS:json.variables.d.instruction,
                 ctl:ruleRemoveTargetById=932000-932999;ARGS:json.variables.d.note,
                 ctl:ruleRemoveTargetById=932000-932999;ARGS:json.variables.d.result_note,
                 ctl:ruleRemoveTargetById=932000-932999;ARGS:json.variables.c,
-                ctl:ruleRemoveTargetById=933000-933999;ARGS:json.variables.o.body,
                 ctl:ruleRemoveTargetById=933000-933999;ARGS:json.variables.o.summary,
-                ctl:ruleRemoveTargetById=933000-933999;ARGS:json.variables.set.body,
                 ctl:ruleRemoveTargetById=933000-933999;ARGS:json.variables.set.summary,
                 ctl:ruleRemoveTargetById=933000-933999;ARGS:json.variables.d.summary,
                 ctl:ruleRemoveTargetById=933000-933999;ARGS:json.variables.d.instruction,
                 ctl:ruleRemoveTargetById=933000-933999;ARGS:json.variables.d.note,
                 ctl:ruleRemoveTargetById=933000-933999;ARGS:json.variables.d.result_note,
                 ctl:ruleRemoveTargetById=933000-933999;ARGS:json.variables.c,
-                ctl:ruleRemoveTargetById=931100;ARGS:json.variables.o.body,
                 ctl:ruleRemoveTargetById=931100;ARGS:json.variables.o.summary,
-                ctl:ruleRemoveTargetById=931100;ARGS:json.variables.set.body,
                 ctl:ruleRemoveTargetById=931100;ARGS:json.variables.set.summary,
                 ctl:ruleRemoveTargetById=931100;ARGS:json.variables.d.summary,
                 ctl:ruleRemoveTargetById=931100;ARGS:json.variables.d.instruction,
                 ctl:ruleRemoveTargetById=931100;ARGS:json.variables.d.note,
                 ctl:ruleRemoveTargetById=931100;ARGS:json.variables.d.result_note,
                 ctl:ruleRemoveTargetById=931100;ARGS:json.variables.c,
-                ctl:ruleRemoveTargetById=931120;ARGS:json.variables.o.body,
                 ctl:ruleRemoveTargetById=931120;ARGS:json.variables.o.summary,
-                ctl:ruleRemoveTargetById=931120;ARGS:json.variables.set.body,
                 ctl:ruleRemoveTargetById=931120;ARGS:json.variables.set.summary,
                 ctl:ruleRemoveTargetById=931120;ARGS:json.variables.d.summary,
                 ctl:ruleRemoveTargetById=931120;ARGS:json.variables.d.instruction,

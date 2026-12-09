@@ -301,11 +301,8 @@ class RulesTest(unittest.TestCase):
         # Log4Shell không bao giờ được gỡ ở đây
         office = ROOT / "apps" / "office" / "app"
         sent = {
-            "json.variables.o.body": (office / "pages/van-ban-di/soan.vue", r"\{ o: \{ \.\.\.fields",
-                                      r"body: form\.body"),
             "json.variables.o.summary": (office / "pages/van-ban-di/soan.vue", r"\{ o: \{ \.\.\.fields",
                                          r"summary: form\.summary"),
-            "json.variables.set.body": (office / "pages/van-ban-di/soan.vue", r"_set: \$set", r"set: fields"),
             "json.variables.set.summary": (office / "pages/van-ban-di/soan.vue", r"_set: \$set", r"set: fields"),
             "json.variables.d.summary": (office / "pages/van-ban-den/tiep-nhan.vue", r"receiveIncoming\(data: \$d\)",
                                          r"summary: multiLine\(form\.summary\)"),
