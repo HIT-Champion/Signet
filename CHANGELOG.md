@@ -51,6 +51,8 @@ Mỗi thay đổi một dòng, kèm số issue hoặc PR trên GitHub; chi tiế
   `make seed`, `moc app install`, Flowable) khỏi màn hình (#661).
 - Nhật ký `ai.unit_endpoint_failed` ghi vì sao endpoint mô hình của đơn vị hỏng (host, mã, câu báo; không có khóa);
   alertmanager ghi được silences, nflog trên tmpfs (trước đó báo `permission denied` mỗi 15 phút) (#658).
+- Văn bản đi có hạn giải quyết: người soạn đặt, đổi, bỏ tới lúc trình (không trước hôm nay); Hộp việc hiện hạn ở
+  mọi bước; dự thảo quá hạn vẫn cấp số, phát hành được (#687).
 
 ## [1.6.0] - 2026-12-07
 
