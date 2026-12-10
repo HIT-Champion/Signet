@@ -338,3 +338,13 @@ test('gọi /rest/v1: địa chỉ, token, Prefer; tổng số dòng; thân khô
   assert.deepEqual(docThan('[{"id":1}]'), [{ id: 1 }])
   for (const v of ['', null, '<html>403 Forbidden</html>']) assert.equal(docThan(v), null)
 })
+
+
+test('menu thu gọn giữ ứng dụng mới, mở lại mục phụ mà không mất mô tả bảng', async () => {
+  const { menuApps } = await import('../public/menu.js')
+  const names = ['bao_cao', 'mau_in', 'muon_phong_thiet_bi', 'yeu_cau', 'dang_ky_muon_phong', 'ung_dung_moi']
+  const spec = { definitions: Object.fromEntries(names.map((table) => [table, { description: table }])) }
+  assert.deepEqual(menuApps(spec).map((a) => a.table).sort(), ['dang_ky_muon_phong', 'ung_dung_moi'])
+  assert.equal(menuApps(spec, 'en', true).length, names.length)
+  assert.equal(apps(spec).length, names.length)
+})

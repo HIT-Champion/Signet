@@ -297,3 +297,29 @@ test('khung xem nguồn của Hỏi đáp: bản scan giữ kiểu ảnh, HTML, 
     assert.equal(viewerType(type), 'application/pdf', String(type))
   }
 })
+
+
+test('nội dung yêu cầu sinh: đọc đúng id, cùng token; không đoán khi 403 hoặc trả nhầm dòng', async () => {
+  const originalFetch = globalThis.fetch
+  const link = '/sinh/?dong=2#/dat_phong'
+  const spec = { definitions: { dat_phong: { description: 'Đặt phòng', properties: { id: {}, phong: { description: 'Phòng' } } } } }
+  const paths: string[] = []
+  let denied = false, wrong = false
+  globalThis.fetch = async (input, init) => {
+    const path = String(input); paths.push(path)
+    assert.ok(new Headers(init?.headers).get('Authorization')?.startsWith('Bearer '))
+    if (path === '/rest/v1/') return Response.json(spec)
+    assert.equal(path, '/rest/v1/dat_phong?id=eq.2&limit=1')
+    return denied ? new Response('', { status: 403 }) : Response.json([{ id: wrong ? 3 : 2, phong: 'P501' }])
+  }
+  try {
+    const result = await api.generatedTaskDetails([link, link, 'https://evil.example/'], 'vi')
+    assert.equal(result[link]?.title, 'Đặt phòng')
+    assert.equal(result[link]?.summary, 'P501')
+    assert.equal(paths.length, 2)
+    denied = true
+    assert.deepEqual(await api.generatedTaskDetails([link], 'vi'), {})
+    denied = false; wrong = true
+    assert.deepEqual(await api.generatedTaskDetails([link], 'vi'), {})
+  } finally { globalThis.fetch = originalFetch }
+})

@@ -129,3 +129,7 @@ không chú thích, chú thích nhiều dòng.
 ### Tài nguyên trình duyệt sau nâng cấp
 
 Docker build đóng gói CSS, JS, bản dịch và thư viện cục bộ vào `assets/<băm-nội-dung>/`; HTML trỏ tới cùng bộ phiên bản. Import module tương đối giữ nguyên trong thư mục đó. Khi bất kỳ tệp đầu vào đổi, toàn bộ bộ tài nguyên có URL mới, tránh HTML mới dùng CSS/bản dịch cũ trong cache. Không đổi cấu hình SSO hoặc API; URL tĩnh cũ vẫn được giữ để tab đã mở tiếp tục hoạt động.
+
+### Menu thu gọn khi trình diễn
+
+Mặc định menu tạm ẩn bốn mục phụ `bao_cao`, `mau_in`, `muon_phong_thiet_bi`, `yeu_cau`. Chọn **Hiện mục phụ** để mở lại trong tab hiện tại; **Ẩn mục phụ** chỉ thu gọn menu và giữ nguyên biểu mẫu đang nhập. Ứng dụng mới khác vẫn tự xuất hiện từ mô tả API. Đây không phải thay đổi phân quyền: dữ liệu, đường mở trực tiếp, báo cáo và nút in của từng yêu cầu vẫn giữ nguyên. Khi vào `/sinh/` không có bảng được chọn, trang mở ứng dụng chính đầu tiên thay vì bảng cấu hình báo cáo.

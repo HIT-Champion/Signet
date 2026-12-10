@@ -17,6 +17,7 @@
 // Gọi lõi Signet qua APISIX cùng tên miền: GraphQL (Hasura) cho dữ liệu và thao tác nghiệp vụ, REST của
 // svc-files cho tệp và tìm kiếm. Mọi yêu cầu mang access token của người dùng.
 
+import { sinhTask, sinhRequestDetails, type SinhRequestDetails } from '~/utils/sinhApproval'
 import type { ArchiveStats } from '~/utils/archiveStats'
 
 export class ApiError extends Error {
@@ -523,6 +524,36 @@ export function useApi() {
     return await res.json() as T
   }
 
+  /** Nội dung yêu cầu sinh: cùng token/quyền PostgREST như ứng dụng /sinh; không nâng quyền. */
+  async function generatedTaskDetails(links: string[], lang: string): Promise<Record<string, SinhRequestDetails>> {
+    const result: Record<string, SinhRequestDetails> = {}
+    const requests = [...new Set(links)].map((link) => ({ link, target: sinhTask(link) }))
+      .filter((v) => v.target !== null)
+    if (!requests.length) return result
+    try {
+      const res = await authFetch('/rest/v1/', { signal: AbortSignal.timeout(8000) })
+      if (!res.ok) return result
+      const spec = await res.json()
+      // Giới hạn số yêu cầu đồng thời khi Hộp việc có nhiều dòng.
+      let next = 0
+      await Promise.all(Array.from({ length: Math.min(3, requests.length) }, async () => {
+        while (next < requests.length) {
+          const { link, target } = requests[next++]!
+          if (!target) continue
+          try {
+            const path = `/rest/v1/${encodeURIComponent(target.table)}?id=eq.${target.row}&limit=1`
+            const response = await authFetch(path, { signal: AbortSignal.timeout(8000) })
+            if (!response.ok) continue
+            const rows = await response.json()
+            if (Array.isArray(rows) && rows.length === 1 && String(rows[0]?.id) === target.row)
+              result[link] = sinhRequestDetails(spec, target.table, rows[0], lang)
+          } catch { /* Không giữ dữ liệu cũ hoặc đoán nội dung khi không đọc được. */ }
+        }
+      }))
+    } catch { /* Hộp việc vẫn mở được, nội dung yêu cầu báo chưa tải được. */ }
+    return result
+  }
+
   return { gql, upload, download, preview, register, printRegister, search, readFile, ask, archiveCaseFile, readingRoom,
-    viewArchivedFile, viewFile, archiveStats, unitAi }
+    viewArchivedFile, viewFile, archiveStats, unitAi, generatedTaskDetails }
 }

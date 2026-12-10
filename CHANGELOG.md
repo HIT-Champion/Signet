@@ -10,6 +10,8 @@ Mỗi thay đổi một dòng, kèm số issue hoặc PR trên GitHub; chi tiế
 
 ### Đã sửa đổi
 
+- Thu gọn menu ứng dụng sinh (có nút hiện lại mục phụ); Hộp việc hiển thị tên ứng dụng dễ đọc và cho xem nội dung yêu cầu trước khi duyệt bằng đúng quyền hiện tại (#697).
+
 - Đóng gói tài nguyên giao diện ứng dụng sinh theo băm nội dung để tránh trộn CSS, module và bản dịch cũ sau nâng cấp (#695).
 
 - Không gian ứng dụng `/sinh` dùng nhận diện xanh–trắng cùng Văn phòng điện tử, thanh điều hướng theo màn hình,

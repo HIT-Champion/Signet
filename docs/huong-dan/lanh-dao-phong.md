@@ -61,3 +61,7 @@ Mở **Tự chẩn đoán** để tự đánh giá mức trưởng thành số c
 Trí tuệ. Trả lời từng câu để xem kết quả và việc nên làm trước. Lãnh đạo phòng không lưu được kết quả và không thấy
 bằng chứng đo được của đơn vị; hai việc đó dành cho lãnh đạo đơn vị. Bộ câu hỏi và cách chấm:
 [`tu-chan-doan.md`](../tu-chan-doan.md).
+
+### Xem yêu cầu của ứng dụng được tạo từ mô tả
+
+Trong Hộp việc, yêu cầu của ứng dụng sinh có tên ứng dụng và mã yêu cầu. Bấm tiêu đề hoặc **Xem yêu cầu** để mở các thông tin đã gửi ngay bên dưới, rồi dùng **Duyệt** hoặc **Từ chối** theo vai trò hiện có. Nội dung chỉ được đọc bằng quyền của người đăng nhập; nếu không đọc được, trang báo rõ và có **Thử lại**, không hiển thị dữ liệu phỏng đoán. **Thu gọn yêu cầu** đóng phần nội dung mà không thay đổi trạng thái xử lý.

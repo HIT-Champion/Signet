@@ -284,3 +284,7 @@ h1:focus-visible, h2:focus-visible { outline: 2px solid var(--focus); outline-of
 .chu-giai { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.25rem; font-size: 0.875rem; }
 .chu-giai li { display: flex; align-items: center; gap: 0.5rem; }
 .chu-giai .o { width: 0.875rem; height: 0.875rem; border-radius: 2px; flex: none; }
+
+.menu-more { margin: 12px 6px 0; padding: 10px 12px; color: #d3e9df; border: 1px solid #769f8e; border-radius: 9px; background: transparent; text-align: left; font: inherit; font-size: 13px; cursor: pointer; }
+.menu-more:hover { color: white; background: #174f40; }
+.menu-more:focus-visible { outline: 2px solid white; outline-offset: 3px; }
