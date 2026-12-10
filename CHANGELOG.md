@@ -63,6 +63,10 @@ Mỗi thay đổi một dòng, kèm số issue hoặc PR trên GitHub; chi tiế
 - Văn bản đi có hạn giải quyết: người soạn đặt, đổi, bỏ tới lúc trình (không trước hôm nay); Hộp việc hiện hạn ở
   mọi bước; dự thảo quá hạn vẫn cấp số, phát hành được (#687).
 
+### Bảo mật
+
+- Trang tài liệu (`website/`): ép `css-what` lên 8.1.0 để vá ba lỗ hổng OSV công bố ngày 10/12 (#703).
+
 ## [1.6.0] - 2026-12-07
 
 Tạo ứng dụng sinh từ lời mô tả: quản trị đơn vị trao đổi yêu cầu với trợ lý, xem trước đúng biểu mẫu `/sinh`, kiểm
