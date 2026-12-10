@@ -24,7 +24,48 @@ export const SINH_OUTCOMES = ['duyet', 'tu_choi'] as const
 /** link của việc → bảng, số dòng; việc văn bản (không có link) hay link lạ → null. */
 export function sinhTask(link: string | null | undefined): { table: string; row: string } | null {
   if (!link?.startsWith('/sinh/')) return null
-  const url = new URL(link, 'http://x')
-  const table = decodeURIComponent(url.hash.slice(1))
-  return table ? { table, row: url.searchParams.get('dong') ?? '' } : null
+  try {
+    const url = new URL(link, 'http://x')
+    if (url.pathname !== '/sinh/') return null
+    const table = decodeURIComponent(url.hash.replace(/^#\/?/, ''))
+    const row = url.searchParams.get('dong') ?? ''
+    return /^[a-zA-Z_][a-zA-Z0-9_]*$/.test(table) && /^[1-9]\d*$/.test(row)
+      && Number.isSafeInteger(Number(row)) ? { table, row } : null
+  } catch {
+    return null
+  }
+}
+
+export interface SinhRequestDetails {
+  title: string
+  summary: string
+  fields: { label: string; value: string }[]
+}
+interface SinhSpec {
+  definitions?: Record<string, { description?: string; properties?: Record<string, { description?: string }> }>
+  paths?: Record<string, { get?: { summary?: string; description?: string } }>
+}
+
+function label(note: string | undefined, fallback: string, lang: string) {
+  const lines = (note ?? '').split('\nNote:')[0]!.split('\n').map((v) => v.trim()).filter(Boolean)
+  return (lang === 'en' ? lines.find((v) => v.startsWith('en:'))?.slice(3).trim() : '')
+    || lines.find((v) => !v.startsWith('en:')) || fallback.replaceAll('_', ' ')
+}
+
+/** Chỉ mô tả dòng đã đọc bằng quyền hiện tại; Vue hiển thị giá trị như chữ, không render HTML. */
+export function sinhRequestDetails(spec: SinhSpec, table: string, row: Record<string, unknown>, lang = 'vi'): SinhRequestDetails {
+  const schema = spec.definitions?.[table]
+  const get = spec.paths?.[`/${table}`]?.get
+  const title = label(schema?.description || get?.summary, table, lang)
+  const hidden = new Set(['id', 'tenant_id', 'created_by', 'created_at'])
+  const fields = Object.entries(schema?.properties ?? {}).filter(([name]) => !hidden.has(name) && name in row)
+    .map(([name, prop]) => ({
+      label: label(prop.description, name, lang),
+      value: row[name] == null ? '—' : Array.isArray(row[name]) ? row[name].join(', ')
+        : typeof row[name] === 'object' ? JSON.stringify(row[name]) : String(row[name]),
+    }))
+  const summary = ['phong', 'tieu_de', 'ten', 'muc_dich'].map((name) => row[name])
+    .filter((v): v is string => typeof v === 'string' && !!v.trim())
+    .slice(0, 2).map((v) => v.slice(0, 160)).join(' · ')
+  return { title, summary, fields }
 }

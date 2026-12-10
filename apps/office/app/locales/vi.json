@@ -119,10 +119,14 @@
     "sourceCode": "Mã xác thực của bên gửi: {code}"
   },
   "inbox": {
-    "sinhRow": "Duyệt dòng #{row} của ứng dụng {table}",
+    "sinhRetry": "Thử lại",
+    "sinhUnavailable": "Chưa đọc được nội dung yêu cầu bằng quyền hiện tại. Vui lòng thử lại hoặc liên hệ quản trị.",
+    "sinhApplication": "Ứng dụng",
+    "sinhClose": "Thu gọn yêu cầu",
+    "sinhRow": "{table} — Yêu cầu #{row}",
     "sinhApprove": "Duyệt",
     "sinhReject": "Từ chối",
-    "sinhOpen": "Xem dòng trong ứng dụng",
+    "sinhOpen": "Xem yêu cầu",
     "title": "Hộp việc",
     "empty": "Không còn việc nào chờ bạn.",
     "received": "Nhận lúc",

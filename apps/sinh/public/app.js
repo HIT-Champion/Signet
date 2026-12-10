@@ -26,6 +26,7 @@
 // thái, nút Duyệt, Từ chối cho đúng vai, lọc "Chờ tôi duyệt" (duyet.js); trigger của khung CSDL kiểm lại.
 
 import { signIn, signOut } from './auth.js'
+import { menuApps } from './menu.js'
 import { BAO_CAO, banhTron, duongBaoCao, ketQua, kiemKhaiBao, loiBaoCao, so, thanh } from './bao-cao.js'
 import { locale, localize, saveLocale, savedLocale, setLocale, t } from './i18n.js'
 import { buocCuaToi, coTheDuyet, dongLichSu, suaDuoc, thanDuyet, trangThai } from './duyet.js'
@@ -45,6 +46,7 @@ const view = {
   nguoi: () => t('status.signingIn'),
   tin: () => t('status.loading'),
   loi: () => '',
+  phu: false,      // tạm thu gọn các mục cấu hình và ứng dụng mẫu
   spec: null,       // mô tả API đã nạp
   bang: null,       // tên bảng đang mở
   form: null,       // {schema, key, deletable} của bảng đang mở
@@ -101,8 +103,13 @@ function baoLoi(text) {
 const bangHash = () => decodeURIComponent(window.location.hash.replace(/^#\/?/, ''))
 
 function veMenu() {
-  const list = apps(view.spec, locale())
-  el('khong-co-bang').hidden = list.length > 0
+  const all = apps(view.spec, locale())
+  const list = menuApps(view.spec, locale(), view.phu)
+  el('khong-co-bang').hidden = list.length > 0 || view.bang !== null
+  el('khong-co-bang').textContent = all.length ? t('apps.onlyAuxiliary') : t('apps.empty')
+  el('menu-phu').hidden = menuApps(view.spec, locale()).length === all.length
+  el('menu-phu').textContent = view.phu ? t('nav.hideAuxiliary') : t('nav.showAuxiliary')
+  el('menu-phu').setAttribute('aria-expanded', String(view.phu))
   el('menu').replaceChildren(...list.map((a) => {
     const link = make('a', { className: 'tab', href: `#/${encodeURIComponent(a.table)}`, textContent: a.title })
     if (a.table === view.bang) link.setAttribute('aria-current', 'page')
@@ -596,7 +603,7 @@ async function luuSua(data) {
 /** Mở bảng theo tên (bảng không có trong menu thì mở bảng đầu tiên). */
 function moBang(table, { focus = true } = {}) {
   const list = apps(view.spec)
-  view.bang = list.some((a) => a.table === table) ? table : (list[0]?.table ?? null)
+  view.bang = list.some((a) => a.table === table) ? table : (menuApps(view.spec)[0]?.table ?? null)
   view.rows = null
   view.total = null
   view.tu = 0
@@ -659,6 +666,11 @@ async function main() {
   setLocale(savedLocale())
   localize(document)
   el('doi-ngon-ngu').addEventListener('click', switchLocale)
+  el('menu-phu').addEventListener('click', () => {
+    view.phu = !view.phu
+    veMenu()
+    if (!view.bang && view.phu) moBang(apps(view.spec)[0]?.table)
+  })
   const user = await signIn()
   if (!user) return
   view.nguoi = () => tenNguoi(user.access_token) || t('status.signedIn')

@@ -119,10 +119,14 @@
     "sourceCode": "Sender’s verification code: {code}"
   },
   "inbox": {
-    "sinhRow": "Approve row #{row} of the {table} app",
+    "sinhRetry": "Retry",
+    "sinhUnavailable": "Request details could not be read with your current permissions. Retry or contact an administrator.",
+    "sinhApplication": "Application",
+    "sinhClose": "Collapse request",
+    "sinhRow": "{table} — Request #{row}",
     "sinhApprove": "Approve",
     "sinhReject": "Reject",
-    "sinhOpen": "View the row in the app",
+    "sinhOpen": "View request",
     "title": "My tasks",
     "empty": "Nothing is waiting for you.",
     "received": "Received",

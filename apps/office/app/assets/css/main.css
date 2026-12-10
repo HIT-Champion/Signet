@@ -1560,3 +1560,22 @@
   .sg-nav-link:hover svg, .sg-task-link:hover .sg-task-go, .sg-task-link:focus-visible .sg-task-go,
   .btn-primary:active, .btn-secondary:active, .btn-ghost:active { transform: none !important; }
 }
+
+/* Yêu cầu của ứng dụng sinh: mở nội dung trong Hộp việc, không chen nút vào cột mũi tên hẹp. */
+.sg-task-link.sg-generated-task { grid-template-columns: minmax(0, 1fr) auto auto; }
+.sg-task-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.sg-task-open { padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.sg-task-open:hover { text-decoration: underline; }
+.sg-task-open:focus-visible { outline: 2px solid #0b6b53; outline-offset: 4px; }
+.sg-task-open.sg-task-title { font-weight: 600; }
+.sg-task-summary { color: var(--muted); overflow-wrap: anywhere; }
+.sg-request-details { margin: 0 20px 20px; padding: 20px; border: 1px solid var(--rule); border-radius: 12px; background: #f7faf8; }
+.sg-request-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 24px; margin: 0; }
+.sg-request-fields dt { color: var(--muted); font-size: 13px; margin-bottom: 4px; }
+.sg-request-fields dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 900px) {
+  .sg-task-link.sg-generated-task { grid-template-columns: minmax(0, 1fr); }
+  .sg-generated-task > * { grid-column: 1; }
+  .sg-task-actions { justify-content: flex-start; }
+  .sg-request-fields { grid-template-columns: minmax(0, 1fr); }
+}
