@@ -348,3 +348,16 @@ test('menu thu gọn giữ ứng dụng mới, mở lại mục phụ mà không
   assert.equal(menuApps(spec, 'en', true).length, names.length)
   assert.equal(apps(spec).length, names.length)
 })
+
+test('phạm vi Office loại bảng module khác kể cả khi mở mục phụ, giữ mô tả gốc', async () => {
+  const { menuApps, officeSpec } = await import('../public/menu.js')
+  const definitions = Object.fromEntries(['muon_phong','bao_cao','mau_in','inventory','logistics']
+    .map(table => [table,{ description: table }]))
+  const spec = { definitions }
+  const filtered = officeSpec(spec, { muon_phong:{parent_app:'office'},inventory:{parent_app:'standalone'},logistics:{parent_app:'standalone'} })
+  assert.deepEqual(menuApps(filtered).map(a=>a.table), ['muon_phong'])
+  assert.deepEqual(menuApps(filtered,'en',true).map(a=>a.table).sort(), ['bao_cao','mau_in','muon_phong'])
+  assert.equal(filtered.definitions.inventory,undefined)
+  assert.equal(Object.keys(spec.definitions).length,5)
+  assert.deepEqual(officeSpec({definitions:{}},{}).definitions,{})
+})

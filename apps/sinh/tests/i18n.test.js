@@ -193,12 +193,12 @@ test('localize gán chữ, thuộc tính và <html lang> theo ngôn ngữ đang 
     assert.equal(doc.documentElement.lang, 'en')
     assert.equal(button.textContent, 'Tiếng Việt')
     assert.deepEqual(button.set, { lang: 'vi' })
-    assert.deepEqual(tabs.set, { 'aria-label': 'Apps generated from tables' })
+    assert.deepEqual(tabs.set, { 'aria-label': 'Office extensions' })
     setLocale('vi')
     localize(doc)
     assert.equal(doc.documentElement.lang, 'vi')
     assert.equal(button.textContent, 'English')
-    assert.deepEqual(tabs.set, { 'aria-label': 'Các ứng dụng sinh từ bảng' })
+    assert.deepEqual(tabs.set, { 'aria-label': 'Các chức năng mở rộng Office' })
   } finally {
     setLocale('vi')
   }

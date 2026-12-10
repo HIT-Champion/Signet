@@ -16,9 +16,14 @@
 
 import { apps } from './openapi.js'
 
+/** Phạm vi giao diện Office. Quyền dữ liệu vẫn do DB kiểm; không xóa bảng ngoài phạm vi. */
+export function officeSpec(spec, access = {}) {
+  return { ...spec, definitions: Object.fromEntries(Object.entries(spec.definitions ?? {})
+    .filter(([table]) => !access[table] || (access[table].parent_app ?? 'office') === 'office')) }
+}
+
 // Chỉ thu gọn menu, không đổi tập bảng được phép đọc hoặc chức năng in/báo cáo.
 const AUXILIARY_TABLES = new Set(['bao_cao', 'mau_in', 'muon_phong_thiet_bi', 'yeu_cau'])
 export function menuApps(spec, lang = 'vi', showAuxiliary = false) {
   return apps(spec, lang).filter((app) => showAuxiliary || !AUXILIARY_TABLES.has(app.table))
 }
-

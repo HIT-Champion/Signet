@@ -1,6 +1,11 @@
-# app-sinh — Ứng dụng sinh từ bảng
+# app-sinh — Mở rộng Văn phòng điện tử
 
-Trang chung cho mọi bảng người vận hành nền tảng tạo trong Studio ở schema `sinh` (#560). Cắm vào lõi bằng một lệnh
+Khu vực cho các chức năng mở rộng Office, dựng từ bảng trong schema `sinh`. Module độc lập như kho mở ở `/kho`,
+không đưa vào đây. `app_access.parent_app` phân biệt phạm vi Office và các mẫu ngoài Office; quyền đọc/ghi vẫn do DB
+kiểm. Bảng sinh mới mặc định mở rộng Office; bảng legacy giữ phạm vi Office tương thích. Trang lọc mô tả trước khi
+dựng menu, đường dẫn trực tiếp và mục phụ, không xóa dữ liệu ngoài phạm vi. Hộp việc Office cũng lọc theo phạm vi.
+
+Cắm vào lõi bằng một lệnh
 như các ứng dụng khác:
 
 ```bash
@@ -10,7 +15,7 @@ python3 scripts/moc.py app remove sinh                     # gỡ: trang, client
 
 ## Giao diện
 
-Không gian ứng dụng dùng nhận diện xanh–trắng của Văn phòng điện tử (#693). Trên máy tính, chọn ứng dụng ở thanh
+Không gian mở rộng dùng nhận diện xanh–trắng của Văn phòng điện tử (#693). Trên máy tính, chọn chức năng ở thanh
 bên trái; mục đang mở có nền trắng. Trên màn hình nhỏ, danh sách ứng dụng nằm ngang ở đầu trang và cuộn được khi
 không đủ chỗ. Liên kết **Văn phòng điện tử** ở thanh bên đưa về không gian chính.
 
@@ -23,7 +28,7 @@ thao tác như trước. Nút đổi ngôn ngữ giữ chữ đang gõ dở. Kh�
 
 Không có mã riêng cho bảng nào. Trang đọc mô tả API mà PostgREST tự sinh (`GET /rest/v1/`, Swagger 2.0) rồi dựng:
 
-- **menu**: mỗi bảng có `COMMENT ON TABLE` là một mục. Dòng đầu chú thích là tên, các dòng sau là lời giới thiệu.
+- **menu**: mỗi bảng thuộc phạm vi Office có `COMMENT ON TABLE` là một mục. Dòng đầu chú thích là tên, các dòng sau là lời giới thiệu.
   Bảng không chú thích là bảng phụ, không lên menu;
 - **biểu mẫu thêm, sửa**: dựng bằng `schema-form.js` (chép từ `apps/nghi-phep`) từ JSON Schema do `openapi.js` đổi ra.
   Ô theo kiểu cột, nhãn theo chú thích: xem hai mục dưới;

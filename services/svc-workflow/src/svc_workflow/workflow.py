@@ -642,8 +642,11 @@ class Workflow:
     # --- hộp việc -------------------------------------------------------------------------------------
 
     async def my_tasks(self, actor: Actor) -> list[dict[str, Any]]:
+        from .app_access import group, rights
+        access = await rights(self.hasura, actor)
+        groups = actor.groups + [group(actor.tenant_id,b,s) for b,r in access.items() for s in r['steps']]
         try:
-            tasks = await self.flowable.tasks_for(actor.user_id, actor.groups)
+            tasks = await self.flowable.tasks_for(actor.user_id, groups)
         except FlowableError as exc:
             raise WorkflowError("workflow_unavailable", "Chưa lấy được hộp việc, thử lại sau", 503) from exc
         mine = [t for t in tasks
@@ -663,7 +666,10 @@ class Workflow:
             }
             for t in mine
             if t.variables.get("documentId")
-        ] + [entry for t in tasks if (entry := inbox_entry(t, actor))]   # duyệt dòng sinh (#664), mở ở /sinh
+        ] + [entry for t in tasks if (entry := inbox_entry(t, actor))
+             and (t.variables.get('bang') not in access or
+                  (access[t.variables['bang']].get('parent_app','office') == 'office' and
+                   int(t.form_key.rpartition('buoc')[2] or 0) in access[t.variables['bang']]['steps']))]
 
     # --- sơ đồ quy trình (#603) -------------------------------------------------------------------------
 

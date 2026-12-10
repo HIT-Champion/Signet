@@ -81,10 +81,17 @@ export function describeNotification(t: Translate, n: Pick<RealtimeMessage, 'kin
 
 // Bấm vào thông báo (chuông, toast): văn bản gắn kèm; cảnh báo vận hành mở trang trạng thái hệ thống, đổi mô hình
 // AI của đơn vị mở trang Mô hình AI, dòng chờ duyệt của ứng dụng tạo từ mô tả mở hộp việc
-export function notificationLink(n: Pick<RealtimeMessage, 'kind' | 'document_id'>): string | undefined {
+export function notificationLink(n: Pick<RealtimeMessage, 'kind' | 'document_id'> & Partial<Pick<RealtimeMessage, 'data'>>): string | undefined {
   if (n.document_id) return `/van-ban/${n.document_id}`
   if (n.kind === 'ai.unit_changed') return '/ung-dung/mo-hinh-ai'
-  if (n.kind === 'sinh.duyet') return '/'
+  if (n.kind === 'sinh.duyet') {
+    const table = String(n.data?.bang ?? '')
+    if (/^app__[a-z][a-z0-9_]{1,29}$/.test(table)) {
+      const row = String(n.data?.dong ?? '')
+      return '/app/' + table.slice(5) + (/^[1-9][0-9]*$/.test(row) ? '?dong=' + row : '')
+    }
+    return '/'
+  }
   return n.kind === 'ops.alert' ? '/trang-thai' : undefined
 }
 

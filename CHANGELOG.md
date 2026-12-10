@@ -21,6 +21,10 @@ Mỗi thay đổi một dòng, kèm số issue hoặc PR trên GitHub; chi tiế
 
 ### Đã thêm
 
+- Cho phép tạo thủ công ứng dụng độc lập với schema, đường dẫn và menu riêng hoặc mở rộng Văn phòng điện tử (#699).
+- Quản trị đơn vị có thể cấp tài khoản và phân quyền đọc, ghi, duyệt từng bước theo ứng dụng (#699).
+- Bổ sung mô-đun xuất nhập kho cài qua manifest, có danh mục hàng hóa, sổ giao dịch và kiểm tra số tồn (#699).
+
 - Đồng bộ tài khoản và đăng xuất giữa các tab cùng hồ sơ trình duyệt; bỏ phiên, bản nháp cũ khi đổi tài khoản trước
   khi xác thực lại qua SSO, không chia sẻ token giữa tab (#668).
 - Cảnh báo vận hành: quản trị đơn vị chọn người nhận, tắt tạm một cảnh báo cho riêng đơn vị mình rồi bật lại trên

@@ -22,8 +22,8 @@
 # Container chỉ phục vụ trang tĩnh. Cách dùng: README.md cùng thư mục.
 
 name: sinh
-title: Ứng dụng sinh từ bảng
-description: Menu, danh sách, biểu mẫu dựng tự động từ các bảng mô tả trong Studio — API do PostgREST sinh
+title: Mở rộng Văn phòng điện tử
+description: Các chức năng bổ sung cho Văn phòng điện tử, dùng chung định danh và dịch vụ lõi Office
 version: 1.0.0
 path: /sinh
 

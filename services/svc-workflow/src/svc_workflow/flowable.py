@@ -258,6 +258,17 @@ class FlowableClient:
         links = await self._request("GET", f"/runtime/tasks/{_path_id(task_id)}/identitylinks")
         return [link["group"] for link in links if link.get("group") and link.get("type") == "candidate"]
 
+    async def replace_candidate_groups(self, task_id: str, groups: list[str]) -> None:
+        path = f"/runtime/tasks/{_path_id(task_id)}/identitylinks"
+        current = await self.candidate_groups(task_id)
+        # Thêm nhóm đích trước; API từ chối quyết định vẫn được DB kiểm riêng.
+        for g in groups:
+            if g not in current:
+                await self._request("POST", path, json={"group": g, "type": "candidate"})
+        for g in current:
+            if g not in groups:
+                await self._request("DELETE", f"{path}/groups/{quote(g, safe='')}/candidate")
+
     async def claim(self, task_id: str, user_id: str | None) -> None:
         """Nhận việc cho user_id; None trả việc về nhóm. Người khác đã nhận thì Flowable trả 409."""
         await self._request("POST", f"/runtime/tasks/{_path_id(task_id)}",
