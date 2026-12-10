@@ -19,5 +19,24 @@
 # package.json) và xóa mục.
 #
 # serialize-javascript, tinypool, uuid của sockjs được ép lên bản vá (#349); faye-websocket, websocket-driver của
-# sockjs cũng vậy (#640). Hiện không có mục nào: OSV rút GHSA-gcqx-w48m-w2h4 (deepmerge) ngày 16/11, còn
-# GHSA-g3hv-75wg-m249 chỉ khớp minimatch từ 7.0.0, serve-handler dùng 3.1.5.
+# sockjs cũng vậy (#640). OSV rút GHSA-gcqx-w48m-w2h4 (deepmerge) ngày 16/11, còn GHSA-g3hv-75wg-m249 chỉ khớp
+# minimatch từ 7.0.0, serve-handler dùng 3.1.5.
+#
+# css-what (#701): bản vá 8.1.0 chỉ có ở bản chính 8 (chỉ ESM, Node ≥ 20.19), mà css-select 5.2.2 và 4.3.0 (qua
+# renderkid), cheerio-select 2.1.0, svgo 3.3.5 đều khai ^6. Các gói này chỉ chạy lúc dựng trang tĩnh, đầu vào là mã và
+# nội dung của repo. Gỡ ba mục dưới khi chúng lên css-what 8.
+
+[[IgnoredVulns]]
+id = "GHSA-2xp8-p559-r942"
+ignoreUntil = 2026-12-31
+reason = "css-what 6.2.2: selector lồng sâu tràn ngăn xếp; chỉ chạy lúc dựng trang tĩnh, bản vá ở 8.x (#701)."
+
+[[IgnoredVulns]]
+id = "GHSA-4x64-245j-54h4"
+ignoreUntil = 2026-12-31
+reason = "css-what 6.2.2: in lại ký tự phân cách CSS; chỉ chạy lúc dựng trang tĩnh, bản vá ở 8.x (#701)."
+
+[[IgnoredVulns]]
+id = "GHSA-9j36-46c5-8qff"
+ignoreUntil = 2026-12-31
+reason = "css-what 6.2.2: in lại selector lồng sâu tràn ngăn xếp; chỉ chạy lúc dựng trang tĩnh, bản vá ở 8.x (#701)."

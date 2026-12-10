@@ -63,6 +63,11 @@ Mỗi thay đổi một dòng, kèm số issue hoặc PR trên GitHub; chi tiế
 - Văn bản đi có hạn giải quyết: người soạn đặt, đổi, bỏ tới lúc trình (không trước hôm nay); Hộp việc hiện hạn ở
   mọi bước; dự thảo quá hạn vẫn cấp số, phát hành được (#687).
 
+### Bảo mật
+
+- Ba cảnh báo `css-what` công bố 10/12 ghi bỏ qua có hạn trong trang tài liệu: bản vá chỉ có ở 8.x, gói chỉ
+  chạy lúc dựng (#701).
+
 ## [1.6.0] - 2026-12-07
 
 Tạo ứng dụng sinh từ lời mô tả: quản trị đơn vị trao đổi yêu cầu với trợ lý, xem trước đúng biểu mẫu `/sinh`, kiểm
