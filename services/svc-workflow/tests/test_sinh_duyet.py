@@ -221,6 +221,8 @@ class Db:
         self.note: str | None = None      # chú thích bảng; None: run_sql lỗi, phần duyệt dùng quy trình chung
 
     async def read_sql(self, sql: str) -> list[list[str]]:
+        if 'sinh_khung.app_access' in sql:
+            return [['{}' if 'jsonb_object_agg' in sql else 'NULL']]
         if self.note is None:
             raise HasuraError("run_sql tắt")
         assert sql == f"select coalesce(obj_description(to_regclass('sinh.{BANG}'), 'pg_class'), '')"

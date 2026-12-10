@@ -18,10 +18,11 @@
 
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
+import type { SinhRequestDetails } from '~/utils/sinhApproval'
 
 // Một việc trong lịch hạn của hộp việc: cả dòng là một liên kết tới văn bản. Hạn nằm ở đầu nhóm nên dòng không nhắc
 // lại; dòng chỉ có dấu độ khẩn, trích yếu, số ký hiệu, nơi gửi, ngày nhận việc và bước phải làm. Việc duyệt dòng của
-// ứng dụng tạo từ mô tả (#664, sinhTask): liên kết mở dòng ở /sinh, hai nút Duyệt, Từ chối gửi completeTask.
+// ứng dụng tạo từ mô tả: xem nội dung ngay trong Hộp việc; hai nút Duyệt, Từ chối gửi completeTask.
 interface QueueTask {
   id: string
   name: string
@@ -29,6 +30,8 @@ interface QueueTask {
   created_at: string
   due_on: string | null
   urgency: string
+  generated?: SinhRequestDetails
+  generatedLoading?: boolean
   document_id: string | null
   link?: string | null
   document: { symbol: string | null; summary: string; issuer_name: string | null } | null
@@ -41,6 +44,8 @@ const { gql } = useApi()
 const notice = useNotice()
 const sinh = computed(() => sinhTask(props.task.link))
 const busy = ref(false)
+const expanded = ref(false)
+watch(() => props.task.id, () => { expanded.value = false })
 
 async function decide(outcome: (typeof SINH_OUTCOMES)[number]) {
   if (busy.value) return
@@ -60,19 +65,39 @@ async function decide(outcome: (typeof SINH_OUTCOMES)[number]) {
 
 <template>
   <li v-if="sinh" class="sg-task-item">
-    <div class="sg-task-link">
+    <div class="sg-task-link sg-generated-task">
       <span class="sg-task-identity">
-        <span class="sg-task-title">{{ t('inbox.sinhRow', { row: sinh.row, table: sinh.table }) }}</span>
+        <button type="button" class="sg-task-title sg-task-open" :aria-expanded="expanded"
+          :aria-controls="`request-${task.id}`" @click="expanded = !expanded">
+          {{ t('inbox.sinhRow', { row: sinh.row, table: task.generated?.title || t('inbox.sinhApplication') }) }}
+        </button>
+        <span v-if="task.generated?.summary" class="sg-task-summary">{{ task.generated.summary }}</span>
         <span class="sg-task-meta">
-          <a :href="task.link ?? undefined">{{ t('inbox.sinhOpen') }}</a>
+          <button type="button" class="sg-task-open" :aria-expanded="expanded"
+            :aria-controls="`request-${task.id}`" @click="expanded = !expanded">
+            {{ t(expanded ? 'inbox.sinhClose' : 'inbox.sinhOpen') }}
+          </button>
           <span>{{ t('desk.received', { date: fmtDate(task.created_at).slice(0, 5) }) }}</span>
         </span>
       </span>
       <span class="sg-task-step">{{ t(`task.${task.form_key}`) }}</span>
-      <span class="flex gap-2">
+      <span class="sg-task-actions">
         <button type="button" class="btn-primary" :disabled="busy" @click="decide('duyet')">{{ t('inbox.sinhApprove') }}</button>
         <button type="button" class="btn-secondary" :disabled="busy" @click="decide('tu_choi')">{{ t('inbox.sinhReject') }}</button>
       </span>
+    </div>
+    <div :hidden="!expanded" :id="`request-${task.id}`" class="sg-request-details" role="region"
+      :aria-label="t('inbox.sinhRow', { row: sinh.row, table: task.generated?.title || t('inbox.sinhApplication') })">
+      <p v-if="task.generatedLoading" role="status">{{ t('fe.loading') }}</p>
+      <dl v-else-if="task.generated?.fields.length" class="sg-request-fields">
+        <div v-for="(field, i) in task.generated.fields" :key="i">
+          <dt>{{ field.label }}</dt><dd>{{ field.value }}</dd>
+        </div>
+      </dl>
+      <div v-else role="status">
+        <p>{{ t('inbox.sinhUnavailable') }}</p>
+        <button type="button" class="btn-secondary" @click="emit('done')">{{ t('inbox.sinhRetry') }}</button>
+      </div>
     </div>
   </li>
   <li v-else class="sg-task-item">

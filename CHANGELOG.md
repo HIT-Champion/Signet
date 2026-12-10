@@ -10,6 +10,8 @@ Mỗi thay đổi một dòng, kèm số issue hoặc PR trên GitHub; chi tiế
 
 ### Đã sửa đổi
 
+- Thu gọn menu ứng dụng sinh (có nút hiện lại mục phụ); Hộp việc hiển thị tên ứng dụng dễ đọc và cho xem nội dung yêu cầu trước khi duyệt bằng đúng quyền hiện tại (#697).
+
 - Đóng gói tài nguyên giao diện ứng dụng sinh theo băm nội dung để tránh trộn CSS, module và bản dịch cũ sau nâng cấp (#695).
 
 - Không gian ứng dụng `/sinh` dùng nhận diện xanh–trắng cùng Văn phòng điện tử, thanh điều hướng theo màn hình,
@@ -18,6 +20,10 @@ Mỗi thay đổi một dòng, kèm số issue hoặc PR trên GitHub; chi tiế
   dịch vụ cảm biến IoT (#691).
 
 ### Đã thêm
+
+- Cho phép tạo thủ công ứng dụng độc lập với schema, đường dẫn và menu riêng hoặc mở rộng Văn phòng điện tử (#699).
+- Quản trị đơn vị có thể cấp tài khoản và phân quyền đọc, ghi, duyệt từng bước theo ứng dụng (#699).
+- Bổ sung mô-đun xuất nhập kho cài qua manifest, có danh mục hàng hóa, sổ giao dịch và kiểm tra số tồn (#699).
 
 - Đồng bộ tài khoản và đăng xuất giữa các tab cùng hồ sơ trình duyệt; bỏ phiên, bản nháp cũ khi đổi tài khoản trước
   khi xác thực lại qua SSO, không chia sẻ token giữa tab (#668).

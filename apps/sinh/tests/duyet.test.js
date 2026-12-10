@@ -31,6 +31,13 @@ const BUOC = [{ vai: 'manager', nhan: { vi: 'Trưởng phòng duyệt', en: 'Man
   { vai: 'director', nhan: { vi: 'Giám đốc duyệt', en: '' } }]
 const params = (path) => [...new URLSearchParams(path.split('?')[1])]
 
+test('quyền app riêng thay vai chung: nhân viên được giao bước, trưởng khoa không tự có quyền', () => {
+  const row = { trang_thai: CHO, buoc_duyet: 1, created_by: 'creator' }
+  assert.equal(coTheDuyet(BUOC,row,{ vai: 'staff', nguoi: 'warehouse', steps: [1] }),true)
+  assert.equal(coTheDuyet(BUOC,row,{ vai: 'manager', nguoi: 'head', steps: [] }),false)
+  assert.equal(coTheDuyet(BUOC,row,{ vai: 'staff', nguoi: 'creator', steps: [1] }),false)
+})
+
 test('giá trị trạng thái trùng kiểu enum của khung CSDL', () => {
   assert.deepEqual([CHO, DA_DUYET, TU_CHOI], ['Chờ duyệt', 'Đã duyệt', 'Từ chối'])
 })

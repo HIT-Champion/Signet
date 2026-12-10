@@ -26,6 +26,7 @@
 // thái, nút Duyệt, Từ chối cho đúng vai, lọc "Chờ tôi duyệt" (duyet.js); trigger của khung CSDL kiểm lại.
 
 import { signIn, signOut } from './auth.js'
+import { menuApps, officeSpec } from './menu.js'
 import { BAO_CAO, banhTron, duongBaoCao, ketQua, kiemKhaiBao, loiBaoCao, so, thanh } from './bao-cao.js'
 import { locale, localize, saveLocale, savedLocale, setLocale, t } from './i18n.js'
 import { buocCuaToi, coTheDuyet, dongLichSu, suaDuoc, thanDuyet, trangThai } from './duyet.js'
@@ -45,6 +46,8 @@ const view = {
   nguoi: () => t('status.signingIn'),
   tin: () => t('status.loading'),
   loi: () => '',
+  phu: false,      // tạm thu gọn các mục cấu hình và ứng dụng mẫu
+  access: {},
   spec: null,       // mô tả API đã nạp
   bang: null,       // tên bảng đang mở
   form: null,       // {schema, key, deletable} của bảng đang mở
@@ -101,8 +104,13 @@ function baoLoi(text) {
 const bangHash = () => decodeURIComponent(window.location.hash.replace(/^#\/?/, ''))
 
 function veMenu() {
-  const list = apps(view.spec, locale())
-  el('khong-co-bang').hidden = list.length > 0
+  const all = apps(view.spec, locale())
+  const list = menuApps(view.spec, locale(), view.phu)
+  el('khong-co-bang').hidden = list.length > 0 || view.bang !== null
+  el('khong-co-bang').textContent = all.length ? t('apps.onlyAuxiliary') : t('apps.empty')
+  el('menu-phu').hidden = menuApps(view.spec, locale()).length === all.length
+  el('menu-phu').textContent = view.phu ? t('nav.hideAuxiliary') : t('nav.showAuxiliary')
+  el('menu-phu').setAttribute('aria-expanded', String(view.phu))
   el('menu').replaceChildren(...list.map((a) => {
     const link = make('a', { className: 'tab', href: `#/${encodeURIComponent(a.table)}`, textContent: a.title })
     if (a.table === view.bang) link.setAttribute('aria-current', 'page')
@@ -119,6 +127,7 @@ function veBang(draft) {
   el('mo-ta-bang').textContent = a.help
   el('mo-ta-bang').hidden = !a.help
   view.form = formSchema(view.spec, view.bang)
+  view.toi.steps = view.access[view.bang]?.steps
   apLuat()
   try {
     view.formMoi = mountForm(el('form-moi'), view.form.schema, {
@@ -132,6 +141,7 @@ function veBang(draft) {
     baoLoi(() => t('error.badForm', { error: err.message }))
   }
   veLoc()
+  el('form-moi').closest('section').hidden = view.access[view.bang]?.write === false
 }
 
 /** Luật cột trang phải tự làm (#663): ô liên kết thành ô chọn theo dòng đích đã nạp; câu báo cho cặp sau_cot có ô
@@ -173,7 +183,7 @@ async function taiLienKet() {
 }
 
 /** Bước của bảng đang mở mà vai mình duyệt (0: không có, không hiện lọc "Chờ tôi duyệt"). */
-const buocToi = () => (view.form.duyet && view.toi.nguoi ? buocCuaToi(view.form.duyet, view.toi.vai) : 0)
+const buocToi = () => (view.form.duyet && view.toi.nguoi ? view.toi.steps ? view.toi.steps[0] || 0 : buocCuaToi(view.form.duyet, view.toi.vai) : 0)
 
 /** Ô tìm, lọc của bảng đang mở: ẩn ô nào bảng không có cột dùng được; giữ cột đang chọn nếu bảng vẫn có. */
 function veLoc() {
@@ -227,7 +237,7 @@ function veDong() {
       nutDong)
     const dangSua = key !== null && view.sua !== null && view.sua.id === row[key]
     // dòng đã có kết quả duyệt: chỉ quản trị đơn vị sửa, xóa (như trigger moc_duyet)
-    const sua = suaDuoc(duyet, row, view.toi.vai)
+    const sua = view.access[view.bang]?.write !== false && suaDuoc(duyet, row, view.toi.vai)
     if (key !== null && !dangSua && sua) {
       const nut = make('button', { type: 'button', className: 'btn ghost', textContent: t('list.edit') })
       nut.addEventListener('click', () => moSua(row))
@@ -596,7 +606,7 @@ async function luuSua(data) {
 /** Mở bảng theo tên (bảng không có trong menu thì mở bảng đầu tiên). */
 function moBang(table, { focus = true } = {}) {
   const list = apps(view.spec)
-  view.bang = list.some((a) => a.table === table) ? table : (list[0]?.table ?? null)
+  view.bang = list.some((a) => a.table === table) ? table : (menuApps(view.spec)[0]?.table ?? null)
   view.rows = null
   view.total = null
   view.tu = 0
@@ -625,9 +635,11 @@ function moBang(table, { focus = true } = {}) {
 /** Quay lại tab: nạp lại mô tả API; bảng đổi (thêm cột trong Studio) thì vẽ lại, giữ chữ đang gõ ở form thêm mới. */
 async function napLaiMoTa() {
   if (document.visibilityState !== 'visible' || !view.spec) return
+  const previousAccess = JSON.stringify(view.access)
   const kq = await goi('GET', duong.spec())
   if (!kq.ok || !kq.data?.definitions) return
-  if (JSON.stringify(kq.data.definitions) === JSON.stringify(view.spec.definitions)) return
+  if (!await loadAccess(kq.data)) return
+  if (JSON.stringify(kq.data.definitions) === JSON.stringify(view.spec.definitions) && previousAccess === JSON.stringify(view.access)) return
   const draft = view.formMoi?.values()
   view.spec = kq.data
   if (!apps(view.spec).some((a) => a.table === view.bang)) {
@@ -655,10 +667,34 @@ function switchLocale() {
   veDong()
 }
 
+async function loadAccess(spec) {
+  const user = await signIn()
+  if (!user) return false
+  try {
+    const response = await fetch('/rest/v1/rpc/quyen_cua_toi', {
+      method: 'POST', headers: { Authorization: `Bearer ${user.access_token}`, 'Content-Type': 'application/json', 'Content-Profile': 'sinh_tao' },
+      body: '{}', cache: 'no-store',
+    })
+    if (!response.ok) throw new Error(`HTTP ${response.status}`)
+    view.access = await response.json()
+    spec.definitions = officeSpec(spec, view.access).definitions
+    for (const [table, right] of Object.entries(view.access)) if (!right.read) delete spec.definitions[table]
+    return true
+  } catch {
+    baoLoi(() => t('error.unavailable'))
+    return false
+  }
+}
+
 async function main() {
   setLocale(savedLocale())
   localize(document)
   el('doi-ngon-ngu').addEventListener('click', switchLocale)
+  el('menu-phu').addEventListener('click', () => {
+    view.phu = !view.phu
+    veMenu()
+    if (!view.bang && view.phu) moBang(apps(view.spec)[0]?.table)
+  })
   const user = await signIn()
   if (!user) return
   view.nguoi = () => tenNguoi(user.access_token) || t('status.signedIn')
@@ -672,6 +708,7 @@ async function main() {
     baoLoi(() => t('error.loadSpec', { error: kq.message || t('error.unavailable') }))
     return
   }
+  if (!await loadAccess(kq.data)) return
   view.spec = kq.data
   baoTin(() => '')
   el('ung-dung').hidden = false

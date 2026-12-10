@@ -128,6 +128,19 @@ def test_groups_follow_role_and_department():
     assert actor("tenant_admin").groups == []
 
 
+def test_office_inbox_excludes_non_office_extensions(workflow, flowable, hasura):
+    import json
+    from unittest.mock import AsyncMock
+    hasura.read_sql = AsyncMock(return_value=[[json.dumps({
+        'booking': {'steps':[1],'parent_app':'office'},
+        'warehouse_demo': {'steps':[1],'parent_app':'standalone'},
+    })]])
+    for name in ('booking','warehouse_demo'):
+        flowable.add_task(name,'sinh.buoc1',assignee='u-director',key='sinh-duyet')
+        flowable.tasks[name].variables.update({'bang':name,'dong':'1','initiator':'other-user'})
+    assert [t['id'] for t in run(workflow.my_tasks(actor('director','u-director')))] == ['booking']
+
+
 def test_inbox_reports_workflow_down(workflow, flowable):
     flowable.down = True
     with pytest.raises(WorkflowError) as e:

@@ -32,7 +32,7 @@ export const buocCuaToi = (duyet, vai) => (vai ? duyet.findIndex((b) => b.vai ==
 
 /** Hiện nút Duyệt, Từ chối: dòng còn chờ, bước đang chờ là của vai mình, mình không phải người tạo dòng. */
 export function coTheDuyet(duyet, row, toi) {
-  return row.trang_thai === CHO && Boolean(toi.vai) && duyet[row.buoc_duyet - 1]?.vai === toi.vai
+  return row.trang_thai === CHO && (toi.steps ? toi.steps.includes(row.buoc_duyet) : Boolean(toi.vai) && duyet[row.buoc_duyet - 1]?.vai === toi.vai)
     && Boolean(toi.nguoi) && row.created_by !== toi.nguoi
 }
 

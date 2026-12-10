@@ -1,6 +1,11 @@
-# app-sinh — Ứng dụng sinh từ bảng
+# app-sinh — Mở rộng Văn phòng điện tử
 
-Trang chung cho mọi bảng người vận hành nền tảng tạo trong Studio ở schema `sinh` (#560). Cắm vào lõi bằng một lệnh
+Khu vực cho các chức năng mở rộng Office, dựng từ bảng trong schema `sinh`. Module độc lập như kho mở ở `/kho`,
+không đưa vào đây. `app_access.parent_app` phân biệt phạm vi Office và các mẫu ngoài Office; quyền đọc/ghi vẫn do DB
+kiểm. Bảng sinh mới mặc định mở rộng Office; bảng legacy giữ phạm vi Office tương thích. Trang lọc mô tả trước khi
+dựng menu, đường dẫn trực tiếp và mục phụ, không xóa dữ liệu ngoài phạm vi. Hộp việc Office cũng lọc theo phạm vi.
+
+Cắm vào lõi bằng một lệnh
 như các ứng dụng khác:
 
 ```bash
@@ -10,7 +15,7 @@ python3 scripts/moc.py app remove sinh                     # gỡ: trang, client
 
 ## Giao diện
 
-Không gian ứng dụng dùng nhận diện xanh–trắng của Văn phòng điện tử (#693). Trên máy tính, chọn ứng dụng ở thanh
+Không gian mở rộng dùng nhận diện xanh–trắng của Văn phòng điện tử (#693). Trên máy tính, chọn chức năng ở thanh
 bên trái; mục đang mở có nền trắng. Trên màn hình nhỏ, danh sách ứng dụng nằm ngang ở đầu trang và cuộn được khi
 không đủ chỗ. Liên kết **Văn phòng điện tử** ở thanh bên đưa về không gian chính.
 
@@ -23,7 +28,7 @@ thao tác như trước. Nút đổi ngôn ngữ giữ chữ đang gõ dở. Kh�
 
 Không có mã riêng cho bảng nào. Trang đọc mô tả API mà PostgREST tự sinh (`GET /rest/v1/`, Swagger 2.0) rồi dựng:
 
-- **menu**: mỗi bảng có `COMMENT ON TABLE` là một mục. Dòng đầu chú thích là tên, các dòng sau là lời giới thiệu.
+- **menu**: mỗi bảng thuộc phạm vi Office có `COMMENT ON TABLE` là một mục. Dòng đầu chú thích là tên, các dòng sau là lời giới thiệu.
   Bảng không chú thích là bảng phụ, không lên menu;
 - **biểu mẫu thêm, sửa**: dựng bằng `schema-form.js` (chép từ `apps/nghi-phep`) từ JSON Schema do `openapi.js` đổi ra.
   Ô theo kiểu cột, nhãn theo chú thích: xem hai mục dưới;
@@ -129,3 +134,7 @@ không chú thích, chú thích nhiều dòng.
 ### Tài nguyên trình duyệt sau nâng cấp
 
 Docker build đóng gói CSS, JS, bản dịch và thư viện cục bộ vào `assets/<băm-nội-dung>/`; HTML trỏ tới cùng bộ phiên bản. Import module tương đối giữ nguyên trong thư mục đó. Khi bất kỳ tệp đầu vào đổi, toàn bộ bộ tài nguyên có URL mới, tránh HTML mới dùng CSS/bản dịch cũ trong cache. Không đổi cấu hình SSO hoặc API; URL tĩnh cũ vẫn được giữ để tab đã mở tiếp tục hoạt động.
+
+### Menu thu gọn khi trình diễn
+
+Mặc định menu tạm ẩn bốn mục phụ `bao_cao`, `mau_in`, `muon_phong_thiet_bi`, `yeu_cau`. Chọn **Hiện mục phụ** để mở lại trong tab hiện tại; **Ẩn mục phụ** chỉ thu gọn menu và giữ nguyên biểu mẫu đang nhập. Ứng dụng mới khác vẫn tự xuất hiện từ mô tả API. Đây không phải thay đổi phân quyền: dữ liệu, đường mở trực tiếp, báo cáo và nút in của từng yêu cầu vẫn giữ nguyên. Khi vào `/sinh/` không có bảng được chọn, trang mở ứng dụng chính đầu tiên thay vì bảng cấu hình báo cáo.

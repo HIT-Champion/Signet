@@ -18,6 +18,7 @@
 
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
+import type { SinhRequestDetails } from '~/utils/sinhApproval'
 
 interface InboxTask {
   id: string
@@ -26,6 +27,8 @@ interface InboxTask {
   created_at: string
   due_on: string | null
   urgency: string
+  generated?: SinhRequestDetails
+  generatedLoading?: boolean
   document_id: string | null
   link: string | null
   document: { symbol: string | null; summary: string; issuer_name: string | null; register_number: number | null; status: string } | null
@@ -35,7 +38,7 @@ type Filter = 'all' | 'today' | 'overdue' | 'urgent'
 type Category = 'all' | 'incoming' | 'outgoing'
 
 const { t, locale } = useI18n()
-const { gql } = useApi()
+const { gql, generatedTaskDetails } = useApi()
 const tasks = ref<InboxTask[]>([])
 const loading = ref(true)
 const failure = ref('')
@@ -74,7 +77,7 @@ const visible = computed(() => {
     if (filter.value === 'urgent' && !urgent(task)) return false
     const doc = task.document
     // việc duyệt dòng sinh (#664) không có văn bản: tìm theo tên bảng
-    return normalize([doc?.summary, doc?.symbol, doc?.issuer_name, sinhTask(task.link)?.table].join(' ')).includes(needle)
+    return normalize([doc?.summary, doc?.symbol, doc?.issuer_name, task.generated?.title, task.generated?.summary, sinhTask(task.link)?.table].join(' ')).includes(needle)
   })
 })
 // Lịch hạn: chọn một ô (một ngày, quá hạn, sau hai tuần, chưa có hạn) thì chỉ xem việc của ô đó
@@ -146,7 +149,11 @@ async function load() {
       myTasks { id name form_key created_at due_on urgency document_id link
         document { symbol summary issuer_name register_number status } }
     }`)
-    if (mine === seq) tasks.value = data.myTasks
+    if (mine !== seq) return
+    tasks.value = data.myTasks.map((task) => ({ ...task, generatedLoading: !!sinhTask(task.link) }))
+    loading.value = false
+    const details = await generatedTaskDetails(data.myTasks.map((task) => task.link ?? ''), locale.value)
+    if (mine === seq) tasks.value = data.myTasks.map((task) => ({ ...task, generated: details[task.link ?? ''] }))
   } catch (e) {
     if (mine === seq) failure.value = errorText(t, e)
   } finally {
@@ -163,6 +170,7 @@ onMounted(() => {
 })
 
 // việc mới, nhắc hạn đẩy tới (F2.5): tải lại hộp việc, không phải bấm Làm mới
+watch(locale, () => { if (claims.value?.role !== 'tenant_admin') void load() })
 const { lastPush } = useNotifications()
 watch(lastPush, (n) => { if (n?.kind.startsWith('task.')) load() })
 </script>

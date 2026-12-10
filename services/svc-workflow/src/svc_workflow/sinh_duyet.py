@@ -56,6 +56,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from .apps.auth import AppUser, AuthError, TokenVerifier
+from .app_access import approvers, group
 from .config import Settings
 from .flowable import FlowableClient, FlowableError, Task
 from .hasura import Actor, HasuraClient, HasuraError
@@ -86,8 +87,13 @@ query SinhDuyetHang($n: Int!) {
 DONE = """
 mutation SinhDuyetXong($id: bigint!) { delete_core_sinh_duyet_viec_by_pk(id: $id) { id } }"""
 # chú thích bảng (tên ứng dụng, dòng duyet:) không có trong GraphQL; bảng đã qua BANG nên ghép vào câu được
-NOTE_SQL = "select coalesce(obj_description(to_regclass('sinh.{bang}'), 'pg_class'), '')"
 CACHE_LIMIT = 256
+NOTE_SQL = "select coalesce(obj_description(to_regclass('{schema}.{bang}'), 'pg_class'), '')"
+
+
+def _schema(bang: str) -> str:
+    # Mã phần mở rộng Office không chứa hai dấu gạch dưới liên tiếp.
+    return "app_" + bang[5:] if bang.startswith("app__") else "sinh"
 
 
 class SinhDuyetError(Exception):
@@ -215,7 +221,7 @@ class SinhDuyet:
         if not BANG.fullmatch(bang):
             return KEY
         try:
-            rows = await self.hasura.read_sql(NOTE_SQL.format(bang=bang))
+            rows = await self.hasura.read_sql(NOTE_SQL.format(schema=_schema(bang), bang=bang))
         except HasuraError as exc:
             log.warning(json.dumps({"event": "sinh.duyet.note_failed", "bang": bang, "error": str(exc)[:300]},
                                    ensure_ascii=False))
@@ -251,6 +257,11 @@ class SinhDuyet:
             step = step_of(task.form_key)
             result = outcome(ev, step)
             if result is None:
+                users = await approvers(self.hasura, ev['tenant_id'], ev['bang'], step)
+                if users is not None:
+                    if task.assignee and task.assignee not in users:
+                        await self.flowable.claim(task.id,None)
+                    await self.flowable.replace_candidate_groups(task.id, [group(ev['tenant_id'], ev['bang'], step)])
                 await self._notify(ev, step, vai)
                 return
             mine = decided_here(ev, step)
@@ -263,6 +274,9 @@ class SinhDuyet:
         actor = Actor(SYSTEM, uuid.UUID(str(ev["tenant_id"])), "service", None)
         people = await load_people(self.hasura, actor)
         users = people.with_role(vai[step - 1]) - {ev.get("created_by")}
+        assigned = await approvers(self.hasura, ev['tenant_id'], ev['bang'], step)
+        if assigned is not None:
+            users = assigned - {ev.get('created_by')}
         await self.notifier.send(actor, users, "sinh.duyet", f"sinh:{ev['bang']}:{ev['dong']}:{step}", None,
                                  {"bang": ev["bang"], "dong": str(ev["dong"]), "buoc": step, "so_buoc": len(vai)})
 
@@ -272,6 +286,8 @@ class SinhDuyet:
         """Một lời gọi PostgREST bằng token người dùng → các dòng trả về; lỗi của trigger, RLS → SinhDuyetError."""
         headers = {"Authorization": f"Bearer {token}", "Accept": "application/json",
                    "Prefer": "return=representation"}
+        if bang.startswith("app__"):
+            headers["Accept-Profile" if method == "GET" else "Content-Profile"] = "sinh_tao"
         try:
             r = await self._rest.request(method, f"/{bang}", params={"id": f"eq.{dong}", **kwargs.pop("params", {})},
                                          headers=headers, **kwargs)

@@ -432,6 +432,10 @@ class FakeHasura:
             row["notified_at"] = variables["now"]
         return {"update_office_dispatches_by_pk": {"id": row["id"]}}
 
+    async def read_sql(self, sql: str) -> list[list[str]]:
+        assert 'sinh_khung.app_access' in sql
+        return [['{}']]
+
     async def as_service(self, actor: Actor, query: str, variables: dict[str, Any] | None = None) -> dict[str, Any]:
         variables = variables or {}
         if self.slow:

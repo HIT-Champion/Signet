@@ -29,6 +29,13 @@ const { describeNotification, notificationLink } = await import('../app/composab
 const t = (key: string, params?: Record<string, unknown>) => (params ? `${key} ${JSON.stringify(params)}` : key)
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8')
 
+test('thông báo duyệt mở đúng phiếu độc lập, phần mở rộng vẫn vào Hộp việc', () => {
+  const task = { kind: 'sinh.duyet', document_id: null }
+  assert.equal(notificationLink({ ...task, data: { bang: 'app__phieu_kho', dong: '7' } }), '/app/phieu_kho?dong=7')
+  assert.equal(notificationLink({ ...task, data: { bang: 'phieu_kho', dong: '7' } }), '/')
+  assert.equal(notificationLink({ ...task, data: { bang: 'app__phieu_kho', dong: 'invalid' } }), '/app/phieu_kho')
+})
+
 test('cảnh báo vận hành: câu theo trạng thái, chi tiết là thành phần và route', () => {
   const data = { status: 'firing', message: 'Thành phần hasura gián đoạn', component: 'hasura', route: '/v1/graphql' }
   assert.deepEqual(describeNotification(t, { kind: 'ops.alert', data }), {

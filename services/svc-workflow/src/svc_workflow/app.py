@@ -181,6 +181,8 @@ def create_app(
         return response
 
     app.state.directory = directory
+    from .accounts import install as install_accounts
+    install_accounts(app, directory, apps.verifier)
     app.state.router = router
     app.state.office = office
     app.state.channels = channels

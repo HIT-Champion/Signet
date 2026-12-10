@@ -33,6 +33,8 @@ from typing import Any
 from .flowable import FLOWABLE_ID, FlowableClient, FlowableError, Task
 from .hasura import Actor, HasuraClient, HasuraError
 from .notify import load_people
+from .app_access import rights
+from .sinh_bpmn import process_key
 from .so_do import deployed_layout, layout, with_states
 
 log = logging.getLogger("svc_workflow.giam_sat")
@@ -81,6 +83,18 @@ class Monitor:
                  "start": offset, "size": limit, **({"processDefinitionKey": key} if key else {})}
         try:
             rows, total = await self.flowable.historic_process_page(query)
+            access = await rights(self.hasura,actor)
+            if any(not r['read'] for r in access.values()):
+                all_rows = []
+                cursor = 0
+                while cursor < total:
+                    page, total = await self.flowable.historic_process_page({**query,'start':cursor,'size':500})
+                    if not page:
+                        break
+                    all_rows.extend(r for r in page if access.get(_variables(r).get('bang'),{}).get('read',True))
+                    cursor += len(page)
+                total = len(all_rows)
+                rows = all_rows[offset:offset+limit]
             tasks = await asyncio.gather(*(self._open_tasks(r) for r in rows))
         except FlowableError as exc:
             raise MonitorError("workflow_unavailable", "Chưa lấy được quy trình, thử lại sau", 503) from exc
@@ -97,6 +111,9 @@ class Monitor:
                         and _variables(r).get("tenantId") == str(actor.tenant_id)), None)
             if row is None:  # đơn vị khác hay không có: như nhau, không lộ là có
                 raise MonitorError("process_not_found", "Không tìm thấy phiên quy trình", 404)
+            access = await rights(self.hasura,actor)
+            if not access.get(_variables(row).get('bang'),{}).get('read',True):
+                raise MonitorError('process_not_found','Không tìm thấy phiên quy trình',404)
             tasks, activities = await asyncio.gather(self._open_tasks(row), self.flowable.activities(process_id))
             found = await self._layout(str(row.get("processDefinitionId") or ""), _definition(row)[0])
         except FlowableError as exc:
@@ -111,6 +128,9 @@ class Monitor:
         """Mỗi quy trình (bản deploy mới nhất của từng khóa) kèm số phiên đang chạy của đơn vị và sơ đồ chưa tô."""
         try:
             defs = await self.flowable.definitions(latest="true")
+            access = await rights(self.hasura,actor)
+            hidden = {process_key(b) for b,r in access.items() if not r['read']}
+            defs = [d for d in defs if d.get('key') not in hidden]
 
             async def one(d: dict[str, Any]) -> dict[str, Any]:
                 _, running = await self.flowable.historic_process_page(

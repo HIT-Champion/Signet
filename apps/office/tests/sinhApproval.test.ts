@@ -21,7 +21,7 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 
 Object.assign(globalThis, { ref: <T>(value: T) => ({ value }) })
-const { SINH_OUTCOMES, sinhTask } = await import('../app/utils/sinhApproval.ts')
+const { SINH_OUTCOMES, sinhTask, sinhRequestDetails } = await import('../app/utils/sinhApproval.ts')
 const { describeNotification, notificationLink } = await import('../app/composables/useNotifications.ts')
 
 const t = (key: string, params?: Record<string, unknown>) => (params ? `${key} ${JSON.stringify(params)}` : key)
@@ -54,4 +54,26 @@ test('hộp việc xin link và tải lại sau khi duyệt ngay trong dòng', (
   assert.match(page, /<TaskQueueItem [^>]*@done="load"/)
   const item = read('../app/components/TaskQueueItem.vue')
   assert.match(item, /completeTask\(taskId: \$t, outcome: \$o\)/)
+})
+
+
+test('link mới/cũ và link lỗi: chỉ đọc đúng bảng và mã yêu cầu hợp lệ', () => {
+  assert.deepEqual(sinhTask('/sinh/?dong=23#/dang_ky_muon_phong'), { table: 'dang_ky_muon_phong', row: '23' })
+  for (const link of ['/sinh/?dong=0#x', '/sinh/?dong=2#%ZZ', '/sinh/?dong=2#../x',
+    '/sinh/dang-nhap?dong=2#x', '/sinh/?dong=999999999999999999999#x', '/sinh/#x'])
+    assert.equal(sinhTask(link), null, link)
+})
+
+test('nội dung yêu cầu dùng tên ứng dụng/nhãn thực, giữ văn bản và không hiện cột hệ thống', () => {
+  const spec = { definitions: { dang_ky_muon_phong: { description: 'Đăng ký mượn phòng\nen: Room bookings', properties: {
+    id: {}, tenant_id: {}, created_by: {}, phong: { description: 'Phòng\nen: Room' },
+    muc_dich: { description: 'Mục đích\nen: Purpose' }, thiet_bi: { description: 'Thiết bị' },
+  } } } }
+  const row = { id: 23, tenant_id: 'private', created_by: 'private', phong: 'P501', muc_dich: '<script>test</script>', thiet_bi: ['Máy chiếu'] }
+  const vi = sinhRequestDetails(spec, 'dang_ky_muon_phong', row)
+  assert.equal(vi.title, 'Đăng ký mượn phòng')
+  assert.equal(vi.summary, 'P501 · <script>test</script>')
+  assert.deepEqual(vi.fields.map((v) => v.label), ['Phòng', 'Mục đích', 'Thiết bị'])
+  assert.equal(vi.fields[1]!.value, '<script>test</script>')
+  assert.equal(sinhRequestDetails(spec, 'dang_ky_muon_phong', row, 'en').title, 'Room bookings')
 })

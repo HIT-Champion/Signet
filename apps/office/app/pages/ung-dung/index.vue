@@ -34,6 +34,14 @@ const { gql } = useApi()
 const notice = useNotice()
 const claims = useAuth().claims
 
+const standalone = useStandaloneApps()
+const independent = ref<StandaloneApp[]>([])
+const standaloneError = ref('')
+async function loadIndependent() {
+  standaloneError.value = ''
+  try { independent.value = await standalone.list() }
+  catch (e) { independent.value = []; standaloneError.value = (e as Error).message }
+}
 const rows = ref<InstalledApp[]>([])
 const coreVersion = ref<string | null>(null)
 const optional = ref<string[]>([])
@@ -82,6 +90,7 @@ async function load() {
     const [data] = await Promise.all([
       gql<{ core_app_catalog: InstalledApp[] }>(appsQuery(claims.value?.role)),
       loadCoreVersion(),
+      loadIndependent(),
     ])
     rows.value = data.core_app_catalog
     loaded.value = true
@@ -120,6 +129,9 @@ const sections = computed(() => [
 <template>
   <div>
     <PageHeader :title="t('apps.title')">
+      <NuxtLink v-if="unitAdmin" to="/ung-dung/tao-thu-cong" class="btn-primary">{{ t('localApps.createmanually') }}</NuxtLink>
+      <NuxtLink v-if="unitAdmin" to="/ung-dung/phan-quyen" class="btn-secondary">{{ t('localApps.applicationaccess') }}</NuxtLink>
+      <NuxtLink v-if="unitAdmin" to="/quan-tri/tai-khoan" class="btn-secondary">{{ t('localApps.createaccounts') }}</NuxtLink>
       <NuxtLink v-if="builder" to="/ung-dung/tao-tu-mo-ta" class="btn-primary" data-testid="open-sinh-builder">
         {{ t('sinhBuilder.openBuilder') }}
       </NuxtLink>
@@ -134,6 +146,23 @@ const sections = computed(() => [
     <p v-if="failure" class="moc-state mb-6">{{ failure }}</p>
     <p v-if="!loaded && !failure" class="moc-loading">{{ t('app.loading') }}</p>
 
+    <p v-if="standaloneError" role="alert" class="moc-state">{{ standaloneError }}</p>
+    <section v-if="independent.length" class="mb-9">
+      <h2 class="moc-block-title">{{ t('localApps.standalone') }}</h2>
+      <ul class="moc-list mt-3">
+        <li v-for="a in independent" :key="a.code" class="flex flex-wrap items-center justify-between gap-4 p-5">
+          <div class="min-w-0 break-words">
+            <h3 class="font-semibold">{{ a.title }}</h3>
+            <p v-if="a.description" class="mt-1 text-sm">{{ a.description }}</p>
+            <p class="mt-1 font-mono text-xs text-stone-500 break-all">/app/{{ a.code }} · app_{{ a.code }}</p>
+          </div>
+          <div class="flex flex-wrap gap-3">
+            <NuxtLink v-if="unitAdmin" :to="'/ung-dung/phan-quyen?bang=' + a.bang" class="btn-secondary">{{ t('localApps.applicationaccess') }}</NuxtLink>
+            <NuxtLink :to="'/app/' + a.code" class="btn-primary">{{ t('apps.open') }}</NuxtLink>
+          </div>
+        </li>
+      </ul>
+    </section>
     <div v-if="loaded" class="space-y-9">
       <p v-if="leader" class="moc-aside" data-testid="apps-hash-hint">
         {{ t('apps.hashHint') }}

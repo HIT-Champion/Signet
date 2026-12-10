@@ -338,3 +338,26 @@ test('gọi /rest/v1: địa chỉ, token, Prefer; tổng số dòng; thân khô
   assert.deepEqual(docThan('[{"id":1}]'), [{ id: 1 }])
   for (const v of ['', null, '<html>403 Forbidden</html>']) assert.equal(docThan(v), null)
 })
+
+
+test('menu thu gọn giữ ứng dụng mới, mở lại mục phụ mà không mất mô tả bảng', async () => {
+  const { menuApps } = await import('../public/menu.js')
+  const names = ['bao_cao', 'mau_in', 'muon_phong_thiet_bi', 'yeu_cau', 'dang_ky_muon_phong', 'ung_dung_moi']
+  const spec = { definitions: Object.fromEntries(names.map((table) => [table, { description: table }])) }
+  assert.deepEqual(menuApps(spec).map((a) => a.table).sort(), ['dang_ky_muon_phong', 'ung_dung_moi'])
+  assert.equal(menuApps(spec, 'en', true).length, names.length)
+  assert.equal(apps(spec).length, names.length)
+})
+
+test('phạm vi Office loại bảng module khác kể cả khi mở mục phụ, giữ mô tả gốc', async () => {
+  const { menuApps, officeSpec } = await import('../public/menu.js')
+  const definitions = Object.fromEntries(['muon_phong','bao_cao','mau_in','inventory','logistics']
+    .map(table => [table,{ description: table }]))
+  const spec = { definitions }
+  const filtered = officeSpec(spec, { muon_phong:{parent_app:'office'},inventory:{parent_app:'standalone'},logistics:{parent_app:'standalone'} })
+  assert.deepEqual(menuApps(filtered).map(a=>a.table), ['muon_phong'])
+  assert.deepEqual(menuApps(filtered,'en',true).map(a=>a.table).sort(), ['bao_cao','mau_in','muon_phong'])
+  assert.equal(filtered.definitions.inventory,undefined)
+  assert.equal(Object.keys(spec.definitions).length,5)
+  assert.deepEqual(officeSpec({definitions:{}},{}).definitions,{})
+})

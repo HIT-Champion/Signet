@@ -1,0 +1,239 @@
+# Copyright 2026 Signet Team
+# SPDX-License-Identifier: Apache-2.0
+name: kho
+title: Quản lý xuất nhập kho
+description: 'Ứng dụng độc lập: danh mục hàng, nhập kho, xuất kho và số tồn; không dùng dữ liệu Văn phòng điện tử.'
+version: 1.0.0
+path: /kho
+image:
+  build: .
+port: 8080
+healthcheck:
+  test:
+  - CMD
+  - python3
+  - -c
+  - import urllib.request as u;u.urlopen('http://127.0.0.1:8080/kho/healthz',timeout=3)
+  interval: 15s
+  timeout: 5s
+  retries: 3
+memory: 64m
+database:
+  schema: kho
+  migrations: migrations
+metadata:
+  tables:
+  - table:
+      schema: kho
+      name: members
+    select_permissions:
+    - role: staff
+      permission:
+        columns: &id001
+        - tenant_id
+        - user_id
+        - can_write
+        filter: &id002
+          tenant_id:
+            _eq: X-Hasura-Tenant-Id
+          user_id:
+            _eq: X-Hasura-User-Id
+    - role: clerk
+      permission:
+        columns: *id001
+        filter: *id002
+    - role: manager
+      permission:
+        columns: *id001
+        filter: *id002
+    - role: director
+      permission:
+        columns: *id001
+        filter: *id002
+    - role: tenant_admin
+      permission:
+        columns: *id001
+        filter: *id002
+  - table:
+      schema: kho
+      name: products
+    array_relationships:
+    - name: members
+      using:
+        manual_configuration:
+          remote_table:
+            schema: kho
+            name: members
+          column_mapping:
+            tenant_id: tenant_id
+    select_permissions:
+    - role: staff
+      permission:
+        columns: &id003
+        - id
+        - tenant_id
+        - sku
+        - name
+        - unit
+        - stock
+        filter: &id004
+          tenant_id:
+            _eq: X-Hasura-Tenant-Id
+          members:
+            user_id:
+              _eq: X-Hasura-User-Id
+    - role: clerk
+      permission:
+        columns: *id003
+        filter: *id004
+    - role: manager
+      permission:
+        columns: *id003
+        filter: *id004
+    - role: director
+      permission:
+        columns: *id003
+        filter: *id004
+    - role: tenant_admin
+      permission:
+        columns: *id003
+        filter: *id004
+    insert_permissions:
+    - role: staff
+      permission:
+        columns: &id005
+        - sku
+        - name
+        - unit
+        set:
+          tenant_id: X-Hasura-Tenant-Id
+        check: &id006
+          tenant_id:
+            _eq: X-Hasura-Tenant-Id
+          members:
+            user_id:
+              _eq: X-Hasura-User-Id
+            can_write:
+              _eq: true
+    - role: clerk
+      permission:
+        columns: *id005
+        set:
+          tenant_id: X-Hasura-Tenant-Id
+        check: *id006
+    - role: manager
+      permission:
+        columns: *id005
+        set:
+          tenant_id: X-Hasura-Tenant-Id
+        check: *id006
+    - role: director
+      permission:
+        columns: *id005
+        set:
+          tenant_id: X-Hasura-Tenant-Id
+        check: *id006
+    - role: tenant_admin
+      permission:
+        columns: *id005
+        set:
+          tenant_id: X-Hasura-Tenant-Id
+        check: *id006
+  - table:
+      schema: kho
+      name: movements
+    array_relationships:
+    - name: members
+      using:
+        manual_configuration:
+          remote_table:
+            schema: kho
+            name: members
+          column_mapping:
+            tenant_id: tenant_id
+    select_permissions:
+    - role: staff
+      permission:
+        columns: &id007
+        - id
+        - tenant_id
+        - product_id
+        - kind
+        - quantity
+        - note
+        - created_by
+        - created_at
+        filter: &id008
+          tenant_id:
+            _eq: X-Hasura-Tenant-Id
+          members:
+            user_id:
+              _eq: X-Hasura-User-Id
+        allow_aggregations: true
+    - role: clerk
+      permission:
+        columns: *id007
+        filter: *id008
+        allow_aggregations: true
+    - role: manager
+      permission:
+        columns: *id007
+        filter: *id008
+        allow_aggregations: true
+    - role: director
+      permission:
+        columns: *id007
+        filter: *id008
+        allow_aggregations: true
+    - role: tenant_admin
+      permission:
+        columns: *id007
+        filter: *id008
+        allow_aggregations: true
+    insert_permissions:
+    - role: staff
+      permission:
+        columns: &id009
+        - product_id
+        - kind
+        - quantity
+        - note
+        set:
+          tenant_id: X-Hasura-Tenant-Id
+          created_by: X-Hasura-User-Id
+        check: &id010
+          tenant_id:
+            _eq: X-Hasura-Tenant-Id
+          members:
+            user_id:
+              _eq: X-Hasura-User-Id
+            can_write:
+              _eq: true
+    - role: clerk
+      permission:
+        columns: *id009
+        set:
+          tenant_id: X-Hasura-Tenant-Id
+          created_by: X-Hasura-User-Id
+        check: *id010
+    - role: manager
+      permission:
+        columns: *id009
+        set:
+          tenant_id: X-Hasura-Tenant-Id
+          created_by: X-Hasura-User-Id
+        check: *id010
+    - role: director
+      permission:
+        columns: *id009
+        set:
+          tenant_id: X-Hasura-Tenant-Id
+          created_by: X-Hasura-User-Id
+        check: *id010
+    - role: tenant_admin
+      permission:
+        columns: *id009
+        set:
+          tenant_id: X-Hasura-Tenant-Id
+          created_by: X-Hasura-User-Id
+        check: *id010
